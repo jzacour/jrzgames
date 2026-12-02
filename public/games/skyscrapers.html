@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyscrapers Puzzle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Work+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE: a confident city-planning puzzle, crisp and playful, classroom-friendly
+   IDEA: a zoning map seen from above, where every number you place raises a tower
+   PICTURE: the board itself; each filled cell grows a building to its height
+   COLOUR and TYPE: sky-washed white, concrete greys, one coral-red signal; Big Shoulders Display + Work Sans
+   LAYOUT: board first and large, control panel beside it on wide screens, under it on narrow ones */
+:root{color-scheme:light dark;
+--bg:light-dark(#e3eff6,#14181c);--paper:light-dark(#ffffff,#1e2429);--ink:light-dark(#16202a,#eef2f4);
+--muted:light-dark(#5d6b76,#9aa7b1);--line:light-dark(#c7d4dc,#36414a);--concrete:light-dark(#d3dce3,#36424c);
+--given:light-dark(#aebcc7,#56656f);--win:light-dark(#eef3f6,#4b5964);--pen:light-dark(#1d5ca6,#8fc3ff);
+--accent:#e4572e;--peer:light-dark(#f1f6f9,#232a30);--same:light-dark(#fde6de,#3d2a24);--base:light-dark(#2c3a45,#0b0e10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(36px,6vw,52px)/1.05 "Big Shoulders Display",Impact,sans-serif;margin:0;letter-spacing:.01em}
+.lede{margin:6px 0 22px;color:var(--muted);max-width:62ch}
+.wrap{display:grid;gap:28px;align-items:start}
+@media(min-width:880px){.wrap{grid-template-columns:auto minmax(280px,340px)}}
+.stage{position:relative;justify-self:center;--cs:min(66px,calc((100vw - 40px)/var(--n)))}
+.board{display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs)}
+.street{height:14px;background:var(--base);margin:0 calc(var(--cs)*.6);border-radius:0 0 8px 8px;box-shadow:0 10px 24px -12px #0006}
+.clue{display:grid;place-items:center;font:800 calc(var(--cs)*.44)/1 "Big Shoulders Display",sans-serif;color:var(--accent);transition:opacity .2s}
+.clue.ok{opacity:.35}.clue.bad{text-decoration:underline 3px;text-underline-offset:4px}
+.cell{position:relative;border:0;margin:0;padding:0;background:var(--paper);box-shadow:inset 0 0 0 .5px var(--line);cursor:pointer;display:grid;place-items:center;overflow:hidden;font:inherit;color:inherit}
+.cell.peer{background:var(--peer)}.cell.same{background:var(--same)}
+.cell.sel{box-shadow:inset 0 0 0 3px var(--accent);z-index:1}
+.cell:focus-visible{outline:3px solid var(--pen);outline-offset:-3px}
+.b{position:absolute;left:16%;right:16%;bottom:0;height:var(--h);border-radius:3px 3px 0 0;background:repeating-linear-gradient(0deg,var(--concrete) 0 6px,var(--win) 6px 9px);transition:height .28s cubic-bezier(.3,1.4,.5,1)}
+.given .b{background:repeating-linear-gradient(0deg,var(--given) 0 6px,var(--win) 6px 9px)}
+.v{position:relative;font:800 calc(var(--cs)*.5)/1 "Big Shoulders Display",sans-serif;color:var(--pen);text-shadow:0 0 6px var(--paper),0 0 2px var(--paper)}
+.given .v{color:var(--ink)}.hinted .v{color:var(--muted)}
+.dup .v,.wrong .v{color:var(--accent)}.wrong{background:var(--same)}
+.nt{position:absolute;inset:4px;display:grid;grid-template-columns:repeat(3,1fr);font:600 13px/1 "Work Sans",sans-serif;color:var(--muted);place-items:center}
+.board-tl{grid-column:1/-1}
+.won .b{animation:rise .8s cubic-bezier(.3,1.3,.5,1) both;animation-delay:calc(var(--d)*35ms)}
+@keyframes rise{from{height:0}}
+@media(prefers-reduced-motion:reduce){.b{transition:none}.won .b{animation:none}}
+.banner{position:absolute;inset:auto 8% 40% 8%;background:var(--paper);border:2px solid var(--ink);border-radius:14px;padding:18px 20px;text-align:center;box-shadow:0 18px 40px -16px #0007;display:none}
+.banner.on{display:block}
+.banner b{display:block;font:800 34px/1.05 "Big Shoulders Display",sans-serif}
+.panel{display:grid;gap:16px}
+.time{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.clock{font:800 46px/1 "Big Shoulders Display",sans-serif;font-variant-numeric:tabular-nums}
+.best{color:var(--muted);font-size:14px;white-space:nowrap}
+#status{min-height:1.55em;margin:0;color:var(--muted)}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+button.k,.tool,select{min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font:600 16px "Work Sans",sans-serif;cursor:pointer}
+button.k{font:800 26px "Big Shoulders Display",sans-serif}
+button.k:hover,.tool:hover{border-color:var(--ink)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tool[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.primary{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
+.setup{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+label{font-size:14px;color:var(--muted);display:grid;gap:4px}
+select{padding:0 10px}
+details{background:var(--paper);border-radius:12px;padding:12px 16px;border:1.5px solid var(--line)}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+.ex{display:flex;align-items:flex-end;gap:6px;margin:12px 0 6px;height:74px}
+.ex i{font:800 30px/1 "Big Shoulders Display",sans-serif;color:var(--accent);font-style:normal;align-self:center;width:24px}
+.ex span{width:34px;background:var(--concrete);border-radius:3px 3px 0 0;display:grid;place-items:end center;padding-bottom:3px;font-weight:600;font-size:14px}
+.ex span.see{background:var(--given)}
+.small{font-size:14px;color:var(--muted);margin:4px 0 0}
+kbd{font:600 13px "Work Sans",sans-serif;border:1px solid var(--line);border-radius:5px;padding:0 5px;background:var(--bg)}
+@media(max-width:600px){.setup{grid-template-columns:1fr 1fr}.setup .tool{grid-column:1/-1}.clock{font-size:38px}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Skyscrapers</h1>
+  <p class="lede">Build a city block. Every row and column gets one tower of each height, and the edge numbers tell you how many towers you can see from that side.</p>
+  <div class="wrap">
+    <div class="stage" id="stage">
+      <div class="board" id="board" role="grid" aria-label="Skyscrapers board"></div>
+      <div class="street"></div>
+      <div class="banner" id="banner" role="status"><b>City complete</b><span id="bannerTxt"></span><br><button class="tool primary" id="again" style="margin-top:12px;padding:0 20px">Next puzzle</button></div>
+    </div>
+    <aside class="panel">
+      <div class="time"><span class="clock" id="clock">0:00</span><span class="best" id="best"></span></div>
+      <p id="status" aria-live="polite"></p>
+      <div class="keys" id="keys"></div>
+      <div class="tools">
+        <button class="tool" id="notes" aria-pressed="false">Notes</button>
+        <button class="tool" id="undo">Undo</button>
+        <button class="tool" id="hint">Hint</button>
+        <button class="tool" id="check">Check</button>
+        <button class="tool" id="restart">Restart</button>
+        <button class="tool" id="erase">Erase</button>
+      </div>
+      <div class="setup">
+        <label>Size<select id="size"><option value="4">4 × 4</option><option value="5" selected>5 × 5</option><option value="6">6 × 6</option></select></label>
+        <label>Difficulty<select id="diff"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
+        <button class="tool primary" id="new" style="padding:0 18px">New puzzle</button>
+      </div>
+      <details>
+        <summary>How to play</summary>
+        <p class="small">Fill each row and column with heights 1 to N, each used once. A taller tower hides every shorter one behind it. In this row, seen from the left, you can see the 2 and the 4, so the clue is 2.</p>
+        <div class="ex" aria-hidden="true"><i>2</i><span class="see" style="height:50%">2</span><span class="see" style="height:100%">4</span><span style="height:25%">1</span><span style="height:75%">3</span></div>
+        <p class="small">Click a square, then type a number or tap the keypad. <kbd>N</kbd> toggles notes, arrow keys move, <kbd>Backspace</kbd> erases, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes. Every puzzle has exactly one solution.</p>
+      </details>
+    </aside>
+  </div>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+// GEN-START
+function shuf(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function latin(n){
+  const g=Array(n*n).fill(0),R=Array(n).fill(0),C=Array(n).fill(0);
+  const rec=i=>{if(i===n*n)return true;const r=i/n|0,c=i%n;
+    for(const v of shuf(Array.from({length:n},(_,k)=>k+1))){const b=1<<v;if((R[r]|C[c])&b)continue;
+      g[i]=v;R[r]|=b;C[c]|=b;if(rec(i+1))return true;R[r]^=b;C[c]^=b}
+    g[i]=0;return false};
+  rec(0);return g}
+const LCACHE={};
+function lines(n){if(LCACHE[n])return LCACHE[n];const L=[];
+  for(let k=0;k<4*n;k++){const s=k/n|0,p=k%n,a=[];
+    for(let d=0;d<n;d++)a.push(s===0?d*n+p:s===1?p*n+(n-1-d):s===2?(n-1-d)*n+p:p*n+d);L.push(a)}
+  return LCACHE[n]=L}
+function vis(vals){let m=0,k=0;for(const v of vals)if(v>m){m=v;k++}return k}
+function cluesOf(g,n){return lines(n).map(a=>vis(a.map(i=>g[i])))}
+function solve(n,cl,fix,limit,budget=250000){
+  const N=n*n,g=Array(N).fill(0),R=Array(n).fill(0),C=Array(n).fill(0),RF=Array(n).fill(0),CF=Array(n).fill(0),cap=Array(N).fill(n),LN=lines(n);
+  for(let i=0;i<N;i++)if(fix[i]){RF[i/n|0]|=1<<fix[i];CF[i%n]|=1<<fix[i]}
+  LN.forEach((a,k)=>{const q=cl[k];if(q)a.forEach((i,d)=>{cap[i]=Math.min(cap[i],n-q+1+d)})});
+  let cnt=0,nodes=0,abort=false;
+  const full=k=>{const q=cl[k];if(!q)return true;let m=0,s=0;for(const i of LN[k]){const v=g[i];if(v>m){m=v;s++}}return s===q};
+  const part=(k,len)=>{const q=cl[k];if(!q)return true;const a=LN[k];let m=0,s=0;for(let d=0;d<len;d++){const v=g[a[d]];if(v>m){m=v;s++}}return s<=q&&(m<n||s===q)};
+  const rec=i=>{
+    if(i===N){cnt++;return cnt>=limit}
+    if(++nodes>budget){abort=true;return true}
+    const r=i/n|0,c=i%n,f=fix[i];
+    for(let v=f||1;v<=(f||n);v++){const b=1<<v;
+      if((R[r]|C[c])&b||v>cap[i])continue;
+      if(!f&&((RF[r]|CF[c])&b))continue;
+      g[i]=v;R[r]|=b;C[c]|=b;
+      let ok=part(3*n+r,c+1)&&part(c,r+1);
+      if(ok&&c===n-1)ok=full(n+r)&&full(3*n+r);
+      if(ok&&r===n-1)ok=full(c)&&full(2*n+c);
+      if(ok&&rec(i+1))return true;
+      R[r]^=b;C[c]^=b;g[i]=0}
+    return false};
+  rec(0);return abort?99:cnt}
+function gen(n,diff){
+  const sol=latin(n),fullC=cluesOf(sol,n),fix=Array(n*n).fill(0),cells=shuf([...Array(n*n).keys()]);
+  let ci=0;
+  const extra=diff==='easy'?Math.ceil(n/2):0;
+  for(let k=0;k<extra;k++){const i=cells[ci++];fix[i]=sol[i]}
+  while(solve(n,fullC,fix,2)!==1){const i=cells[ci++];fix[i]=sol[i]}
+  const cl=fullC.slice(),order=shuf([...Array(4*n).keys()]);
+  const maxRemove=Math.round(4*n*{easy:.3,medium:.6,hard:1}[diff]);let removed=0;
+  for(const k of order){if(removed>=maxRemove)break;const s=cl[k];cl[k]=0;if(solve(n,cl,fix,2)===1)removed++;else cl[k]=s}
+  if(diff==='hard')for(const i of shuf([...Array(n*n).keys()])){if(!fix[i])continue;const s=fix[i];fix[i]=0;if(solve(n,cl,fix,2)!==1)fix[i]=s}
+  return{sol,cl,fix}}
+// GEN-END
+const S={n:5,diff:'medium'};let st=null,tick=null;
+const board=$('#board'),stage=$('#stage');
+const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const bestKey=()=>'sky-best-'+st.n+'-'+st.diff;
+function getBest(){try{return +localStorage.getItem(bestKey())||0}catch(e){return 0}}
+function setBest(ms){try{localStorage.setItem(bestKey(),ms)}catch(e){}}
+function say(t){$('#status').textContent=t}
+function newGame(){
+  say('Laying foundations…');board.style.opacity=.4;
+  setTimeout(()=>{
+    const n=S.n,p=gen(n,S.diff);
+    st={n,diff:S.diff,...p,vals:p.fix.slice(),notes:Array(n*n).fill(0),hint:Array(n*n).fill(false),wrong:new Set(),hist:[],sel:p.fix.findIndex(v=>!v),t0:Date.now(),el:0,done:false,hints:0};
+    board.style.opacity=1;build();render();say('Pick a square to start building.');
+    $('#banner').classList.remove('on');stage.classList.remove('won');
+    clearInterval(tick);tick=setInterval(()=>{if(!st.done)$('#clock').textContent=fmt(Date.now()-st.t0)},500);
+    $('#clock').textContent='0:00';const b=getBest();$('#best').textContent=b?'Best '+fmt(b):'No best time yet';
+  },30)}
+function build(){
+  const n=st.n;stage.style.setProperty('--n',n+2);let h='';
+  for(let r=-1;r<=n;r++)for(let c=-1;c<=n;c++){
+    const edgeR=r<0||r===n,edgeC=c<0||c===n;
+    if(edgeR&&edgeC){h+='<div></div>';continue}
+    if(edgeR||edgeC){const k=r<0?c:r===n?2*n+c:c<0?3*n+r:n+r;h+=`<div class="clue" data-k="${k}">${st.cl[k]||''}</div>`;continue}
+    const i=r*n+c;h+=`<button class="cell" data-i="${i}" role="gridcell" style="--d:${r+c}"></button>`}
+  board.innerHTML=h;
+  $('#keys').style.gridTemplateColumns=`repeat(${n<=5?n:3},minmax(0,1fr))`;
+  $('#keys').innerHTML=Array.from({length:n},(_,k)=>`<button class="k" data-v="${k+1}">${k+1}</button>`).join('');
+}
+function dups(){const n=st.n,d=new Set();
+  for(let i=0;i<n*n;i++){const v=st.vals[i];if(!v)continue;const r=i/n|0,c=i%n;
+    for(let j=0;j<n;j++){if(j!==c&&st.vals[r*n+j]===v)d.add(i);if(j!==r&&st.vals[j*n+c]===v)d.add(i)}}
+  return d}
+function render(){
+  const n=st.n,d=dups(),sel=st.sel,sv=sel>=0?st.vals[sel]:0;
+  board.querySelectorAll('.cell').forEach(el=>{
+    const i=+el.dataset.i,v=st.vals[i],r=i/n|0,c=i%n;
+    const peer=sel>=0&&(r===(sel/n|0)||c===sel%n);
+    el.className='cell'+(st.fix[i]?' given':'')+(st.hint[i]?' hinted':'')+(peer?' peer':'')+(sv&&v===sv?' same':'')+(i===sel?' sel':'')+(d.has(i)?' dup':'')+(st.wrong.has(i)?' wrong':'');
+    if(v){el.innerHTML=`<div class="b" style="--h:${(v/n*84).toFixed(1)}%"></div><span class="v">${v}</span>`;el.setAttribute('aria-label',`Row ${r+1} column ${c+1}, height ${v}`)}
+    else{const m=st.notes[i];el.innerHTML=m?`<div class="nt">${Array.from({length:n},(_,k)=>`<span>${m&(1<<(k+1))?k+1:''}</span>`).join('')}</div>`:'';el.setAttribute('aria-label',`Row ${r+1} column ${c+1}, empty`)}
+  });
+  const L=lines(n);
+  board.querySelectorAll('.clue').forEach(el=>{const k=+el.dataset.k,q=st.cl[k];el.className='clue';if(!q)return;
+    const vals=L[k].map(i=>st.vals[i]);if(vals.every(Boolean))el.classList.add(vis(vals)===q?'ok':'bad')});
+  $('#notes').setAttribute('aria-pressed',S.notesMode?'true':'false');
+}
+const locked=i=>i<0||st.fix[i]||st.hint[i];
+function snap(){st.hist.push({vals:st.vals.slice(),notes:st.notes.slice()});if(st.hist.length>300)st.hist.shift()}
+function clearPeerNotes(i,v){const n=st.n,r=i/n|0,c=i%n,b=~(1<<v);for(let j=0;j<n;j++){st.notes[r*n+j]&=b;st.notes[j*n+c]&=b}}
+function put(v){
+  if(!st||st.done)return;const i=st.sel;
+  if(locked(i)){if(i>=0)say('That tower was given. Pick another square.');return}
+  snap();
+  if(S.notesMode&&v){if(st.vals[i])return;st.notes[i]^=1<<v}
+  else if(!v){st.vals[i]=0;st.notes[i]=0}
+  else{st.vals[i]=st.vals[i]===v?0:v;st.notes[i]=0;if(st.vals[i])clearPeerNotes(i,v)}
+  st.wrong.delete(i);finish()}
+function finish(){
+  render();if(st.done)return;
+  if(st.vals.every((v,i)=>v===st.sol[i])){
+    st.done=true;st.el=Date.now()-st.t0;clearInterval(tick);$('#clock').textContent=fmt(st.el);
+    const b=getBest(),rec=!st.hints&&(!b||st.el<b);if(rec)setBest(st.el);
+    $('#bannerTxt').textContent=`Built in ${fmt(st.el)}`+(st.hints?` with ${st.hints} hint${st.hints>1?'s':''}`:'')+(rec?' · new best!':b?` · best ${fmt(b)}`:'');
+    if(rec)$('#best').textContent='Best '+fmt(st.el);
+    st.sel=-1;render();stage.classList.remove('won');void stage.offsetWidth;stage.classList.add('won');$('#banner').classList.add('on');say('Every view checks out. Nice work.')}
+  else if(st.vals.every(Boolean))say('Every lot is built, but something is off. Try Check.');
+  else say('')}
+board.addEventListener('click',e=>{const el=e.target.closest('.cell');if(!el||!st)return;st.sel=+el.dataset.i;render()});
+$('#keys').addEventListener('click',e=>{const k=e.target.closest('.k');if(k)put(+k.dataset.v)});
+$('#erase').onclick=()=>put(0);
+$('#notes').onclick=()=>{S.notesMode=!S.notesMode;render()};
+$('#undo').onclick=()=>{if(!st||st.done)return;const h=st.hist.pop();if(!h){say('Nothing to undo.');return}st.vals=h.vals;st.notes=h.notes;st.wrong.clear();finish()};
+$('#check').onclick=()=>{if(!st||st.done)return;st.wrong=new Set();st.vals.forEach((v,i)=>{if(v&&v!==st.sol[i])st.wrong.add(i)});render();
+  const w=st.wrong.size;say(w?`${w} tower${w>1?'s are':' is'} the wrong height.`:'Everything you have built so far is correct.')};
+$('#hint').onclick=()=>{if(!st||st.done)return;let i=st.sel;
+  if(locked(i)||st.vals[i]===st.sol[i]){const open=[...st.vals.keys()].filter(j=>!locked(j)&&st.vals[j]!==st.sol[j]);if(!open.length)return;i=open[Math.random()*open.length|0]}
+  snap();st.vals[i]=st.sol[i];st.notes[i]=0;st.hint[i]=true;clearPeerNotes(i,st.sol[i]);st.wrong.delete(i);st.hints++;st.sel=i;say('One tower placed for you.');finish()};
+$('#restart').onclick=()=>{if(!st)return;st.vals=st.fix.slice();st.notes.fill(0);st.hint.fill(false);st.wrong.clear();st.hist=[];st.hints=0;st.t0=Date.now();
+  if(st.done){st.done=false;clearInterval(tick);tick=setInterval(()=>{if(!st.done)$('#clock').textContent=fmt(Date.now()-st.t0)},500)}
+  $('#banner').classList.remove('on');stage.classList.remove('won');st.sel=st.fix.findIndex(v=>!v);render();say('Cleared back to the starting lots.')};
+$('#new').onclick=newGame;$('#again').onclick=newGame;
+$('#size').onchange=e=>{S.n=+e.target.value;try{localStorage.setItem('sky-size',S.n)}catch(_){}newGame()};
+$('#diff').onchange=e=>{S.diff=e.target.value;try{localStorage.setItem('sky-diff',S.diff)}catch(_){}newGame()};
+document.addEventListener('keydown',e=>{
+  if(!st||e.target.tagName==='SELECT')return;const n=st.n,k=e.key;
+  if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z'){e.preventDefault();$('#undo').click();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/^[1-9]$/.test(k)&&+k<=n){put(+k);e.preventDefault()}
+  else if(k==='Backspace'||k==='Delete'||k==='0'){put(0);e.preventDefault()}
+  else if(k==='n'||k==='N'){S.notesMode=!S.notesMode;render()}
+  else if(k.startsWith('Arrow')&&!st.done){e.preventDefault();let s=st.sel<0?0:st.sel,r=s/n|0,c=s%n;
+    if(k==='ArrowUp')r=(r+n-1)%n;if(k==='ArrowDown')r=(r+1)%n;if(k==='ArrowLeft')c=(c+n-1)%n;if(k==='ArrowRight')c=(c+1)%n;st.sel=r*n+c;render()}});
+try{const z=+localStorage.getItem('sky-size');if(z>=4&&z<=6)S.n=z;const d=localStorage.getItem('sky-diff');if(['easy','medium','hard'].includes(d))S.diff=d}catch(_){}
+$('#size').value=S.n;$('#diff').value=S.diff;
+newGame();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Othello – 2 Player</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #f4f1ea;
+    color: #222;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    overflow: hidden;
+  }
+  .wrap {
+    --size: min(94vw, calc(100vh - 150px));
+    width: var(--size);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .scorebar {
+    display: flex;
+    gap: 8px;
+  }
+  .player {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: #fff;
+    border: 3px solid transparent;
+    font-weight: 600;
+    font-size: clamp(13px, calc(var(--size) / 28), 20px);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .player.active {
+    border-color: #e0a800;
+    box-shadow: 0 0 0 3px rgba(224,168,0,.25);
+  }
+  .player .chip {
+    width: 1.4em; height: 1.4em; border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .player.black .chip { background: radial-gradient(circle at 35% 30%, #555, #000 70%); }
+  .player.white .chip { background: radial-gradient(circle at 35% 30%, #fff, #ccc 75%); border: 1px solid #999; }
+  .player .count { margin-left: auto; font-size: 1.3em; }
+
+  .board {
+    width: var(--size);
+    height: var(--size);
+    background: #1b6b3a;
+    border: 6px solid #3b2a1a;
+    border-radius: 8px;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    gap: 2px;
+    padding: 2px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.25);
+  }
+  .cell {
+    background: #228b47;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: default;
+  }
+  .cell.valid { cursor: pointer; }
+  .cell.valid::after {
+    content: "";
+    width: 26%; height: 26%;
+    border-radius: 50%;
+    background: rgba(0,0,0,.25);
+  }
+  .board.white-turn .cell.valid::after { background: rgba(255,255,255,.45); }
+  .cell.valid:hover { background: #2aa056; }
+  .cell.last { background: #2f9c58; }
+
+  .disc {
+    width: 82%; height: 82%;
+    border-radius: 50%;
+    position: absolute;
+    transition: transform .25s;
+    box-shadow: 0 2px 3px rgba(0,0,0,.4);
+  }
+  .disc.black { background: radial-gradient(circle at 35% 30%, #555, #000 70%); }
+  .disc.white { background: radial-gradient(circle at 35% 30%, #fff, #cfcfcf 75%); }
+  .disc.flip { animation: flip .35s ease; }
+  .disc.drop { animation: drop .2s ease-out; }
+  @keyframes flip { 0% { transform: scaleX(1); } 50% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+  @keyframes drop { from { transform: scale(.3); } to { transform: scale(1); } }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  select {
+    font: inherit;
+    font-size: clamp(12px, calc(var(--size) / 34), 16px);
+    padding: 5px 6px;
+    border-radius: 8px;
+    border: 2px solid #3b2a1a;
+    background: #fff;
+    cursor: pointer;
+  }
+  .board.thinking .cell { cursor: wait; }
+  .msg {
+    flex: 1;
+    font-size: clamp(12px, calc(var(--size) / 32), 17px);
+    font-weight: 500;
+    min-height: 1.3em;
+  }
+  button {
+    font: inherit;
+    font-size: clamp(12px, calc(var(--size) / 34), 16px);
+    font-weight: 600;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #3b2a1a;
+    color: #fff;
+  }
+  button:hover { background: #5a4029; }
+  button:disabled { opacity: .4; cursor: default; }
+  label.hint {
+    font-size: clamp(11px, calc(var(--size) / 36), 15px);
+    display: flex; align-items: center; gap: 4px;
+    user-select: none; cursor: pointer;
+  }
+  .board.no-hints .cell.valid::after,
+  .board.ai-turn .cell.valid::after { display: none; }
+  .board.ai-turn .cell.valid { cursor: default; }
+  .board.ai-turn .cell.valid:hover { background: #228b47; }
+
+  /* ---------- Game-over window ---------- */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.45);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10;
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .result {
+    background: #fff;
+    border-radius: 16px;
+    padding: clamp(16px, 5vmin, 32px) clamp(20px, 7vmin, 44px);
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,.35);
+    border: 5px solid #3b2a1a;
+    max-width: 90vw;
+    transform: scale(.7);
+    transition: transform .35s cubic-bezier(.2,1.6,.4,1);
+  }
+  .overlay.show .result { transform: scale(1); }
+  .result .big-chip {
+    width: clamp(44px, 12vmin, 72px); height: clamp(44px, 12vmin, 72px);
+    border-radius: 50%; margin: 0 auto 10px;
+    box-shadow: 0 3px 6px rgba(0,0,0,.4);
+  }
+  .result .big-chip.black { background: radial-gradient(circle at 35% 30%, #555, #000 70%); }
+  .result .big-chip.white { background: radial-gradient(circle at 35% 30%, #fff, #cfcfcf 75%); border: 1px solid #999; }
+  .result .big-chip.tie { background: linear-gradient(90deg, #111 50%, #eee 50%); border: 1px solid #999; }
+  .result h2 { font-size: clamp(22px, 7vmin, 40px); margin-bottom: 6px; }
+  .result p { font-size: clamp(14px, 4vmin, 20px); color: #555; margin-bottom: 16px; }
+  .result .btns { display: flex; gap: 10px; justify-content: center; }
+  .result button.secondary { background: #e7e1d6; color: #3b2a1a; }
+  .result button.secondary:hover { background: #d8d0c0; }
+  #confetti {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 20;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="scorebar">
+    <div class="player black" id="pBlack"><span class="chip"></span>Black<span class="count" id="sBlack">2</span></div>
+    <div class="player white" id="pWhite"><span class="chip"></span>White<span class="count" id="sWhite">2</span></div>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div class="controls">
+    <div class="msg" id="msg"></div>
+    <select id="mode" aria-label="Game mode">
+      <option value="2p">2 Players</option>
+      <option value="easy">vs Computer (Easy)</option>
+      <option value="hard">vs Computer (Hard)</option>
+    </select>
+    <label class="hint"><input type="checkbox" id="hints" checked> Hints</label>
+    <label class="hint"><input type="checkbox" id="sound" checked> Sound</label>
+    <button id="undo">Undo</button>
+    <button id="reset">New Game</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="result" role="dialog" aria-live="polite">
+    <div class="big-chip" id="resChip"></div>
+    <h2 id="resTitle"></h2>
+    <p id="resScore"></p>
+    <div class="btns">
+      <button id="again">Play Again</button>
+      <button class="secondary" id="viewBoard">View Board</button>
+    </div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+
+<script>
+(function () {
+  const N = 8, EMPTY = 0, BLACK = 1, WHITE = 2;
+  const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+  const NAME = { 1: "Black", 2: "White" };
+
+  const boardEl = document.getElementById("board");
+  const msgEl = document.getElementById("msg");
+  const sBlack = document.getElementById("sBlack");
+  const sWhite = document.getElementById("sWhite");
+  const pBlack = document.getElementById("pBlack");
+  const pWhite = document.getElementById("pWhite");
+  const undoBtn = document.getElementById("undo");
+  const hintsBox = document.getElementById("hints");
+  const modeSel = document.getElementById("mode");
+  const overlay = document.getElementById("overlay");
+  const resChip = document.getElementById("resChip");
+  const resTitle = document.getElementById("resTitle");
+  const resScore = document.getElementById("resScore");
+  let resultTimer = null;
+
+  // ---------- Sound effects (generated in the browser, no audio files needed) ----------
+  const soundBox = document.getElementById("sound");
+  let actx = null;
+  function audio() {
+    if (!soundBox.checked) return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!actx) actx = new AC();
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  }
+  // One short tone: frequency (Hz), start delay (s), length (s), waveform, volume
+  function tone(freq, delay, len, type, vol, slideTo) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + delay;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(a.destination);
+    o.start(t); o.stop(t + len + 0.02);
+  }
+  const sfx = {
+    place()    { tone(220, 0, 0.12, "triangle", 0.35, 110); },
+    flips(n)   { for (let i = 0; i < Math.min(n, 8); i++) tone(700 + i * 60, 0.08 + i * 0.05, 0.06, "square", 0.05); },
+    invalid()  { tone(160, 0, 0.15, "sawtooth", 0.08, 120); },
+    pass()     { tone(440, 0, 0.15, "sine", 0.15); tone(330, 0.17, 0.2, "sine", 0.15); },
+    win()      { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, i === 3 ? 0.5 : 0.15, "triangle", 0.25)); },
+    lose()     { [392, 349, 311, 262].forEach((f, i) => tone(f, i * 0.2, i === 3 ? 0.5 : 0.2, "sine", 0.2)); },
+    tie()      { tone(523, 0, 0.2, "triangle", 0.2); tone(523, 0.25, 0.35, "triangle", 0.2); },
+    click()    { tone(600, 0, 0.05, "sine", 0.1); }
+  };
+
+  let board, turn, history, lastMove, gameOver, aiTimer = null;
+
+  // In computer modes, the human plays Black and the computer plays White
+  const AI = WHITE;
+  const vsComputer = () => modeSel.value !== "2p";
+  const isAITurn = () => vsComputer() && turn === AI && !gameOver;
+  const label = p => vsComputer() ? (p === AI ? "Computer (White)" : "You (Black)") : NAME[p];
+
+  // Positional weights for the Hard computer: corners are gold, squares next to corners are risky
+  const WEIGHTS = [
+    [100, -20, 10,  5,  5, 10, -20, 100],
+    [-20, -50, -2, -2, -2, -2, -50, -20],
+    [ 10,  -2,  1,  1,  1,  1,  -2,  10],
+    [  5,  -2,  1,  0,  0,  1,  -2,   5],
+    [  5,  -2,  1,  0,  0,  1,  -2,   5],
+    [ 10,  -2,  1,  1,  1,  1,  -2,  10],
+    [-20, -50, -2, -2, -2, -2, -50, -20],
+    [100, -20, 10,  5,  5, 10, -20, 100]
+  ];
+  const cells = [];
+
+  // Build the 64 cells once
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      cell.addEventListener("click", () => {
+        if (isAITurn() || gameOver) return;
+        if (!flipsFor(r, c, turn).length) { sfx.invalid(); return; }
+        play(r, c);
+      });
+      boardEl.appendChild(cell);
+      cells.push(cell);
+    }
+  }
+
+  function cancelAI() {
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+    boardEl.classList.remove("thinking");
+  }
+
+  function newGame() {
+    cancelAI();
+    hideResult();
+    board = Array.from({ length: N }, () => Array(N).fill(EMPTY));
+    board[3][3] = WHITE; board[4][4] = WHITE;
+    board[3][4] = BLACK; board[4][3] = BLACK;
+    turn = BLACK;
+    history = [];
+    lastMove = null;
+    gameOver = false;
+    render(null, []);
+    setMessage(label(turn) + " to move.");
+  }
+
+  const other = p => (p === BLACK ? WHITE : BLACK);
+  const inside = (r, c) => r >= 0 && r < N && c >= 0 && c < N;
+
+  // Returns the list of discs that would flip if `player` plays at (r, c)
+  function flipsFor(r, c, player) {
+    if (board[r][c] !== EMPTY) return [];
+    const opp = other(player);
+    const result = [];
+    for (const [dr, dc] of DIRS) {
+      const line = [];
+      let rr = r + dr, cc = c + dc;
+      while (inside(rr, cc) && board[rr][cc] === opp) {
+        line.push([rr, cc]);
+        rr += dr; cc += dc;
+      }
+      if (line.length && inside(rr, cc) && board[rr][cc] === player) {
+        result.push(...line);
+      }
+    }
+    return result;
+  }
+
+  function validMoves(player) {
+    const moves = [];
+    for (let r = 0; r < N; r++)
+      for (let c = 0; c < N; c++)
+        if (flipsFor(r, c, player).length) moves.push([r, c]);
+    return moves;
+  }
+
+  function count() {
+    let b = 0, w = 0;
+    for (const row of board) for (const v of row) {
+      if (v === BLACK) b++; else if (v === WHITE) w++;
+    }
+    return { b, w };
+  }
+
+  function play(r, c) {
+    if (gameOver) return;
+    const flips = flipsFor(r, c, turn);
+    if (!flips.length) return;
+
+    history.push({ board: board.map(row => row.slice()), turn, lastMove });
+
+    board[r][c] = turn;
+    for (const [fr, fc] of flips) board[fr][fc] = turn;
+    lastMove = [r, c];
+    sfx.place();
+    sfx.flips(flips.length);
+
+    const mover = turn;
+    turn = other(turn);
+
+    let note = "";
+    if (!validMoves(turn).length) {
+      if (!validMoves(mover).length) {
+        gameOver = true;
+      } else {
+        note = label(turn) + " has no legal moves and must pass. ";
+        setTimeout(sfx.pass, 450);
+        turn = mover;
+      }
+    }
+
+    render([r, c], flips);
+
+    if (gameOver) {
+      const { b, w } = count();
+      if (b === w) setMessage("Game over — it's a tie, " + b + "–" + w + "!");
+      else if (vsComputer()) setMessage(b > w ? "Game over — you win " + b + "–" + w + "!" : "Game over — the computer wins " + w + "–" + b + ".");
+      else if (b > w) setMessage("Game over — Black wins " + b + "–" + w + "!");
+      else setMessage("Game over — White wins " + w + "–" + b + "!");
+      // Let the last flips finish before the window pops up
+      resultTimer = setTimeout(showResult, 800);
+    } else if (isAITurn()) {
+      setMessage(note + "Computer is thinking…");
+      scheduleAI();
+    } else {
+      setMessage(note + label(turn) + " to move.");
+    }
+  }
+
+  function scheduleAI() {
+    cancelAI();
+    boardEl.classList.add("thinking");
+    aiTimer = setTimeout(() => {
+      aiTimer = null;
+      boardEl.classList.remove("thinking");
+      if (!isAITurn()) return;
+      const move = chooseMove();
+      if (move) play(move[0], move[1]);
+    }, 600);
+  }
+
+  function chooseMove() {
+    const moves = validMoves(AI);
+    if (!moves.length) return null;
+    if (modeSel.value === "easy") {
+      // Easy: any legal move at random
+      return moves[Math.floor(Math.random() * moves.length)];
+    }
+    // Hard: score each move by square value, discs flipped, and how few replies it leaves the opponent
+    let best = [], bestScore = -Infinity;
+    for (const [r, c] of moves) {
+      const flips = flipsFor(r, c, AI);
+      const saved = board.map(row => row.slice());
+      board[r][c] = AI;
+      for (const [fr, fc] of flips) board[fr][fc] = AI;
+      const replies = validMoves(other(AI));
+      let oppBest = 0;
+      for (const [rr, cc] of replies) oppBest = Math.max(oppBest, WEIGHTS[rr][cc]);
+      board = saved;
+      const score = WEIGHTS[r][c] + flips.length - replies.length * 2 - oppBest;
+      if (score > bestScore) { bestScore = score; best = [[r, c]]; }
+      else if (score === bestScore) best.push([r, c]);
+    }
+    return best[Math.floor(Math.random() * best.length)];
+  }
+
+  function undo() {
+    if (!history.length) return;
+    cancelAI();
+    hideResult();
+    let prev = history.pop();
+    // Against the computer, step back to the last position where it was your turn
+    while (vsComputer() && prev.turn === AI && history.length) prev = history.pop();
+    board = prev.board;
+    turn = prev.turn;
+    lastMove = prev.lastMove;
+    gameOver = false;
+    render(null, []);
+    if (isAITurn()) { setMessage("Computer is thinking…"); scheduleAI(); }
+    else setMessage(label(turn) + " to move.");
+  }
+
+  function render(placed, flips) {
+    const flipSet = new Set(flips.map(([r, c]) => r * N + c));
+    const valid = gameOver ? [] : validMoves(turn);
+    const validSet = new Set(valid.map(([r, c]) => r * N + c));
+
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const i = r * N + c;
+        const cell = cells[i];
+        cell.innerHTML = "";
+        cell.className = "cell";
+        if (validSet.has(i)) cell.classList.add("valid");
+        if (lastMove && lastMove[0] === r && lastMove[1] === c) cell.classList.add("last");
+
+        const v = board[r][c];
+        if (v !== EMPTY) {
+          const d = document.createElement("div");
+          d.className = "disc " + (v === BLACK ? "black" : "white");
+          if (placed && placed[0] === r && placed[1] === c) d.classList.add("drop");
+          else if (flipSet.has(i)) d.classList.add("flip");
+          cell.appendChild(d);
+        }
+      }
+    }
+
+    const { b, w } = count();
+    sBlack.textContent = b;
+    sWhite.textContent = w;
+    pBlack.classList.toggle("active", !gameOver && turn === BLACK);
+    pWhite.classList.toggle("active", !gameOver && turn === WHITE);
+    boardEl.classList.toggle("white-turn", turn === WHITE);
+    // Hide move hints while the computer is choosing
+    boardEl.classList.toggle("ai-turn", isAITurn());
+    undoBtn.disabled = history.length === 0;
+  }
+
+  function setMessage(t) { msgEl.textContent = t; }
+
+  // ---------- Game-over window ----------
+  function showResult() {
+    resultTimer = null;
+    const { b, w } = count();
+    const hi = Math.max(b, w), lo = Math.min(b, w);
+    let humanWon = false;
+    if (b === w) {
+      resChip.className = "big-chip tie";
+      resTitle.textContent = "It's a Tie!";
+      resScore.textContent = b + " – " + w;
+    } else {
+      const winner = b > w ? BLACK : WHITE;
+      resChip.className = "big-chip " + (winner === BLACK ? "black" : "white");
+      if (vsComputer()) {
+        humanWon = winner !== AI;
+        resTitle.textContent = humanWon ? "You Win! 🎉" : "Computer Wins";
+        resScore.textContent = (humanWon ? "Great game! " : "Better luck next time. ") + hi + " – " + lo;
+      } else {
+        humanWon = true;
+        resTitle.textContent = NAME[winner] + " Wins! 🎉";
+        resScore.textContent = hi + " – " + lo;
+      }
+    }
+    overlay.classList.add("show");
+    if (humanWon) { startConfetti(); sfx.win(); }
+    else if (b === w) sfx.tie();
+    else sfx.lose();
+  }
+
+  function hideResult() {
+    if (resultTimer) { clearTimeout(resultTimer); resultTimer = null; }
+    overlay.classList.remove("show");
+    stopConfetti();
+  }
+
+  // ---------- Confetti ----------
+  const canvas = document.getElementById("confetti");
+  const ctx = canvas.getContext("2d");
+  const COLORS = ["#e63946", "#f4a261", "#e9c46a", "#2a9d8f", "#457b9d", "#9b5de5", "#f15bb5", "#00bbf9"];
+  let pieces = [], confettiFrame = null, confettiEnd = 0;
+
+  function startConfetti() {
+    stopConfetti();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = innerWidth * dpr;
+    canvas.height = innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pieces = [];
+    const n = Math.min(220, Math.round(innerWidth * innerHeight / 2500) + 80);
+    for (let i = 0; i < n; i++) pieces.push(makePiece(true));
+    confettiEnd = performance.now() + 3500; // keep adding new pieces for 3.5 s
+    confettiFrame = requestAnimationFrame(drawConfetti);
+  }
+
+  function makePiece(initial) {
+    return {
+      x: Math.random() * innerWidth,
+      y: initial ? -Math.random() * innerHeight : -20,
+      w: 6 + Math.random() * 6,
+      h: 8 + Math.random() * 8,
+      vx: -2 + Math.random() * 4,
+      vy: 2 + Math.random() * 3,
+      rot: Math.random() * Math.PI * 2,
+      vr: -0.2 + Math.random() * 0.4,
+      wobble: Math.random() * Math.PI * 2,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)]
+    };
+  }
+
+  function drawConfetti(now) {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    const keepGoing = now < confettiEnd;
+    for (let i = pieces.length - 1; i >= 0; i--) {
+      const p = pieces[i];
+      p.wobble += 0.1;
+      p.x += p.vx + Math.sin(p.wobble) * 0.8;
+      p.y += p.vy;
+      p.rot += p.vr;
+      if (p.y > innerHeight + 20) {
+        if (keepGoing) pieces[i] = makePiece(false);
+        else { pieces.splice(i, 1); continue; }
+      }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.scale(1, Math.cos(p.wobble)); // gives a tumbling look
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if (pieces.length) confettiFrame = requestAnimationFrame(drawConfetti);
+    else stopConfetti();
+  }
+
+  function stopConfetti() {
+    if (confettiFrame) cancelAnimationFrame(confettiFrame);
+    confettiFrame = null;
+    pieces = [];
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  document.getElementById("again").addEventListener("click", () => { sfx.click(); newGame(); });
+  document.getElementById("viewBoard").addEventListener("click", () => overlay.classList.remove("show"));
+
+  hintsBox.addEventListener("change", () => {
+    boardEl.classList.toggle("no-hints", !hintsBox.checked);
+  });
+  undoBtn.addEventListener("click", () => { sfx.click(); undo(); });
+  document.getElementById("reset").addEventListener("click", () => { sfx.click(); newGame(); });
+  soundBox.addEventListener("change", () => sfx.click());
+  modeSel.addEventListener("change", newGame);
+
+  newGame();
+})();
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

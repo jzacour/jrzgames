@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scattergories Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful game-night table, loud but tidy, readable from the back row
+   IDEA: the game box housing — a letter die and countdown dial beside a big answer board
+   PICTURE: the board itself, filling the window, cards that fold shut at pens-down
+   COLOUR and TYPE: cobalt field, white housing, sunflower accent, tomato for warnings; Archivo Black + Rubik
+   LAYOUT: a fixed 1600x900 stage scaled to fit any box (Sites embed, window, full screen); phones get a stacked flow */
+:root{color-scheme:light dark;
+  --bg:light-dark(#2747d9,#0f1a52);
+  --bg2:light-dark(#1f3bc0,#0b1440);
+  --card:light-dark(#ffffff,#18235e);
+  --panel:light-dark(#eef1ff,#202d73);
+  --ink:light-dark(#121a3d,#f2f4ff);
+  --soft:light-dark(#5a6390,#aab3e6);
+  --sun:#ffd23f;--sunDark:#e0a800;
+  --tomato:#ff4b3e;
+  --ring:light-dark(#d6dcff,#2c3a8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow:hidden;background:transparent}
+html.top,html:fullscreen{background:var(--bg)}
+.wrap{position:absolute;top:0;left:0;width:1600px;height:900px;transform-origin:0 0;display:flex;flex-direction:column;
+  padding:12px 24px 26px;border-radius:18px;
+  background:var(--bg);
+  background-image:radial-gradient(circle at 15% 10%,rgba(255,255,255,.12) 0 2px,transparent 3px),radial-gradient(circle at 70% 60%,rgba(255,255,255,.08) 0 2px,transparent 3px);
+  background-size:46px 46px,70px 70px}
+html.top .wrap{border-radius:0}
+header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#fff;margin-bottom:10px}
+h1{font:400 36px/1.05 "Archivo Black",Impact,sans-serif;margin:0;letter-spacing:.5px}
+h1 span{color:var(--sun)}
+.tools{display:flex;align-items:center;gap:14px}
+.hint{font-size:14px;opacity:.85;margin:0}
+kbd{font:500 12px Rubik,sans-serif;background:rgba(255,255,255,.18);padding:2px 6px;border-radius:6px}
+.fsbtn{min-height:44px;padding:0 16px;border-radius:12px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.1);color:#fff;font:500 15px Rubik,sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px}
+.fsbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.fsbtn:hover{background:rgba(255,255,255,.2)}
+
+.frame{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:24px;
+  background:var(--card);border-radius:26px;padding:22px;
+  box-shadow:0 12px 0 var(--bg2),0 26px 50px rgba(0,0,0,.25)}
+
+/* side column */
+.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.panel{background:var(--panel);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.panel h2{margin:0;align-self:stretch;display:flex;justify-content:space-between;align-items:center;font:700 15px/1 Rubik,sans-serif;color:var(--soft)}
+.link{background:none;border:0;color:var(--ink);font:500 14px Rubik,sans-serif;padding:10px 12px;margin:-10px -12px;border-radius:10px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.link:disabled{opacity:.35;cursor:not-allowed}
+.link:focus-visible,.btn:focus-visible,.chip:focus-visible,.fsbtn:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.die{width:150px;aspect-ratio:1;border-radius:22%;display:grid;place-items:center;margin-bottom:8px;
+  background:linear-gradient(155deg,#fff6cc 0%,var(--sun) 45%,var(--sunDark) 100%);
+  box-shadow:inset 0 -10px 0 rgba(0,0,0,.12),inset 0 6px 0 rgba(255,255,255,.6),0 8px 0 #b98a00,0 14px 20px rgba(0,0,0,.2)}
+.die span{font:400 100px/1 "Archivo Black",Impact,sans-serif;color:#1a1500;text-shadow:0 4px 0 rgba(255,255,255,.45)}
+.die.rolling{animation:wobble .18s linear infinite}
+@keyframes wobble{0%{transform:rotate(-6deg) scale(.97)}50%{transform:rotate(6deg) scale(1.02)}100%{transform:rotate(-6deg) scale(.97)}}
+.dial{position:relative;width:170px;aspect-ratio:1}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.dial .track{stroke:var(--ring)}
+.dial .prog{stroke:var(--bg);transition:stroke-dashoffset .25s linear,stroke .3s}
+.dial.warn .prog{stroke:var(--tomato)}
+.time{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.time b{font:400 50px/1 "Archivo Black",Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.time small{display:block;font-size:13px;color:var(--soft);margin-top:4px}
+.dial.warn .time b{color:var(--tomato)}
+.dial.warn.pulse .time b{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.chips{display:flex;gap:4px;align-self:stretch}
+.chip{flex:1;min-height:44px;padding:0 2px;border-radius:10px;border:2px solid var(--ring);background:var(--card);color:var(--ink);font:500 14px Rubik,sans-serif;cursor:pointer;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chip:disabled{opacity:.4;cursor:not-allowed}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;margin-top:auto}
+.btn{min-height:52px;border:0;border-radius:16px;font:400 17px/1 "Archivo Black",Impact,sans-serif;letter-spacing:.3px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s;padding:0 8px}
+.btn:active{transform:translateY(4px)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn svg{width:18px;height:18px;fill:currentColor;flex:none}
+#play{grid-column:1/-1;min-height:60px;font-size:22px;background:var(--sun);color:#1a1500;box-shadow:0 6px 0 #b98a00}
+#play svg{width:22px;height:22px}
+#end{background:var(--tomato);color:#fff;box-shadow:0 5px 0 #b8261c}
+#restart{background:var(--panel);color:var(--ink);box-shadow:0 5px 0 var(--ring)}
+.status{text-align:center;margin:4px 0 0;min-height:1.5em;font-weight:500;color:var(--soft);font-size:15px}
+.status.done{color:var(--tomato);font-weight:700}
+
+/* category board */
+.cats{position:relative;background:var(--panel);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.cats h2{flex:none;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font:400 30px/1.1 "Archivo Black",Impact,sans-serif}
+.cats h2 small{font:500 22px Rubik,sans-serif;color:var(--soft)}
+.cats h2 small b{font-family:"Archivo Black",Impact,sans-serif;font-weight:400;color:var(--ink);background:var(--sun);color:#1a1500;padding:0 .4em;border-radius:6px}
+.cats ol{flex:1;min-height:0;container-type:size;list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));gap:12px 18px;perspective:1400px}
+.cats li{display:flex;align-items:center;gap:.55em;background:var(--card);border-radius:14px;padding:0 .7em;overflow:hidden;
+  font-size:clamp(17px,min(3.2cqw,6.4cqh),74px);font-weight:500;line-height:1.12;box-shadow:0 3px 0 var(--ring);transform-origin:50% 0}
+.cats .n{flex:none;width:1.7em;height:1.7em;border-radius:50%;background:var(--bg);color:#fff;display:grid;place-items:center;font:400 .72em/1 "Archivo Black",Impact,sans-serif}
+.cats .blank{flex:1;height:.5em;border-radius:.25em;background:var(--ring);max-width:var(--w,70%)}
+.cats.show li{animation:pop .35s both;animation-delay:calc(var(--i) * 45ms)}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.cats.shut li{animation:shut .32s ease-in forwards;animation-delay:calc(var(--i) * 40ms)}
+@keyframes shut{to{transform:rotateX(90deg);opacity:0}}
+.cats.open li{animation:unshut .45s cubic-bezier(.2,1.3,.4,1) both;animation-delay:calc(var(--i) * 55ms)}
+@keyframes unshut{from{transform:rotateX(-90deg);opacity:0}}
+.banner{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .2s}
+.banner span{font:400 120px/1 "Archivo Black",Impact,sans-serif;background:var(--sun);color:#1a1500;padding:.25em .6em;border-radius:.3em;transform:rotate(-4deg) scale(.8);transition:transform .3s cubic-bezier(.2,1.5,.4,1);box-shadow:0 .12em 0 #b98a00}
+.banner.on{opacity:1}.banner.on span{transform:rotate(-4deg) scale(1)}
+
+/* phones: normal scrolling page, no scaling */
+.flow body{overflow:auto}
+.flow .wrap{position:static;width:auto;height:auto;transform:none;padding:10px 12px 20px;border-radius:0;min-height:100%}
+.flow h1{font-size:26px}
+.flow .hint{display:none}
+.flow .frame{grid-template-columns:minmax(0,1fr);padding:12px;gap:12px}
+.flow .side .controls{margin-top:0}
+.flow .cats{padding:14px}
+.flow .cats h2{font-size:22px}.flow .cats h2 small{font-size:15px}
+.flow .cats ol{container-type:normal;grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:minmax(56px,auto);gap:10px}
+.flow .cats li{font-size:19px;padding:10px 14px}
+.flow .banner span{font-size:48px}
+@media(prefers-reduced-motion:reduce){.cats.show li,.cats.shut li,.cats.open li,.die.rolling,.dial.warn.pulse .time b{animation:none}.dial .prog{transition:none}}
+.cats ol{grid-auto-flow:column}.flow .cats ol{grid-auto-flow:row}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Scatter<span>gories</span></h1>
+    <div class="tools">
+      <p class="hint"><kbd>Space</kbd> play / pause · <kbd>F</kbd> full screen</p>
+      <button class="fsbtn" id="fs" type="button"><svg viewBox="0 0 24 24"><path id="fsIcon" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span id="fsLbl">Full screen</span></button>
+    </div>
+  </header>
+
+  <main class="frame">
+    <div class="side">
+      <section class="panel" aria-labelledby="lh">
+        <h2><span id="lh">Letter</span><button class="link" id="reroll" type="button">Re-roll</button></h2>
+        <div class="die" id="die" aria-live="polite"><span id="letter">?</span></div>
+      </section>
+
+      <section class="panel" aria-labelledby="th">
+        <h2><span id="th">Time</span><span id="stateLbl">Ready</span></h2>
+        <div class="dial" id="dial">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="track" cx="60" cy="60" r="52" fill="none" stroke-width="12"/>
+            <circle class="prog" id="prog" cx="60" cy="60" r="52" fill="none" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/>
+          </svg>
+          <div class="time"><div><b id="clock">2:30</b><small id="sub">of 2:30</small></div></div>
+        </div>
+        <div class="chips" id="chips" role="group" aria-label="Round length"></div>
+      </section>
+
+      <div class="controls">
+        <button class="btn" id="play" type="button"><svg id="playIcon" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg><span id="playLbl">Play</span></button>
+        <button class="btn" id="end" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>End round</button>
+        <button class="btn" id="restart" type="button"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>Restart</button>
+      </div>
+      <p class="status" id="status" aria-live="polite">Press Play to roll a letter and start the clock.</p>
+    </div>
+
+    <section class="cats" id="cats" aria-labelledby="ch">
+      <h2><span id="ch">Categories</span><small id="catNote">Revealed when you press Play</small></h2>
+      <ol id="catList"></ol>
+      <div class="banner" id="banner" aria-hidden="true"><span>Pens down!</span></div>
+    </section>
+  </main>
+</div>
+
+<script>
+{
+  // Copy of the page as written, used to open the game in its own tab
+  const SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+  // Scale a fixed 1600x900 stage to fit whatever box the page is shown in
+  const wrapEl = document.querySelector('.wrap'), rootEl = document.documentElement;
+  let embedded = true;
+  try { embedded = window.self !== window.top; } catch (e) {}
+  rootEl.classList.toggle('top', !embedded);
+  function fit() {
+    const vw = rootEl.clientWidth || innerWidth, vh = rootEl.clientHeight || innerHeight;
+    if (vw < 700) { rootEl.classList.add('flow'); wrapEl.style.width = ''; wrapEl.style.height = ''; wrapEl.style.transform = ''; return; }
+    rootEl.classList.remove('flow');
+    const W = Math.round(Math.max(1600, Math.min(2200, 900 * vw / vh)));
+    // own tab / full screen: also grow taller to fill the screen; embedded: keep 16:9 so it fits on screen
+    const H = embedded ? 900 : Math.round(Math.max(900, Math.min(1200, W * vh / vw)));
+    const k = Math.min(vw / W, vh / H);
+    wrapEl.style.width = W + 'px'; wrapEl.style.height = H + 'px';
+    wrapEl.style.transform = `translateX(${(vw - W * k) / 2}px) scale(${k})`;
+  }
+  addEventListener('resize', fit);
+  fit();
+
+  // The 20 letters on the classic die (no Q, U, V, X, Y, Z)
+  const LETTERS = 'ABCDEFGHIJKLMNOPRSTW'.split('');
+  const PRESETS = [60, 90, 120, 150, 180];
+  const PER_ROUND = 12;
+  const POOL = [
+    "A boy's name","A girl's name","Animals","Things that are cold","Things that are hot","Things that are round",
+    "Fruits","Vegetables","Things in a kitchen","Things in a classroom","School subjects","Sports",
+    "Board games","Video games","Musical instruments","Things with wheels","Things that fly","Things that are sticky",
+    "Pizza toppings","Breakfast foods","Desserts","Snacks","Drinks","Ice cream flavours",
+    "Countries","Capital cities","Canadian cities","Rivers, lakes or oceans","Things at a beach","Things in a park",
+    "Jobs","Things a doctor uses","Tools","Things in a garage","Things in a backpack","Things you wear",
+    "Things you wear on your feet","Colours","Shapes","Things that are green","Things that are soft","Things that smell",
+    "Insects","Birds","Sea creatures","Pets","Farm animals","Zoo animals",
+    "Cartoon characters","Superheroes","TV shows","Movies","Book titles","Famous athletes",
+    "Famous scientists","Famous musicians","Song titles","Bands","Apps or websites","Car brands",
+    "Store names","Restaurants","Things in a grocery store","Things you plug in","Electronic gadgets","Things with buttons",
+    "Hobbies","Things you collect","Things you do on the weekend","Holidays","Things at a party","Gifts",
+    "Winter sports","Things in the sky","Weather words","Things in space","Planets, stars or moons","Units of measure",
+    "Math words","Science words","Words ending in -ing","Words with double letters","Three-letter words","Adjectives",
+    "Verbs","Things you shout","Excuses for being late","Reasons to call 911","Things that make you happy","Things that are scary",
+    "Things you're afraid of","Halloween costumes","Things in a haunted house","Monsters or creatures","Fairy tale characters","Villains",
+    "Things in a castle","Things in a hospital","Things in a museum","Things at a fair","Camping gear","Things in a forest",
+    "Flowers","Trees","Things that grow","Spices or herbs","Things on a sandwich","Sandwich types",
+    "Things in a bathroom","Furniture","Things in a bedroom","Things in a toolbox","Office supplies","Art supplies",
+    "Dances","Languages","Nicknames","Things that are loud","Things that are tiny","Things that are tall",
+    "Things that bounce","Things that melt","Things with a tail","Things with stripes","Things with spots","Things that open and close",
+    "Things you throw away","Things you recycle","Things you can break","Things you lose","Things you borrow","Things you share",
+    "Places to go on vacation","Ways to travel","Things at an airport","Things on a farm","Things in a city","Things on a map",
+    "Card games","Toys","Playground equipment","Things at a birthday party","Breakfast cereals","Candy",
+    "Cheeses","Soups","Things that are sour","Things that are sweet","Things that are salty","Things in a lunch box"
+  ];
+  const $ = id => document.getElementById(id);
+  const els = {die:$('die'),letter:$('letter'),reroll:$('reroll'),dial:$('dial'),prog:$('prog'),clock:$('clock'),sub:$('sub'),
+    chips:$('chips'),play:$('play'),playLbl:$('playLbl'),playIcon:$('playIcon'),end:$('end'),restart:$('restart'),
+    status:$('status'),stateLbl:$('stateLbl'),cats:$('cats'),catList:$('catList'),catNote:$('catNote'),banner:$('banner'),
+    fs:$('fs'),fsLbl:$('fsLbl'),fsIcon:$('fsIcon')};
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ICON_PLAY = '<path d="M7 4.5v15l13-7.5z"/>';
+  const ICON_PAUSE = '<path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/>';
+  const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const fmtSec = s => { s = Math.ceil(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  let duration = 150;
+  try { const s = +localStorage.getItem('sg-duration'); if (PRESETS.includes(s)) duration = s; } catch (e) {}
+  // state: idle | running | paused | done ; busy = an animation is playing
+  let remaining = duration, state = 'idle', letter = null, tick = null, endAt = 0, busy = '', audio = null;
+  let cats = [], lastCats = [], scoring = false;
+
+  els.chips.innerHTML = PRESETS.map(p => `<button class="chip" type="button" data-s="${p}">${fmtSec(p)}</button>`).join('');
+
+  function setBoardAnim(cls) {
+    els.cats.classList.remove('show', 'shut', 'open');
+    if (cls) { void els.cats.offsetWidth; els.cats.classList.add(cls); }
+  }
+
+  function note() {
+    if (!cats.length) return 'Revealed when you press Play';
+    if (!letter) return '12 this round';
+    return (scoring ? 'Scoring · letter ' : 'Letter ') + `<b>${letter}</b>`;
+  }
+
+  function renderCats(anim) {
+    const widths = [62, 48, 74, 55, 68, 44, 70, 58, 50, 66, 46, 72];
+    els.catList.innerHTML = Array.from({length: PER_ROUND}, (_, i) =>
+      `<li style="--i:${i}"><span class="n">${i + 1}</span>${cats[i] ? `<span>${esc(cats[i])}</span>` : `<span class="blank" style="--w:${widths[i]}%"></span>`}</li>`).join('');
+    setBoardAnim(anim && !reduce ? anim : '');
+    els.catNote.innerHTML = note();
+  }
+
+  function newCats() {
+    const fresh = POOL.filter(c => !lastCats.includes(c));
+    const src = fresh.length >= PER_ROUND ? fresh : POOL.slice();
+    for (let i = src.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [src[i], src[j]] = [src[j], src[i]]; }
+    cats = src.slice(0, PER_ROUND); lastCats = cats;
+    renderCats('show');
+  }
+
+  function say(text, done) { els.status.className = done ? 'status done' : 'status'; els.status.textContent = text; }
+
+  function render() {
+    els.clock.textContent = fmtSec(remaining);
+    els.sub.textContent = 'of ' + fmtSec(duration);
+    els.prog.style.strokeDashoffset = String(100 - (remaining / duration) * 100);
+    const warn = remaining <= 10 && state !== 'idle';
+    els.dial.classList.toggle('warn', warn);
+    els.dial.classList.toggle('pulse', warn && state === 'running');
+    const labels = {idle: 'Play', running: 'Pause', paused: 'Resume', done: 'New round'};
+    els.playLbl.textContent = busy === 'roll' ? 'Rolling…' : labels[state];
+    els.playIcon.innerHTML = state === 'running' ? ICON_PAUSE : ICON_PLAY;
+    els.play.disabled = !!busy;
+    els.end.disabled = !!busy || !(state === 'running' || state === 'paused');
+    els.restart.disabled = !!busy;
+    els.stateLbl.textContent = {idle: 'Ready', running: 'Running', paused: 'Paused', done: scoring ? 'Scoring' : "Time's up"}[state];
+    const locked = state === 'running' || !!busy;
+    els.reroll.disabled = locked;
+    for (const c of els.chips.children) { c.disabled = locked; c.setAttribute('aria-pressed', +c.dataset.s === duration); }
+    if (busy !== 'roll') els.letter.textContent = letter || '?';
+  }
+
+  function pick() {
+    let next;
+    do { next = LETTERS[Math.floor(Math.random() * LETTERS.length)]; } while (next === letter);
+    return next;
+  }
+
+  function roll(done) {
+    if (reduce) { letter = pick(); render(); done && done(); return; }
+    busy = 'roll'; els.die.classList.add('rolling'); render();
+    const t0 = performance.now();
+    const spin = setInterval(() => {
+      els.letter.textContent = LETTERS[Math.floor(Math.random() * LETTERS.length)];
+      if (performance.now() - t0 > 900) {
+        clearInterval(spin); busy = ''; els.die.classList.remove('rolling');
+        letter = pick(); render(); done && done();
+      }
+    }, 60);
+  }
+
+  function startClock() {
+    state = 'running'; scoring = false;
+    endAt = performance.now() + remaining * 1000;
+    clearInterval(tick);
+    tick = setInterval(() => {
+      remaining = Math.max(0, (endAt - performance.now()) / 1000);
+      if (remaining <= 0) endRound(true); else render();
+    }, 200);
+    say(`Letter ${letter}. Go!`);
+    els.catNote.innerHTML = note();
+    render();
+  }
+
+  function pause() {
+    clearInterval(tick);
+    remaining = Math.max(0, (endAt - performance.now()) / 1000);
+    state = 'paused';
+    say('Paused. Press Resume to keep going.');
+    render();
+  }
+
+  // Close the board, show "Pens down!", then reopen the categories for scoring
+  async function endRound(timeUp) {
+    if (state !== 'running' && state !== 'paused') return;
+    if (state === 'running') remaining = Math.max(0, (endAt - performance.now()) / 1000);
+    clearInterval(tick);
+    if (timeUp) remaining = 0;
+    state = 'done'; busy = 'end'; scoring = false;
+    say(timeUp ? "Time's up! Pens down." : 'Round ended. Pens down!', true);
+    buzz(); render();
+    if (!reduce) { setBoardAnim('shut'); await wait(PER_ROUND * 40 + 340); }
+    els.banner.classList.add('on');
+    await wait(1300);
+    els.banner.classList.remove('on');
+    await wait(150);
+    if (state !== 'done') return; // restarted meanwhile
+    scoring = true; busy = '';
+    renderCats('open');
+    say('Score your answers. Press New round when ready.');
+    render();
+  }
+
+  function restart() {
+    clearInterval(tick); state = 'idle'; remaining = duration; letter = null; scoring = false;
+    cats = []; renderCats('');
+    say('Press Play to roll a letter and start the clock.');
+    render();
+  }
+
+  function ensureAudio() {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) { audio = null; }
+  }
+  function buzz() {
+    if (!audio) return;
+    try {
+      [0, .35, .7].forEach(off => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'square'; o.frequency.value = 440;
+        g.gain.setValueAtTime(.0001, audio.currentTime + off);
+        g.gain.exponentialRampToValueAtTime(.2, audio.currentTime + off + .02);
+        g.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + off + .28);
+        o.connect(g).connect(audio.destination);
+        o.start(audio.currentTime + off); o.stop(audio.currentTime + off + .3);
+      });
+    } catch (e) {}
+  }
+
+  function onPlay() {
+    if (busy) return;
+    ensureAudio();
+    if (state === 'running') return pause();
+    if (state === 'paused') return startClock();
+    if (state === 'done') { remaining = duration; cats = []; scoring = false; }
+    const reveal = () => { if (!cats.length) newCats(); startClock(); };
+    if (state === 'idle' && letter) return reveal(); // letter already chosen via Re-roll
+    roll(reveal);
+  }
+
+  // Full screen. Inside an embed that blocks it (Google Sites), open the game in its own tab instead.
+  const canFs = !embedded && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  function fsOn() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function syncFs() {
+    const on = fsOn();
+    els.fsLbl.textContent = !canFs ? 'Open full screen' : on ? 'Exit full screen' : 'Full screen';
+    els.fsIcon.setAttribute('d', on ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');
+    setTimeout(fit, 50);
+  }
+  function toggleFs() {
+    if (!canFs) return popOut();
+    const d = document, el = d.documentElement;
+    try {
+      if (fsOn()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+      Promise.resolve((el.requestFullscreen || el.webkitRequestFullscreen).call(el)).catch(popOut);
+    } catch (e) { popOut(); }
+  }
+  function popOut() {
+    try {
+      const w = window.open('', '_blank');
+      if (!w) throw new Error('blocked');
+      w.document.open(); w.document.write(SOURCE); w.document.close();
+      try { w.focus(); } catch (e) {}
+      say('The game opened in a new tab. Press Full screen there, or F11 (Ctrl+Cmd+F on a Mac).');
+    } catch (e) {
+      say('Your browser blocked the new tab. Allow pop-ups for this page, or press F11 (Ctrl+Cmd+F on a Mac).');
+    }
+  }
+
+  els.play.addEventListener('click', onPlay);
+  els.end.addEventListener('click', () => endRound(false));
+  els.restart.addEventListener('click', restart);
+  els.fs.addEventListener('click', toggleFs);
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  els.reroll.addEventListener('click', () => {
+    if (state === 'running' || busy) return;
+    if (state === 'done') { state = 'idle'; remaining = duration; scoring = false; cats = []; renderCats(''); }
+    roll(() => {
+      say(state === 'paused' ? `New letter ${letter}. Press Resume when ready.` : `Letter ${letter}. Press Play when ready.`);
+      els.catNote.innerHTML = note();
+      render();
+    });
+  });
+  els.chips.addEventListener('click', e => {
+    const b = e.target.closest('.chip');
+    if (!b || b.disabled) return;
+    duration = +b.dataset.s;
+    try { localStorage.setItem('sg-duration', duration); } catch (err) {}
+    if (state === 'done') { state = 'idle'; scoring = false; cats = []; renderCats(''); }
+    if (state === 'paused') state = 'idle';
+    remaining = duration;
+    render();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); onPlay(); }
+    if (e.key === 'f' || e.key === 'F') toggleFs();
+  });
+
+  renderCats('');
+  render();
+  syncFs();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

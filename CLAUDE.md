@@ -20,8 +20,24 @@ npm run dev -- --port 8788    # http://localhost:8788 (8787 is used by mrzacour)
 
 ```
 public/
-  index.html   Front page (placeholder for now)
+  index.html   Front page: one card per game, in four sections (Puzzles & Words, Arcade, Cards & Dice, Strategy & Board)
+  jrz.svg      The logo (gradient square with a die), also the favicon
+  jrzhome.js   Adds the corner home button and favicon to each game page
+  games/       One self-contained HTML file per game (kebab-case names)
 ```
+
+The front page is the only index. Each game gets a card in the right section of `public/index.html`, and the count in that section's heading is updated.
+
+## Where the games come from
+
+James builds the games in four claude.ai projects: Games – Puzzles & Words, Games – Arcade, Games – Cards & Dice and Games – Board. Math games live in "Math – Games" and go on mrzacour.com instead, not here.
+
+- Most are published artifacts: save with the Artifact tool (`action: read`, `path: "index.html"`).
+- Yahtzee, Go, Gomoku, Othello and Connect 4 are files inside their chats, not artifacts. They were downloaded from the chats in the browser.
+- Each game file gets `<script src="/jrzhome.js"></script>` just before `</body>`. Use `data-pos="left"` if bottom-right covers controls (Backgammon uses this).
+- Check for `window.claude` before adding a game. Sudoku uses it only for optional download buttons, which hide themselves outside Claude.
+- Site copies don't update when the artifact changes. To update one, re-download it and re-add the `jrzhome.js` line.
+- Not added on purpose: Petal Power (puzzle version) and Flower Power Puzzle (James removed them), Chess Embed Code (a helper).
 
 ## Conventions
 

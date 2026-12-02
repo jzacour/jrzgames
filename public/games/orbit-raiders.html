@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit Raiders</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful arcade night, loud colour on black glass
+   IDEA: a stand-up arcade cabinet: marquee, bezel, control deck
+   PICTURE: the live game screen itself, large and centred
+   COLOUR and TYPE: indigo cabinet, black screen, magenta/cyan/lime sprites; Press Start 2P + Chakra Petch
+   LAYOUT: one column, marquee, screen, controls, sized to fit a phone */
+:root{color-scheme:dark;--bg:#0c0722;--cab:#1c1146;--cab2:#2a1a68;--ink:#f4f1ff;--dim:#a99fd6;--mag:#ff5fa2;--cy:#5fd3ff;--li:#b6ff5c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#1d1150 0%,var(--bg) 60%);color:var(--ink);font:16px/1.5 "Chakra Petch",system-ui,sans-serif;min-height:100%;overflow-x:clip}
+.cab{max-width:560px;margin:0 auto;padding:14px 12px 24px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.marquee{width:100%;text-align:center;background:#07040f;border:3px solid var(--cab2);border-radius:14px 14px 6px 6px;padding:14px 10px 12px;box-shadow:inset 0 0 30px rgba(95,211,255,.18),0 0 24px rgba(255,95,162,.12)}
+h1{margin:0;font:400 clamp(18px,5.2vw,28px)/1.1 "Press Start 2P",monospace;color:var(--li);text-shadow:0 0 10px rgba(182,255,92,.55),3px 3px 0 #3a1a7a;letter-spacing:1px}
+.marquee p{margin:8px 0 0;color:var(--cy);font-weight:700;font-size:14px}
+.bezel{width:100%;display:flex;justify-content:center;background:linear-gradient(#24165a,#170d3c);border-radius:18px;padding:14px;box-shadow:inset 0 2px 0 rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.5)}
+canvas{display:block;width:min(100%,max(232px,calc((100svh - 330px) * .875)));aspect-ratio:224/256;background:#05040c;border-radius:10px;image-rendering:pixelated;box-shadow:0 0 0 3px #07040f,0 0 30px rgba(95,211,255,.15);outline:none;touch-action:none}
+canvas:focus-visible{box-shadow:0 0 0 3px var(--cy)}
+.deck{width:100%;display:grid;grid-template-columns:64px 64px minmax(0,1fr) 120px;gap:12px;align-items:center;background:var(--cab);border-radius:14px;padding:12px 14px;border-top:3px solid var(--cab2)}
+button{font:400 12px "Press Start 2P",monospace;color:var(--ink);border:0;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
+.pad{height:64px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#4b3aa0,#2a1a68 70%);box-shadow:0 5px 0 #0e0828;display:grid;place-items:center}
+.fire{height:64px;border-radius:32px;background:radial-gradient(circle at 40% 35%,#ff8cbd,var(--mag) 60%,#c2306f);box-shadow:0 5px 0 #6e1640;color:#2a0515}
+.pad:active,.pad.on,.fire:active,.fire.on{transform:translateY(4px);box-shadow:0 1px 0 #0e0828}
+.util{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.util button{min-height:44px;padding:0 16px;border-radius:10px;background:var(--cab2);font-size:10px}
+.keys{margin:0;color:var(--dim);font-size:14px;text-align:center;max-width:46ch}
+kbd{font:700 13px "Chakra Petch",sans-serif;color:var(--ink);background:var(--cab2);border-radius:4px;padding:1px 6px}
+@media(max-width:400px){.deck{grid-template-columns:56px 56px minmax(0,1fr) 100px;padding:10px}.pad,.fire{height:56px}}
+@media(hover:none){.keys{display:none}}
+</style>
+</head>
+<body>
+<main class="cab">
+  <header class="marquee"><h1>Orbit Raiders</h1><p>Hold the line. Clear the sky.</p></header>
+  <div class="bezel"><canvas id="scr" tabindex="0" aria-label="Game screen. Press Enter or Fire to start."></canvas></div>
+  <div class="deck">
+    <button class="pad" id="bL" aria-label="Move left"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#f4f1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="pad" id="bR" aria-label="Move right"><svg width="26" height="26" viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#f4f1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <span></span>
+    <button class="fire" id="bF">Fire</button>
+  </div>
+  <div class="util"><button id="bP">Pause</button><button id="bM">Sound: on</button></div>
+  <p class="keys"><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> move · <kbd>Space</kbd> fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>Enter</kbd> start</p>
+</main>
+<script>
+{
+const cv=document.getElementById('scr'),ctx=cv.getContext('2d');
+const W=224,H=256,S=3;cv.width=W*S;cv.height=H*S;ctx.imageSmoothingEnabled=false;
+const C={a:'#ff5fa2',b:'#5fd3ff',c:'#b6ff5c',p:'#b6ff5c',u:'#ff4d4d',w:'#f4f1ff',k:'#05040c',g:'#ffd84d'};
+const FONT='8px "Press Start 2P", monospace';
+function mk(rows,col){const c=document.createElement('canvas');c.width=rows[0].length;c.height=rows.length;const x=c.getContext('2d');x.fillStyle=col;rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==='x')x.fillRect(i,j,1,1)}));return c}
+
+// Original sprite designs
+const A1=["...xxxx...",".xxxxxxxx.","xx.xxxx.xx","xxxxxxxxxx",".x.x..x.x.","x..x..x..x",".x......x."];
+const A2=["...xxxx...",".xxxxxxxx.","xx.xxxx.xx","xxxxxxxxxx",".x.x..x.x.",".x.x..x.x.","x..x..x..x"];
+const B1=["x.........x",".x.xxxxx.x.","..xxxxxxx..",".xx..x..xx.","xxxxxxxxxxx","..xx...xx..",".x..x.x..x."];
+const B2=["...........","xx.xxxxx.xx","..xxxxxxx..",".xx..x..xx.","xxxxxxxxxxx",".xx.....xx.","x..x...x..x"];
+const D1=["...xxxxxx...",".xxxxxxxxxx.","xxxx....xxxx","xxx..xx..xxx","xxxx....xxxx",".xxxxxxxxxx.","x.x.x..x.x.x"];
+const D2=["...xxxxxx...",".xxxxxxxxxx.","xxxx....xxxx","xxx......xxx","xxxx....xxxx",".xxxxxxxxxx.",".x.x.xx.x.x."];
+const PL=["......x......",".....xxx.....","....xx.xx....",".x..xxxxx..x.","xxxxxxxxxxxxx","xxx.xxxxx.xxx","xx.........xx"];
+const UF=["....xxxxxxxx....","..xxxxxxxxxxxx..",".xx.xx.xx.xx.xx.","xxxxxxxxxxxxxxxx","..xx..xxxx..xx..","...x........x..."];
+const BO=["x...x...x",".x..x..x.","..x...x..","xx.....xx","..x...x..",".x..x..x.","x...x...x"];
+const T=[{f:[mk(A1,C.a),mk(A2,C.a)],w:10,pts:30,col:C.a},{f:[mk(B1,C.b),mk(B2,C.b)],w:11,pts:20,col:C.b},{f:[mk(D1,C.c),mk(D2,C.c)],w:12,pts:10,col:C.c}];
+const ROWT=[0,1,1,2,2];
+const sP=mk(PL,C.p),sU=mk(UF,C.u),boomCache={};
+const boomSpr=col=>boomCache[col]||(boomCache[col]=mk(BO,col));
+
+// Sound
+let ac=null,muted=false;
+function au(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f,d,type,v,f2){if(!ac||muted)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v||.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+function noise(d,v){if(!ac||muted)return;const n=ac.sampleRate*d|0,b=ac.createBuffer(1,n,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=v||.12;s.connect(g).connect(ac.destination);s.start()}
+
+// State
+const rand=(a,b)=>a+Math.random()*(b-a);
+let state='title',score=0,hi=0,lives=3,wave=1,aliens=[],gx=20,gy=44,dir=1,frame=0,stepT=0,stepN=0,fireT=0;
+let P={x:W/2-6,y:216},pb=null,abs=[],booms=[],msgs=[],ufo=null,ufoT=0,ufoS=0,timer=0,bunkers=[];
+try{hi=+localStorage.getItem('orbitRaidersHi')||0}catch(e){}
+const stars=Array.from({length:46},()=>({x:Math.random()*W,y:16+Math.random()*210,p:Math.random()*6}));
+const keys={l:false,r:false,f:false};
+
+function makeBunkers(){bunkers=[];for(let i=0;i<4;i++){const m=new Uint8Array(22*16);for(let j=0;j<16;j++)for(let k=0;k<22;k++){let on=1;if(j<4){const ins=4-j;on=k>=ins&&k<22-ins}else if(j===12)on=k<7||k>=15;else if(j>12)on=k<6||k>=16;m[j*22+k]=on?1:0}const c=document.createElement('canvas');c.width=22;c.height=16;bunkers.push({x:27+i*49,y:184,m,c,dirty:true})}}
+function redrawB(b){const x=b.c.getContext('2d');x.clearRect(0,0,22,16);x.fillStyle=C.p;for(let j=0;j<16;j++)for(let k=0;k<22;k++)if(b.m[j*22+k])x.fillRect(k,j,1,1);b.dirty=false}
+function erode(b,cx,cy){for(let dy=-3;dy<=3;dy++)for(let dx=-2;dx<=2;dx++){const i=cx+dx,j=cy+dy;if(i<0||j<0||i>=22||j>=16)continue;if(dx*dx+dy*dy<=6&&Math.random()<.8)b.m[j*22+i]=0}b.dirty=true}
+function hitBunker(x,y,w,h,down){for(const b of bunkers){if(x+w<=b.x||x>=b.x+22||y+h<=b.y||y>=b.y+16)continue;const i0=Math.max(0,Math.floor(x-b.x)),i1=Math.min(21,Math.floor(x+w-b.x)),j0=Math.max(0,Math.floor(y-b.y)),j1=Math.min(15,Math.floor(y+h-b.y));for(let jj=j0;jj<=j1;jj++){const j=down?jj:j0+j1-jj;for(let i=i0;i<=i1;i++)if(b.m[j*22+i]){erode(b,i,j);return true}}}return false}
+function eraseRect(x,y,w,h){for(const b of bunkers){if(x+w<=b.x||x>=b.x+22||y+h<=b.y||y>=b.y+16)continue;for(let j=0;j<16;j++)for(let i=0;i<22;i++){const px=b.x+i,py=b.y+j;if(px>=x&&px<x+w&&py>=y&&py<y+h&&b.m[j*22+i]){b.m[j*22+i]=0;b.dirty=true}}}}
+
+const ax=a=>gx+a.c*16+((16-T[a.t].w)>>1),ay=a=>gy+a.r*16;
+const alive=()=>aliens.filter(a=>a.alive);
+function setupWave(){aliens=[];for(let r=0;r<5;r++)for(let c=0;c<11;c++)aliens.push({r,c,t:ROWT[r],alive:true});gx=20;gy=44+Math.min(wave-1,6)*8;dir=1;frame=0;stepT=.4;fireT=1.4;abs=[];pb=null;ufo=null;ufoT=rand(14,24);makeBunkers();P.x=W/2-6}
+function newGame(){score=0;lives=3;wave=1;booms=[];msgs=[];setupWave();state='intro';timer=1.4}
+function interval(){return Math.max(.018,(.02+alive().length/55*.6)/(1+(wave-1)*.12))}
+function boom(x,y,col,t){booms.push({x,y,col,t:t||.3})}
+function saveHi(){if(score>hi){hi=score;try{localStorage.setItem('orbitRaidersHi',hi)}catch(e){}}}
+function gameOver(){state='over';timer=0;saveHi();noise(.8,.18);tone(300,.9,'sawtooth',.05,40)}
+
+function step(){const al=alive();let mn=1e9,mx=-1e9;for(const a of al){const x=ax(a);mn=Math.min(mn,x);mx=Math.max(mx,x+T[a.t].w)}
+  if((dir>0&&mx+3>W-6)||(dir<0&&mn-3<6)){gy+=8;dir=-dir}else gx+=3*dir;
+  frame^=1;tone([98,87,78,73][stepN++%4],.08,'triangle',.14);
+  for(const a of al){const y=ay(a);if(y+7>=184)eraseRect(ax(a),y,T[a.t].w,7);if(y+7>=P.y){lives=0;boom(P.x+2,P.y,C.p,1.2);gameOver();return}}}
+
+function killPlayer(){lives--;abs=[];pb=null;noise(.6,.2);state='dying';timer=1.4}
+
+function update(dt){
+  for(const b of booms)b.t-=dt;booms=booms.filter(b=>b.t>0);
+  for(const m of msgs)m.t-=dt;msgs=msgs.filter(m=>m.t>0);
+  if(state==='intro'){timer-=dt;if(timer<=0)state='play';return}
+  if(state==='dying'){timer-=dt;if(timer<=0){if(lives<=0)gameOver();else{state='play';P.x=W/2-6}}return}
+  if(state==='clear'){timer-=dt;if(timer<=0){wave++;setupWave();state='intro';timer=1.4}return}
+  if(state!=='play')return;
+  const mv=(keys.l?-1:0)+(keys.r?1:0);P.x=Math.max(6,Math.min(W-19,P.x+mv*90*dt));
+  if(keys.f&&!pb){pb={x:Math.round(P.x)+6,y:P.y-4};tone(1300,.09,'square',.035,300)}
+  if(pb){pb.y-=260*dt;let hit=false;
+    if(pb.y<16){boom(pb.x-4,16,C.w,.2);hit=true}
+    else if(hitBunker(pb.x,pb.y,1,4,false))hit=true;
+    else{for(const a of aliens){if(!a.alive)continue;const x=ax(a),y=ay(a);if(pb.x>=x&&pb.x<x+T[a.t].w&&pb.y<y+7&&pb.y+4>y){a.alive=false;score+=T[a.t].pts;boom(x+((T[a.t].w-9)>>1),y,T[a.t].col);noise(.15,.08);tone(220,.12,'square',.04,60);hit=true;if(!alive().length){state='clear';timer=1.6;saveHi()}break}}
+      if(!hit&&ufo&&pb.x>=ufo.x&&pb.x<ufo.x+16&&pb.y<ufo.y+6&&pb.y+4>ufo.y){const v=[50,100,150,300][Math.random()*4|0];score+=v;msgs.push({x:ufo.x+8,y:ufo.y,s:String(v),t:1.2});boom(ufo.x+3,ufo.y,C.u,.4);ufo=null;tone(600,.4,'sawtooth',.05,80);hit=true}
+      if(!hit)for(const b of abs){if(Math.abs(b.x-pb.x)<3&&pb.y<b.y+6&&pb.y+4>b.y){b.dead=true;boom(pb.x-4,pb.y-2,C.w,.15);hit=true;break}}}
+    if(hit)pb=null}
+  if(state!=='play')return;
+  stepT-=dt;if(stepT<=0){step();stepT=interval();if(state!=='play')return}
+  fireT-=dt;if(fireT<=0){fireT=rand(.45,1.2)/(1+(wave-1)*.15);const al=alive();if(al.length&&abs.length<3){const col=al[Math.random()*al.length|0].c;let lo=null;for(const a of al)if(a.c===col&&(!lo||a.r>lo.r))lo=a;abs.push({x:ax(lo)+(T[lo.t].w>>1),y:ay(lo)+7,v:70+Math.min(wave,8)*6,ph:0})}}
+  for(const b of abs){if(b.dead)continue;b.y+=b.v*dt;b.ph+=dt;
+    if(b.y>232){boom(b.x-4,230,C.u,.2);b.dead=true}
+    else if(hitBunker(b.x-1,b.y,3,6,true))b.dead=true;
+    else if(b.x+1>=P.x&&b.x-1<P.x+13&&b.y+6>=P.y&&b.y<P.y+7){b.dead=true;killPlayer();break}}
+  abs=abs.filter(b=>!b.dead);
+  ufoT-=dt;if(!ufo&&ufoT<=0&&alive().length>7){const d=Math.random()<.5?1:-1;ufo={x:d>0?-16:W,d,y:24}}
+  if(ufo){ufo.x+=ufo.d*40*dt;ufoS-=dt;if(ufoS<=0){tone(ufoS%2?720:900,.12,'sine',.03);ufoS=.14}if(ufo.x<-18||ufo.x>W+2){ufo=null;ufoT=rand(14,24)}}
+}
+
+function txt(s,x,y,col,al){ctx.fillStyle=col;ctx.textAlign=al||'left';ctx.fillText(s,x,y)}
+const pad=n=>String(n).padStart(5,'0');
+function draw(t){
+  ctx.setTransform(S,0,0,S,0,0);ctx.fillStyle=C.k;ctx.fillRect(0,0,W,H);
+  for(const s of stars){const a=.25+.35*Math.sin(t/700+s.p);ctx.fillStyle=`rgba(169,159,214,${a})`;ctx.fillRect(s.x|0,s.y|0,1,1)}
+  ctx.font=FONT;ctx.textBaseline='top';
+  txt('SCORE',6,4,C.b);txt(pad(score),48,4,C.w);txt('HI',W-54,4,C.b,'right');txt(pad(Math.max(hi,score)),W-6,4,C.w,'right');
+  if(state==='title'){
+    txt('ORBIT RAIDERS',W/2,56,C.c,'center');
+    const f=(t/500|0)%2;
+    [[sU,'? MYSTERY',C.u],[T[0].f[f],'30 POINTS',C.w],[T[1].f[f],'20 POINTS',C.w],[T[2].f[f],'10 POINTS',C.w]].forEach(([sp,s,col],i)=>{const y=94+i*20;ctx.drawImage(sp,72-(sp.width>>1),y);txt('= '+s,88,y,col)});
+    if((t/450|0)%2)txt('PRESS FIRE',W/2,190,C.g,'center');
+    txt('3 SHIPS · 1 SHOT AT A TIME',W/2,212,C.b,'center');
+  }else{
+    for(const b of bunkers){if(b.dirty)redrawB(b);ctx.drawImage(b.c,b.x,b.y)}
+    for(const a of aliens)if(a.alive)ctx.drawImage(T[a.t].f[frame],ax(a),ay(a));
+    if(ufo)ctx.drawImage(sU,ufo.x|0,ufo.y);
+    if(state==='dying'||(state==='over'&&lives<=0&&booms.length)){if((t/90|0)%2)ctx.drawImage(boomSpr(C.p),(P.x|0)+2,P.y)}
+    else if(state!=='over')ctx.drawImage(sP,P.x|0,P.y);
+    if(pb){ctx.fillStyle=C.w;ctx.fillRect(pb.x,pb.y|0,1,4)}
+    ctx.fillStyle=C.w;for(const b of abs){const ph=(b.ph/.06|0);for(let i=0;i<6;i++)ctx.fillRect(b.x+[0,1,0,-1][(i+ph)%4],(b.y|0)+i,1,1)}
+    for(const b of booms)ctx.drawImage(boomSpr(b.col),b.x|0,b.y|0);
+    for(const m of msgs)txt(m.s,m.x,m.y,C.u,'center');
+    if(state==='intro')txt('WAVE '+wave,W/2,150,C.g,'center');
+    if(state==='clear')txt('WAVE CLEAR',W/2,150,C.c,'center');
+    if(state==='paused'){ctx.fillStyle='rgba(5,4,12,.75)';ctx.fillRect(0,110,W,40);txt('PAUSED',W/2,120,C.g,'center');txt('P OR PAUSE TO RESUME',W/2,134,C.b,'center')}
+    if(state==='over'){ctx.fillStyle='rgba(5,4,12,.8)';ctx.fillRect(0,100,W,62);txt('GAME OVER',W/2,110,C.a,'center');txt('WAVE '+wave+'  SCORE '+score,W/2,126,C.w,'center');if((t/450|0)%2)txt('PRESS FIRE',W/2,144,C.g,'center')}
+  }
+  ctx.fillStyle=C.p;ctx.fillRect(0,236,W,1);
+  if(state!=='title'){txt(String(Math.max(lives,0)),6,242,C.w);for(let i=0;i<Math.min(lives-1,6);i++)ctx.drawImage(sP,20+i*16,241)}
+  txt('WAVE '+wave,W-6,242,C.b,'right');
+}
+
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);draw(t);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+function startIfIdle(){if(state==='title'||(state==='over'&&timer>=0)){au();newGame();return true}return false}
+function togglePause(){if(state==='play'){state='paused';bP.textContent='Resume'}else if(state==='paused'){state='play';bP.textContent='Pause'}}
+function toggleMute(){muted=!muted;bM.textContent='Sound: '+(muted?'off':'on')}
+const bP=document.getElementById('bP'),bM=document.getElementById('bM');
+const KL={ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r',' ':'f',ArrowUp:'f',w:'f',W:'f'};
+addEventListener('keydown',e=>{au();const k=KL[e.key];if(k){e.preventDefault();if(k==='f'&&!e.repeat&&startIfIdle())return;keys[k]=true}
+  else if(e.key==='Enter'){e.preventDefault();startIfIdle()}
+  else if(e.key==='p'||e.key==='P'||e.key==='Escape')togglePause();
+  else if(e.key==='m'||e.key==='M')toggleMute()});
+addEventListener('keyup',e=>{const k=KL[e.key];if(k)keys[k]=false});
+function hold(id,k){const el=document.getElementById(id);const off=()=>{keys[k]=false;el.classList.remove('on')};
+  el.addEventListener('pointerdown',e=>{e.preventDefault();au();if(k==='f'&&startIfIdle())return;keys[k]=true;el.classList.add('on');try{el.setPointerCapture(e.pointerId)}catch(_){}});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(n=>el.addEventListener(n,off));
+  el.addEventListener('contextmenu',e=>e.preventDefault())}
+hold('bL','l');hold('bR','r');hold('bF','f');
+cv.addEventListener('pointerdown',()=>{cv.focus();startIfIdle()});
+bP.addEventListener('click',togglePause);bM.addEventListener('click',toggleMute);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')togglePause()});
+addEventListener('blur',()=>{keys.l=keys.r=keys.f=false});
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

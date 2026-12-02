@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minesweeper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful arcade cabinet, tactile and precise
+   IDEA: a moulded handheld game unit with LED readouts and a sprung tile field
+   PICTURE: the board itself, large, in a bevelled housing
+   COLOUR and TYPE: slate housing, cool tile caps, LED red accent; Chakra Petch + Share Tech Mono
+   LAYOUT: modest title, housing centred, controls in its top bar, stats strip below */
+:root{color-scheme:light dark;
+  --bg:light-dark(#dfe5ea,#101418);--ink:light-dark(#151b21,#e8edf1);--muted:light-dark(#56626d,#93a1ad);
+  --case:light-dark(#3a4651,#232c34);--caseHi:light-dark(#566472,#36424d);--caseLo:light-dark(#232c34,#12171c);
+  --tile:light-dark(#c9d3dc,#5b6976);--tileHi:light-dark(#f3f7fa,#7d8c99);--tileLo:light-dark(#8d9aa6,#3a4550);
+  --open:light-dark(#e9eef2,#2b343c);--line:light-dark(#c3ccd4,#20282f);
+  --led:#ff3b30;--ledBg:#1a0705;--accent:#ff3b30}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Chakra Petch",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+header{padding:22px max(5vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;justify-content:center}
+h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:0;color:var(--muted);font-size:15px}
+main{padding:14px max(3vw,10px) 32px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.levels{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.levels button,.mode{font:600 15px "Chakra Petch",sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--case);background:transparent;color:var(--ink);cursor:pointer}
+.levels button[aria-pressed=true]{background:var(--case);color:#fff}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.unit{background:linear-gradient(180deg,var(--caseHi),var(--case) 30%,var(--caseLo));border-radius:22px;padding:14px;box-shadow:0 18px 40px -16px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.18),inset 0 -3px 0 rgba(0,0,0,.35);max-width:100%}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.led{font:28px/1 "Share Tech Mono",monospace;color:var(--led);background:var(--ledBg);padding:6px 10px;border-radius:8px;min-width:76px;text-align:right;text-shadow:0 0 8px rgba(255,59,48,.7);box-shadow:inset 0 2px 6px rgba(0,0,0,.8)}
+.face{width:52px;height:52px;border-radius:50%;border:0;cursor:pointer;background:radial-gradient(circle at 35% 30%,#ffe98a,#f7c531 55%,#c98d0d);box-shadow:0 4px 0 #7a5200,inset 0 -3px 0 rgba(0,0,0,.15);display:grid;place-items:center;padding:0}
+.face:active{transform:translateY(3px);box-shadow:0 1px 0 #7a5200}
+.face svg{width:36px;height:36px}
+.wrap{overflow:auto;max-width:calc(100vw - 48px);border-radius:10px;box-shadow:inset 0 3px 8px rgba(0,0,0,.6);background:var(--caseLo);padding:4px}
+.board{display:grid;gap:2px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;width:max-content}
+.c{width:var(--s);height:var(--s);border:0;padding:0;border-radius:5px;background:var(--tile);box-shadow:inset 2px 2px 0 var(--tileHi),inset -2px -2px 0 var(--tileLo);font:700 calc(var(--s)*.58)/1 "Chakra Petch",sans-serif;display:grid;place-items:center;cursor:pointer;color:var(--ink);transition:transform .08s}
+.c:hover:not(.o){filter:brightness(1.07)}
+.c.o{background:var(--open);box-shadow:inset 0 0 0 1px var(--line);cursor:default;animation:pop .18s ease-out}
+.c.boom{background:var(--accent)}
+.c.bad{background:light-dark(#ffd1cc,#5a2420)}
+.c svg{width:70%;height:70%}
+.n1{color:#1f6fe0}.n2{color:#1c8f3a}.n3{color:#e0302a}.n4{color:#5326b8}.n5{color:#a3400f}.n6{color:#0d8a8a}.n7{color:light-dark(#222,#ddd)}.n8{color:light-dark(#777,#aaa)}
+:root[data-theme=dark] .n1,.dk .n1{color:#6aa7ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .n1{color:#6aa7ff}:root:not([data-theme=light]) .n2{color:#55c870}:root:not([data-theme=light]) .n3{color:#ff6b63}:root:not([data-theme=light]) .n4{color:#a98bff}:root:not([data-theme=light]) .n5{color:#ff9a5c}:root:not([data-theme=light]) .n6{color:#45d1d1}}
+:root[data-theme=dark] .n2{color:#55c870}:root[data-theme=dark] .n3{color:#ff6b63}:root[data-theme=dark] .n4{color:#a98bff}:root[data-theme=dark] .n5{color:#ff9a5c}:root[data-theme=dark] .n6{color:#45d1d1}
+@keyframes pop{from{transform:scale(.85)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.c.o{animation:none}.c{transition:none}}
+.foot{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;align-items:center;color:var(--muted);font-size:15px}
+.custom{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;justify-content:center;max-width:620px}
+.custom[hidden]{display:none}
+.custom label{display:flex;flex-direction:column;font-size:14px;font-weight:600;color:var(--muted)}
+.custom input{font:500 16px "Chakra Petch",sans-serif;width:92px;min-height:44px;padding:0 10px;border-radius:10px;border:2px solid var(--case);background:light-dark(#fff,#1a2026);color:var(--ink)}
+.custom input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.custom button{font:700 15px "Chakra Petch",sans-serif;min-height:44px;padding:0 20px;border-radius:12px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+.hint{flex-basis:100%;margin:0;text-align:center;font-size:14px;color:var(--muted)}
+.mode[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.msg{min-height:28px;font-weight:700;font-size:18px;text-align:center}
+.msg.win{color:#1c8f3a}.msg.lose{color:var(--accent)}
+.best b{color:var(--ink);font-family:"Share Tech Mono",monospace;font-weight:400}
+details{max-width:560px;color:var(--muted);font-size:15px}
+summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px}
+details ul{margin:6px 0 0;padding-left:20px}
+@media(max-width:600px){.led{font-size:22px;min-width:60px}.unit{padding:10px;border-radius:16px}}
+</style>
+<style>#sfxBtn{position:fixed;right:12px;bottom:12px;z-index:9999;width:44px;height:44px;border-radius:50%;border:0;background:rgba(20,24,32,.72);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;box-shadow:0 4px 12px rgba(0,0,0,.25)}#sfxBtn:hover{background:rgba(20,24,32,.9)}#sfxBtn:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}</style>
+<script>
+/* Simple sound effects (Web Audio, no files). Toggle with the speaker button, bottom right. */
+window.SFX=(()=>{let ctx=null,muted=false;try{muted=localStorage.getItem('sfx-muted')==='1'}catch(e){}
+const ac=()=>{try{if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ctx=new A()}if(ctx.state==='suspended')ctx.resume();return ctx}catch(e){return null}};
+['pointerdown','keydown'].forEach(t=>addEventListener(t,()=>{if(!muted)ac()},{capture:true,passive:true}));
+function tone(f,d,o={}){if(muted)return;const c=ac();if(!c)return;try{const t=c.currentTime+(o.at||0),osc=c.createOscillator(),g=c.createGain();osc.type=o.type||'sine';osc.frequency.setValueAtTime(f,t);if(o.to)osc.frequency.exponentialRampToValueAtTime(o.to,t+d);const v=o.vol==null?.18:o.vol;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);osc.connect(g).connect(c.destination);osc.start(t);osc.stop(t+d+.03)}catch(e){}}
+function noise(d,o={}){if(muted)return;const c=ac();if(!c)return;try{const t=c.currentTime+(o.at||0),n=Math.ceil(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),ch=b.getChannelData(0);for(let i=0;i<n;i++)ch[i]=Math.random()*2-1;const s=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();s.buffer=b;fl.type=o.filter||'lowpass';fl.frequency.setValueAtTime(o.freq||1500,t);if(o.to)fl.frequency.exponentialRampToValueAtTime(o.to,t+d);const v=o.vol==null?.3:o.vol;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(fl).connect(g).connect(c.destination);s.start(t);s.stop(t+d+.03)}catch(e){}}
+const seq=(notes,step,o={})=>notes.forEach((f,i)=>f&&tone(f,o.d||step*1.6,{...o,at:(o.at||0)+i*step}));
+const P={
+ click:()=>tone(900,.04,{type:'square',vol:.05}),
+ tap:()=>tone(520,.07,{type:'triangle',vol:.14}),
+ select:()=>tone(660,.08,{type:'triangle',vol:.13,to:880}),
+ place:()=>{tone(220,.09,{type:'triangle',vol:.22,to:140});noise(.05,{freq:2500,vol:.12})},
+ capture:()=>{noise(.12,{freq:3000,to:600,vol:.3});tone(180,.12,{type:'triangle',vol:.2,to:90})},
+ correct:()=>seq([660,880],.09,{type:'triangle',vol:.16}),
+ wrong:()=>tone(220,.28,{type:'sawtooth',vol:.08,to:150}),
+ splash:()=>noise(.35,{freq:1800,to:300,vol:.28}),
+ hit:()=>{noise(.45,{freq:900,to:120,vol:.45});tone(110,.4,{vol:.35,to:45})},
+ sink:()=>{noise(.9,{freq:700,to:80,vol:.45});seq([392,330,262,196],.14,{type:'sawtooth',vol:.06})},
+ boom:()=>{noise(.8,{freq:1200,to:60,vol:.55});tone(90,.7,{vol:.4,to:30})},
+ win:()=>seq([523,659,784,1047],.11,{type:'triangle',vol:.16,d:.22}),
+ lose:()=>seq([392,330,262],.18,{type:'triangle',vol:.14,d:.3}),
+ flag:()=>tone(1200,.06,{type:'square',vol:.05,to:1600}),
+ unflag:()=>tone(1400,.06,{type:'square',vol:.05,to:900}),
+ dice:()=>{for(let i=0;i<5;i++)noise(.04,{freq:4000,filter:'bandpass',vol:.4,at:i*.06+Math.random()*.02})},
+ check:()=>seq([880,880],.12,{type:'square',vol:.06,d:.08}),
+ start:()=>seq([440,660],.08,{type:'triangle',vol:.13}),
+ build:()=>{tone(300,.08,{type:'square',vol:.07});tone(450,.1,{type:'square',vol:.07,at:.08})},
+ coin:()=>seq([988,1319],.07,{type:'square',vol:.07,d:.12})
+};
+let btn;function sync(){if(btn){btn.textContent=muted?'🔇':'🔊';btn.setAttribute('aria-label',muted?'Sound off. Turn sound on':'Sound on. Turn sound off');btn.title=muted?'Sound off':'Sound on'}}
+function mount(){btn=document.createElement('button');btn.id='sfxBtn';btn.type='button';btn.addEventListener('click',e=>{e.stopPropagation();muted=!muted;try{localStorage.setItem('sfx-muted',muted?'1':'0')}catch(_){}sync();if(!muted)P.tap()});btn.addEventListener('keydown',e=>e.stopPropagation());document.body.appendChild(btn);sync()}
+document.readyState==='loading'?document.addEventListener('DOMContentLoaded',mount):mount();
+return Object.assign({tone,noise},P);})();
+</script>
+</head>
+<body>
+<header>
+  <h1>Minesweeper</h1>
+  <p>Clear every safe square without setting off a mine.</p>
+</header>
+<main>
+  <div class="levels" role="group" aria-label="Difficulty">
+    <button data-l="0" aria-pressed="true">Beginner</button>
+    <button data-l="1" aria-pressed="false">Intermediate</button>
+    <button data-l="2" aria-pressed="false">Expert</button>
+    <button data-l="3" aria-pressed="false">Custom</button>
+  </div>
+  <form class="custom" id="custom" hidden>
+    <label>Rows<input id="cr" type="number" min="5" max="30" value="12" inputmode="numeric"></label>
+    <label>Columns<input id="cc" type="number" min="5" max="40" value="20" inputmode="numeric"></label>
+    <label>Mines<input id="cm" type="number" min="1" value="35" inputmode="numeric"></label>
+    <button type="submit">Start</button>
+    <p class="hint" id="chint">Rows 5–30, columns 5–40.</p>
+  </form>
+  <div class="unit">
+    <div class="bar">
+      <div class="led" id="mines" aria-label="Mines left">010</div>
+      <button class="face" id="face" aria-label="New game"></button>
+      <div class="led" id="time" aria-label="Time">000</div>
+    </div>
+    <div class="wrap"><div class="board" id="board" role="grid" aria-label="Minefield"></div></div>
+  </div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="foot">
+    <button class="mode" id="mode" aria-pressed="false">Flag mode: off</button>
+    <span class="best" id="best"></span>
+  </div>
+  <details>
+    <summary>How to play</summary>
+    <ul>
+      <li>Click a square to reveal it. Your first click is always safe.</li>
+      <li>A number shows how many mines touch that square (including diagonals).</li>
+      <li>Right-click, long-press, or turn on Flag mode to mark a mine.</li>
+      <li>Click a number whose mines are all flagged to open its other neighbours at once.</li>
+      <li>Press the face, or the R key, to start over.</li>
+    </ul>
+  </details>
+</main>
+<script>
+{
+const LEVELS=[{r:9,c:9,m:10},{r:16,c:16,m:40},{r:16,c:30,m:99},{r:12,c:20,m:35}];
+const NAMES=['Beginner','Intermediate','Expert','Custom'];
+const customEl=document.getElementById('custom'),crEl=document.getElementById('cr'),ccEl=document.getElementById('cc'),cmEl=document.getElementById('cm'),chintEl=document.getElementById('chint');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,Math.round(+v||0)));
+try{const s=JSON.parse(localStorage.getItem('ms-custom')||'null');if(s){const r=clamp(s.r,5,30),c=clamp(s.c,5,40);LEVELS[3]={r,c,m:clamp(s.m,1,r*c-9)}}}catch(e){}
+crEl.value=LEVELS[3].r;ccEl.value=LEVELS[3].c;cmEl.value=LEVELS[3].m;
+const bestKey=()=>level<3?String(level):`c${R}x${C}m${M}`;
+function hint(){const r=clamp(crEl.value,5,30),c=clamp(ccEl.value,5,40),max=r*c-9;cmEl.max=max;chintEl.textContent=`Rows 5–30, columns 5–40, mines 1–${max} (${Math.round(clamp(cmEl.value,1,max)/(r*c)*100)}% of squares).`}
+[crEl,ccEl,cmEl].forEach(x=>x.addEventListener('input',hint));hint();
+customEl.addEventListener('submit',e=>{
+  e.preventDefault();
+  const r=clamp(crEl.value,5,30),c=clamp(ccEl.value,5,40),m=clamp(cmEl.value,1,r*c-9);
+  crEl.value=r;ccEl.value=c;cmEl.value=m;hint();
+  LEVELS[3]={r,c,m};level=3;
+  try{localStorage.setItem('ms-custom',JSON.stringify(LEVELS[3]))}catch(_){}
+  savePref();newGame();
+  customEl.hidden=true;
+});
+const boardEl=document.getElementById('board'),minesEl=document.getElementById('mines'),timeEl=document.getElementById('time'),
+  faceEl=document.getElementById('face'),msgEl=document.getElementById('msg'),modeEl=document.getElementById('mode'),bestEl=document.getElementById('best');
+const FACES={
+  ok:'<svg viewBox="0 0 36 36"><circle cx="12" cy="14" r="2.6" fill="#3a2600"/><circle cx="24" cy="14" r="2.6" fill="#3a2600"/><path d="M10 22q8 7 16 0" stroke="#3a2600" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>',
+  oh:'<svg viewBox="0 0 36 36"><circle cx="12" cy="14" r="2.6" fill="#3a2600"/><circle cx="24" cy="14" r="2.6" fill="#3a2600"/><circle cx="18" cy="24" r="3.6" fill="#3a2600"/></svg>',
+  win:'<svg viewBox="0 0 36 36"><path d="M6 12h24v2l-3 5h-5l-3-4h-2l-3 4H9l-3-5z" fill="#1b1b1b"/><path d="M11 24q7 5 14 0" stroke="#3a2600" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>',
+  dead:'<svg viewBox="0 0 36 36"><path d="M9 11l6 6M15 11l-6 6M21 11l6 6M27 11l-6 6" stroke="#3a2600" stroke-width="2.4" stroke-linecap="round"/><path d="M11 27q7-6 14 0" stroke="#3a2600" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>'};
+const MINE='<svg viewBox="0 0 20 20"><g stroke="#111" stroke-width="2" stroke-linecap="round"><path d="M10 1.5v17M1.5 10h17M4 4l12 12M16 4L4 16"/></g><circle cx="10" cy="10" r="5.6" fill="#111"/><circle cx="8" cy="8" r="1.7" fill="#fff"/></svg>';
+const FLAG='<svg viewBox="0 0 20 20"><path d="M6 2v14" stroke="#222" stroke-width="2" stroke-linecap="round"/><path d="M7 2.5l9 3.8-9 3.8z" fill="#ff3b30"/><rect x="3" y="15.5" width="10" height="2.5" rx="1" fill="#222"/></svg>';
+const XMARK='<svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16" stroke="#ff3b30" stroke-width="2.6" stroke-linecap="round"/></svg>';
+
+let L,R,C,M,cells,started,over,opened,flags,timer,secs,flagMode=false,level=0;
+
+function load(){try{return JSON.parse(localStorage.getItem('ms-best')||'{}')}catch(e){return {}}}
+function save(b){try{localStorage.setItem('ms-best',JSON.stringify(b))}catch(e){}}
+function savePref(){try{localStorage.setItem('ms-level',String(level))}catch(e){}}
+try{const v=+localStorage.getItem('ms-level');if(v>=0&&v<4)level=v}catch(e){}
+
+const pad=n=>{n=Math.max(-99,Math.min(999,n));return n<0?'-'+String(-n).padStart(2,'0'):String(n).padStart(3,'0')};
+const nb=i=>{const r=Math.floor(i/C),c=i%C,o=[];for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const rr=r+dr,cc=c+dc;if(rr>=0&&rr<R&&cc>=0&&cc<C)o.push(rr*C+cc)}return o};
+
+function size(){
+  const avail=Math.min(window.innerWidth-60,1180);
+  let s=Math.floor((avail-8)/C)-2;
+  s=Math.max(26,Math.min(level===0?42:36,s));
+  boardEl.style.setProperty('--s',s+'px');
+}
+
+function newGame(){
+  L=LEVELS[level];R=L.r;C=L.c;M=L.m;
+  cells=Array.from({length:R*C},()=>({mine:false,n:0,open:false,flag:false}));
+  started=false;over=false;opened=0;flags=0;secs=0;clearInterval(timer);
+  boardEl.style.gridTemplateColumns=`repeat(${C},var(--s))`;
+  boardEl.innerHTML=cells.map((_,i)=>`<button class="c" data-i="${i}" aria-label="Hidden square"></button>`).join('');
+  size();
+  document.querySelectorAll('.levels button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===level));  faceEl.innerHTML=FACES.ok;msgEl.textContent='';msgEl.className='msg';
+  update();showBest();
+}
+
+function plant(safe){
+  const ban=new Set([safe,...nb(safe)]);
+  const pool=[];for(let i=0;i<R*C;i++)if(!ban.has(i))pool.push(i);
+  for(let k=0;k<M;k++){const j=k+Math.floor(Math.random()*(pool.length-k));[pool[k],pool[j]]=[pool[j],pool[k]];cells[pool[k]].mine=true}
+  cells.forEach((c,i)=>{c.n=nb(i).filter(j=>cells[j].mine).length});
+}
+
+const el=i=>boardEl.children[i];
+function update(){minesEl.textContent=pad(M-flags);timeEl.textContent=pad(secs)}
+
+function draw(i){
+  const c=cells[i],e=el(i);
+  if(c.open){e.className='c o'+(c.n&&!c.mine?' n'+c.n:'');e.innerHTML=c.mine?MINE:(c.n||'');e.setAttribute('aria-label',c.mine?'Mine':c.n?c.n+' adjacent mines':'Empty')}
+  else{e.className='c';e.innerHTML=c.flag?FLAG:'';e.setAttribute('aria-label',c.flag?'Flagged square':'Hidden square')}
+}
+
+function reveal(i){
+  const stack=[i];
+  while(stack.length){
+    const k=stack.pop(),c=cells[k];
+    if(c.open||c.flag)continue;
+    c.open=true;opened++;draw(k);
+    if(c.mine){lose(k);return}
+    if(c.n===0)for(const j of nb(k))if(!cells[j].open&&!cells[j].flag)stack.push(j);
+  }
+}
+
+function open(i){
+  if(over)return;
+  const c=cells[i];
+  if(!started){plant(i);started=true;timer=setInterval(()=>{secs++;update()},1000)}
+  const o0=opened;if(c.open){chord(i);}else if(!c.flag){reveal(i)}if(!over&&opened>o0)SFX[opened-o0>6?'select':'tap']();
+  if(!over&&opened===R*C-M)win();
+}
+
+function chord(i){
+  const c=cells[i];if(!c.n)return;
+  const ns=nb(i);
+  if(ns.filter(j=>cells[j].flag).length!==c.n)return;
+  for(const j of ns){if(!cells[j].open&&!cells[j].flag){reveal(j);if(over)return}}
+}
+
+function toggleFlag(i){
+  if(over)return;const c=cells[i];if(c.open)return;
+  c.flag=!c.flag;flags+=c.flag?1:-1;draw(i);update();SFX[c.flag?'flag':'unflag']();
+}
+
+function lose(k){
+  over=true;clearInterval(timer);faceEl.innerHTML=FACES.dead;SFX.boom();setTimeout(SFX.lose,650);
+  cells.forEach((c,i)=>{
+    if(c.mine&&!c.flag&&!c.open){c.open=true;draw(i)}
+    else if(!c.mine&&c.flag){el(i).classList.add('bad');el(i).innerHTML=XMARK}
+  });
+  el(k).classList.add('boom');
+  msgEl.textContent='Boom. Press the face to try again.';msgEl.className='msg lose';
+}
+
+function win(){
+  over=true;clearInterval(timer);faceEl.innerHTML=FACES.win;SFX.win();
+  cells.forEach((c,i)=>{if(c.mine&&!c.flag){c.flag=true;draw(i)}});flags=M;update();
+  const b=load();let rec=false;
+  const k=bestKey();
+  if(b[k]==null||secs<b[k]){b[k]=secs;save(b);rec=true}
+  msgEl.textContent=`Cleared in ${secs} s${rec?' — new best!':''}`;msgEl.className='msg win';showBest();
+}
+
+function showBest(){const b=load()[bestKey()],name=level<3?NAMES[level].toLowerCase():`${C}×${R}, ${M}-mine`;bestEl.innerHTML=b!=null?`Best ${name} time: <b>${Number(b)} s</b>`:`No ${name} record yet`}
+
+// input
+const HOLD_MS=250;
+let press=null,longDone=false,sx=0,sy=0;
+boardEl.addEventListener('contextmenu',e=>{e.preventDefault();const t=e.target.closest('.c');if(t&&!longDone)toggleFlag(+t.dataset.i)});
+boardEl.addEventListener('pointerdown',e=>{
+  const t=e.target.closest('.c');if(!t||over)return;
+  if(e.button===0&&!cells[+t.dataset.i].open)faceEl.innerHTML=FACES.oh;
+  longDone=false;
+  if(e.pointerType!=='mouse'){clearTimeout(press);sx=e.clientX;sy=e.clientY;press=setTimeout(()=>{longDone=true;toggleFlag(+t.dataset.i);if(navigator.vibrate)try{navigator.vibrate(25)}catch(_){} },HOLD_MS)}
+});
+// a finger that slides (e.g. scrolling a wide board) cancels the hold
+boardEl.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)clearTimeout(press)});
+const endPress=()=>{clearTimeout(press);if(!over)faceEl.innerHTML=FACES.ok};
+boardEl.addEventListener('pointerup',endPress);boardEl.addEventListener('pointerleave',endPress);boardEl.addEventListener('pointercancel',endPress);
+boardEl.addEventListener('click',e=>{
+  const t=e.target.closest('.c');if(!t)return;
+  if(longDone){longDone=false;return}
+  const i=+t.dataset.i;
+  if(flagMode&&!cells[i].open)toggleFlag(i);else open(i);
+});
+// keyboard: arrows move focus, F flags
+boardEl.addEventListener('keydown',e=>{
+  const t=e.target.closest('.c');if(!t)return;const i=+t.dataset.i;let j=-1;
+  if(e.key==='ArrowRight'&&i%C<C-1)j=i+1;else if(e.key==='ArrowLeft'&&i%C>0)j=i-1;
+  else if(e.key==='ArrowDown'&&i+C<R*C)j=i+C;else if(e.key==='ArrowUp'&&i-C>=0)j=i-C;
+  else if(e.key==='f'||e.key==='F'){toggleFlag(i);e.preventDefault()}
+  if(j>=0){e.preventDefault();el(j).focus()}
+});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if((e.key==='r'||e.key==='R')&&!e.ctrlKey&&!e.metaKey)newGame()});
+faceEl.addEventListener('click',()=>{SFX.start();newGame()});
+modeEl.addEventListener('click',()=>{flagMode=!flagMode;modeEl.setAttribute('aria-pressed',flagMode);modeEl.textContent='Flag mode: '+(flagMode?'on':'off')});
+document.querySelectorAll('.levels button').forEach(b=>b.addEventListener('click',()=>{
+  const l=+b.dataset.l;
+  if(l===3){customEl.hidden=!customEl.hidden;if(!customEl.hidden)crEl.focus();return}
+  customEl.hidden=true;level=l;savePref();newGame();
+}));
+const ro=new ResizeObserver(()=>{if(C)size()});ro.observe(document.body);
+
+newGame();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Crown of Cloud Peak</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 1982 home-console adventure, warm and a little spooky
+   IDEA: the game lives inside a woodgrain-and-gold console with a disc controller
+   PICTURE: the playfield itself, top of page, edge to edge of the housing
+   COLOUR and TYPE: walnut, brushed gold, CRT black; Press Start 2P + VT323
+   LAYOUT: title strip, screen, status bar, controller (disc + action keys) */
+:root{color-scheme:dark;--wood:#4a2c17;--wood2:#6b3f20;--gold:#d9a640;--gold2:#f3d27a;--crt:#05050a;--ink:#f1e6c8;--dim:#9c8a68;--red:#e0364a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#1a0f08;color:var(--ink);font:20px/1.2 "VT323",ui-monospace,monospace;overflow-x:clip;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{min-height:100vh;background:radial-gradient(120% 80% at 50% 0%,#2b1a0e,#120a05)}
+.console{max-width:640px;margin:0 auto;padding:12px 12px 24px;background:repeating-linear-gradient(92deg,var(--wood) 0 7px,var(--wood2) 7px 9px,#553219 9px 15px);border-left:6px solid #2a170a;border-right:6px solid #2a170a;box-shadow:0 0 60px #000 inset}
+.badge{display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(#e8c26a,#b07d22);color:#2a170a;border-radius:4px;padding:8px 12px;box-shadow:0 2px 0 #6b4a10,0 0 0 2px #3a2208}
+.badge h1{margin:0;font:12px/1.3 "Press Start 2P",monospace;letter-spacing:.5px}
+.badge button{font:10px "Press Start 2P",monospace;background:#2a170a;color:var(--gold2);border:0;border-radius:3px;padding:8px 10px;min-height:36px;cursor:pointer}
+.bezel{margin-top:12px;background:#111;border-radius:10px;padding:10px;box-shadow:0 0 0 3px #2a170a,0 6px 0 #1a0d05}
+.screen{position:relative;border-radius:6px;overflow:hidden;background:var(--crt)}
+canvas#game{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;margin-top:10px;background:#0c0806;border:2px solid #3a2208;border-radius:6px;padding:8px 10px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.hearts{color:var(--red);letter-spacing:2px;font-size:24px}
+.hearts i{color:#3a2a2a;font-style:normal}
+.lbl{color:var(--dim)}
+#place{color:var(--gold2)}
+#msg{grid-column:1/-1;min-height:24px;color:var(--ink)}
+#inv{image-rendering:pixelated;height:30px;width:180px}
+#mini{image-rendering:pixelated;width:120px;height:90px;grid-row:1/3;grid-column:2;border:1px solid #3a2208;background:#000}
+.pad{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:14px;padding:14px;background:linear-gradient(#2c2c30,#18181b);border-radius:14px;box-shadow:0 0 0 3px #2a170a,inset 0 2px 0 #444}
+.disc{position:relative;width:min(44vw,170px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,#d7b45a,#8c6418 70%,#5a3f0c);box-shadow:0 4px 0 #3a2a08,inset 0 0 0 6px rgba(0,0,0,.25);touch-action:none}
+.disc::before{content:"";position:absolute;inset:34%;border-radius:50%;background:radial-gradient(#6b4a10,#3a2808)}
+.disc span{position:absolute;font:14px "Press Start 2P",monospace;color:#2a170a;opacity:.7;pointer-events:none}
+.disc .u{top:8%;left:50%;transform:translateX(-50%)}.disc .d{bottom:8%;left:50%;transform:translateX(-50%)}
+.disc .l{left:9%;top:50%;transform:translateY(-50%)}.disc .r{right:9%;top:50%;transform:translateY(-50%)}
+.disc.on{filter:brightness(1.15)}
+.keys{display:grid;gap:10px;justify-items:center}
+.keys button{width:84px;height:84px;border-radius:50%;border:0;font:10px/1.4 "Press Start 2P",monospace;color:#fff;background:radial-gradient(circle at 40% 30%,#ff6a6a,#b0202e);box-shadow:0 5px 0 #5a0c14;touch-action:none;cursor:pointer}
+.keys button:active,.keys button.on{transform:translateY(3px);box-shadow:0 2px 0 #5a0c14}
+.keys small{color:#aaa;font-size:16px;text-align:center}
+.help{margin-top:14px;color:var(--dim);font-size:18px;line-height:1.25}
+.help b{color:var(--gold2);font-weight:normal}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:16px;background:rgba(5,5,10,.9);z-index:2}
+.overlay h2{margin:0;font:clamp(14px,3.6vw,22px)/1.4 "Press Start 2P",monospace;color:var(--gold2);text-shadow:3px 3px 0 #6b2a10}
+.overlay p{margin:0;max-width:30em;font-size:clamp(17px,3.2vw,21px)}
+.overlay button{font:12px "Press Start 2P",monospace;background:var(--gold);color:#2a170a;border:0;border-radius:4px;padding:14px 18px;min-height:44px;cursor:pointer;box-shadow:0 4px 0 #6b4a10}
+.overlay button:focus-visible,.badge button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.hide{display:none!important}
+#toast{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:#000c;border:2px solid var(--gold);padding:10px 14px;font:10px/1.6 "Press Start 2P",monospace;color:var(--gold2);text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;z-index:1;width:max-content;max-width:90%}
+#toast.show{opacity:1}
+@media (max-width:600px){.badge h1{font-size:10px}#mini{width:90px;height:68px}.keys button{width:72px;height:72px}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="console">
+  <div class="badge"><h1>CROWN OF CLOUD PEAK</h1><button id="mute" aria-label="Toggle sound">SOUND ON</button></div>
+  <div class="bezel">
+    <div class="screen">
+      <canvas id="game" width="576" height="432" aria-label="Game screen"></canvas>
+      <div id="toast"></div>
+      <div class="overlay" id="ovTitle">
+        <h2>CROWN OF<br>CLOUD PEAK</h2>
+        <p>The crown of the realm was broken in two and hidden in the deep places. A dragon sleeps on the Peak. Explore the land, delve the dungeons, and find each relic that opens the way to the next.</p>
+        <button id="startBtn">START QUEST</button>
+      </div>
+      <div class="overlay hide" id="ovEnd">
+        <h2 id="endTitle">GAME OVER</h2>
+        <p id="endText"></p>
+        <button id="againBtn">PLAY AGAIN</button>
+      </div>
+    </div>
+    <div class="status">
+      <div class="row"><span class="hearts" id="hearts"></span><span><span class="lbl">ARROWS</span> <span id="arrows">20</span></span><span><span class="lbl">LIVES</span> <span id="lives">3</span></span></div>
+      <canvas id="mini" width="120" height="90"></canvas>
+      <div class="row"><span id="place">The Lowlands</span><canvas id="inv" width="144" height="24" aria-label="Relics"></canvas></div>
+      <div id="msg">&nbsp;</div>
+    </div>
+  </div>
+  <div class="pad">
+    <div class="disc" id="disc" aria-label="Movement disc"><span class="u">▲</span><span class="d">▼</span><span class="l">◀</span><span class="r">▶</span></div>
+    <div class="keys"><button id="fireBtn">FIRE<br>ARROW</button><small>bump foes<br>to use sword</small></div>
+  </div>
+  <p class="help"><b>Keys:</b> arrows or WASD to move, Space to fire an arrow. Walk into a monster to strike with your sword. Ghosts can only be hurt by arrows. Listen: the game tells you when something is lurking out of sight. Find the stairs (▤) to leave a dungeon.<br><b>The chain:</b> Goblin Warren → Axe (chop forest) → Sunken Crypt → Boat (cross river) → Spider Den → Gate Key → Lava Pit + Ice Hall → two crown halves → Dragon's Peak.</p>
+</div>
+
+<script>
+{
+const TS=24,VW=24,VH=18;
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
+const mini=document.getElementById('mini'),mctx=mini.getContext('2d');
+const invC=document.getElementById('inv'),ictx=invC.getContext('2d');ictx.imageSmoothingEnabled=false;
+const $=id=>document.getElementById(id);
+
+/* ---------- sound ---------- */
+let AC=null,muted=false;
+function snd(f,d=.08,type='square',v=.05,slide=0){if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.03)}
+function tune(notes,step=.09){notes.forEach((n,i)=>setTimeout(()=>snd(n,.12,'square',.05),i*step*1000))}
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'SOUND OFF':'SOUND ON'};
+
+/* ---------- rng ---------- */
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const hash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const DIRS=[[0,-1],[0,1],[-1,0],[1,0]];
+
+/* ---------- sprites (8x8) ---------- */
+const SPR={
+player:["..####..","..#oo#..","...oo...",".######.","o.####.o","..####..","..#..#..",".##..##."],
+rat:["........","........","..####..",".######o","#######.",".#....#.","........","........"],
+bat:["........","#......#","##.##.##","########",".##oo##.","...##...","........","........"],
+snake:["........",".....##.","....#o#.","....##..","..###...",".##.....",".######.","........"],
+spider:["#..##..#",".#.##.#.","..####..","##oooo##","..####..",".#.##.#.","#......#","........"],
+skeleton:["..####..","..o##o..","..####..","...##...",".######.","...##...","..#..#..","..#..#.."],
+ghost:["..####..",".######.",".#o##o#.",".######.",".######.",".######.",".#.##.#.","........"],
+goblin:["........",".#.##.#.","..####..","..o##o..",".######.","..####..","..#..#..","........"],
+imp:[".#....#.",".##..##.","..####..","..o##o..",".######.","#.####.#","..#..#..",".##..##."],
+wolf:["........","#.......","##....#.",".######.",".######o",".#.#..#.","........","........"],
+dragon:[".....##.","....#o##","#..####.","##.###..",".######.","..#####.","..#..#..",".##.##.."],
+axe:["..###...",".####o..","..###o..",".....o..",".....o..",".....o..",".....o..","........"],
+boat:["........","....#...","....##..","....###.","....o...","oooooooo",".oooooo.","........"],
+key:["........","........",".###....","#...#ooo","#...#o.o",".###....","........","........"],
+crownL:["........","#..#....","##.##...","######..","######..","o#o###..","######..","........"],
+crownR:["........","....#..#","...##.##","..######","..######","..###o#o","..######","........"],
+treasure:["........","#..##..#","##.##.##","########","#o#oo#o#","########",".######.","........"],
+arrows:["..#.#.#.","..#.#.#.","..#.#.#.",".ooooooo",".o#o#o#o",".ooooooo","..ooooo.","...ooo.."],
+potion:["...oo...","...##...","..#..#..",".#oooo#.",".#oooo#.",".#oooo#.","..####..","........"]
+};
+const ICOL={axe:['#cfd6dc','#8a5a2b'],boat:['#f4f4f4','#8a5a2b'],key:['#f2c14e','#f2c14e'],crownL:['#f2c14e','#e0365a'],crownR:['#f2c14e','#e0365a'],treasure:['#ffd84a','#3ad1ff'],arrows:['#e8e8e8','#8a5a2b'],potion:['#cfe8ff','#ff3a6a']};
+const sprCache={};
+function spr(n,c){const k=n+c.join();if(sprCache[k])return sprCache[k];const s=document.createElement('canvas');s.width=s.height=8;const x=s.getContext('2d');SPR[n].forEach((r,j)=>{for(let i=0;i<8;i++){const ch=r[i];if(!ch||ch==='.')continue;x.fillStyle=ch==='#'?c[0]:c[1];x.fillRect(i,j,1,1)}});return sprCache[k]=s}
+function drawS(n,c,px,py,sz=TS,g=ctx){g.drawImage(spr(n,c),px,py,sz,sz)}
+
+/* ---------- data ---------- */
+const MON={
+rat:{hp:1,spd:260,dmg:1,col:['#b0916c','#ff5050'],name:'rat'},
+bat:{hp:1,spd:190,dmg:1,col:['#9a7fe1','#ff4040'],erratic:.5,name:'bat'},
+goblin:{hp:2,spd:380,dmg:1,col:['#62b83c','#ffde3a'],name:'goblin'},
+snake:{hp:2,spd:430,dmg:1,col:['#46c878','#ffeb3b'],name:'snake'},
+spider:{hp:3,spd:290,dmg:1,col:['#8c8ca8','#ff2d2d'],name:'giant spider'},
+skeleton:{hp:3,spd:400,dmg:2,col:['#ecece2','#c02020'],name:'skeleton'},
+ghost:{hp:2,spd:520,dmg:2,col:['#cfe8ff','#334466'],phase:true,swordImmune:true,name:'ghost'},
+imp:{hp:2,spd:270,dmg:1,col:['#ff6a2a','#ffe14a'],name:'fire imp'},
+wolf:{hp:3,spd:230,dmg:2,col:['#c4dcea','#2a6fb0'],name:'ice wolf'},
+dragon:{hp:16,spd:650,dmg:3,col:['#b552f2','#ffcc00'],boss:true,sight:10,name:'DRAGON'}
+};
+const ITEMS={axe:'the AXE! Now you can chop through forests.',boat:'the BOAT! Now you can sail across rivers.',key:'the GATE KEY! The mountain gate will open.',crownL:'the LEFT HALF of the crown!',crownR:'the RIGHT HALF of the crown!',treasure:'the CROWN OF CLOUD PEAK!'};
+const DUN={
+'1':{name:'Goblin Warren',wall:'#7a5430',edge:'#b08350',floor:'#2a1c12',mons:['rat','bat','goblin'],rooms:7,per:[1,2],item:'axe',seed:101},
+'2':{name:'Sunken Crypt',wall:'#4f6178',edge:'#8aa4c4',floor:'#121a24',mons:['skeleton','ghost','bat'],rooms:9,per:[1,3],item:'boat',seed:202},
+'3':{name:'Spider Den',wall:'#3e6030',edge:'#7aa858',floor:'#101c0e',mons:['spider','snake','rat'],rooms:10,per:[1,3],item:'key',seed:303},
+'4':{name:'Lava Pit',wall:'#8a2c1a',edge:'#f0682e',floor:'#260c08',mons:['imp','snake','bat'],rooms:11,per:[2,3],item:'crownL',seed:404},
+'5':{name:'Ice Hall',wall:'#4f8aa8',edge:'#c8ecff',floor:'#0d1c28',mons:['wolf','ghost','skeleton'],rooms:11,per:[2,3],item:'crownR',seed:505},
+'F':{name:"Dragon's Peak",wall:'#54307a',edge:'#b07ef0',floor:'#130b20',mons:['skeleton','imp','wolf','ghost','spider'],rooms:12,per:[2,3],item:'treasure',seed:606,boss:'dragon'}
+};
+const ROWS=[
+["..2...^^...","^","......^^F."],
+[".....^^....","^",".4........"],
+["..TT.......","^","......^^.."],
+["........^^.","^","...^......"],
+[".^^........","^","........5."],
+["......TT...","^",".^^......."],
+["...........","^",".........."],
+["TTTTTTTTTTT","^","^^^^G^^^^^"],
+["TTTTTTTTTTT","~","~........."],
+["...........","~","~..^^....."],
+["..^^.......","~","~.......3."],
+["......1....","~","~^^......."],
+["...........","~","~.....^^.."],
+[".TT....^^..","~","~........."],
+[".S.........","~","~.^^......"],
+["...........","~","~........."]];
+const WW=24,WH=18;
+
+/* ---------- state ---------- */
+let world,wexp,mode='title',P,dungeons,cur=null,proj=[],msgT=0,blockMsgT=0,toastT=0,hearT=2500,banner={t:0,txt:''},kills=0,startTime=0;
+function newGame(){
+  world=[ '^'.repeat(WW).split('') ];
+  ROWS.forEach(r=>world.push(('^'+r.join('')+'^').split('')));
+  world.push('^'.repeat(WW).split(''));
+  wexp=new Uint8Array(WW*WH);
+  let sx=2,sy=15;for(let y=0;y<WH;y++)for(let x=0;x<WW;x++)if(world[y][x]==='S'){sx=x;sy=y;world[y][x]='.'}
+  P={x:sx,y:sy,wx:sx,wy:sy,dir:[0,1],hp:6,maxHp:6,arrows:20,lives:3,inv:{},inv2:0,fireCd:0};
+  dungeons={};cur=null;proj=[];kills=0;startTime=performance.now();
+  mode='world';revealWorld();setPlace('The Lowlands');say('Find the dungeon entrances. Each hides a relic.');updHud();
+}
+
+/* ---------- dungeon generation ---------- */
+const DW=40,DH=30;
+function genDungeon(id){
+  const d=DUN[id],R=rng(d.seed),g=new Uint8Array(DW*DH).fill(1),rooms=[];let tries=0;
+  while(rooms.length<d.rooms&&tries++<3000){
+    const w=4+Math.floor(R()*6),h=4+Math.floor(R()*4),x=1+Math.floor(R()*(DW-w-2)),y=1+Math.floor(R()*(DH-h-2));
+    if(rooms.some(r=>x<r.x+r.w+2&&x+w+2>r.x&&y<r.y+r.h+2&&y+h+2>r.y))continue;
+    rooms.push({x,y,w,h,cx:x+(w>>1),cy:y+(h>>1)});
+  }
+  rooms.forEach(r=>{for(let j=r.y;j<r.y+r.h;j++)for(let i=r.x;i<r.x+r.w;i++)g[j*DW+i]=0});
+  const carve=(a,b)=>{let x=a.cx,y=a.cy;const hf=R()<.5;const hx=()=>{while(x!==b.cx){g[y*DW+x]=0;x+=Math.sign(b.cx-x)}};const vy=()=>{while(y!==b.cy){g[y*DW+x]=0;y+=Math.sign(b.cy-y)}};if(hf){hx();vy()}else{vy();hx()}g[y*DW+x]=0};
+  const con=[0],rest=rooms.map((_,i)=>i).slice(1);
+  while(rest.length){let best=null,bd=1e9;for(const i of con)for(const j of rest){const dd=Math.abs(rooms[i].cx-rooms[j].cx)+Math.abs(rooms[i].cy-rooms[j].cy);if(dd<bd){bd=dd;best=[i,j]}}carve(rooms[best[0]],rooms[best[1]]);con.push(best[1]);rest.splice(rest.indexOf(best[1]),1)}
+  for(let k=0;k<2;k++){const a=rooms[Math.floor(R()*rooms.length)],b=rooms[Math.floor(R()*rooms.length)];if(a!==b)carve(a,b)}
+  const st={x:rooms[0].cx,y:rooms[0].cy};
+  // BFS distances
+  const dist=new Int16Array(DW*DH).fill(-1),q=[st.y*DW+st.x];dist[q[0]]=0;
+  for(let qi=0;qi<q.length;qi++){const c=q[qi],cx=c%DW,cy=(c/DW)|0;for(const[dx,dy]of DIRS){const n=(cy+dy)*DW+cx+dx;if(g[n]===0&&dist[n]<0){dist[n]=dist[c]+1;q.push(n)}}}
+  let far=1,fd=-1;rooms.forEach((r,i)=>{const dd=dist[r.cy*DW+r.cx];if(i&&dd>fd){fd=dd;far=i}});
+  const items=[],mons=[],used=new Set([st.y*DW+st.x]);
+  const fr=rooms[far];items.push({x:fr.cx,y:fr.cy,t:d.item});used.add(fr.cy*DW+fr.cx);
+  const spot=r=>{for(let k=0;k<30;k++){const x=r.x+Math.floor(R()*r.w),y=r.y+Math.floor(R()*r.h),i=y*DW+x;if(!used.has(i)){used.add(i);return{x,y}}}return null};
+  rooms.forEach((r,i)=>{
+    if(i===0)return;
+    const n=d.per[0]+Math.floor(R()*(d.per[1]-d.per[0]+1));
+    for(let k=0;k<n;k++){const s=spot(r);if(s){const t=d.mons[Math.floor(R()*d.mons.length)];mons.push({...s,t,hp:MON[t].hp,cd:500+R()*800,flash:0})}}
+    if(R()<.4){const s=spot(r);if(s)items.push({...s,t:'arrows'})}
+    if(R()<.22){const s=spot(r);if(s)items.push({...s,t:'potion'})}
+  });
+  if(d.boss){const s=spot(fr)||{x:fr.cx+1,y:fr.cy};mons.push({...s,t:d.boss,hp:MON[d.boss].hp,cd:1500,flash:0,fire:2000})}
+  return {id,g,st,items,mons,exp:new Uint8Array(DW*DH),vis:new Uint8Array(DW*DH)};
+}
+
+/* ---------- visibility ---------- */
+const isWall=(x,y)=>x<0||y<0||x>=DW||y>=DH||cur.g[y*DW+x]===1;
+function los(x0,y0,x1,y1){let dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,e=dx+dy,x=x0,y=y0;for(;;){if(x===x1&&y===y1)return true;if((x!==x0||y!==y0)&&isWall(x,y))return false;const e2=2*e;if(e2>=dy){e+=dy;x+=sx}if(e2<=dx){e+=dx;y+=sy}}}
+function revealDungeon(){const R=6;cur.vis.fill(0);for(let y=P.y-R;y<=P.y+R;y++)for(let x=P.x-R;x<=P.x+R;x++){if(x<0||y<0||x>=DW||y>=DH)continue;const dx=x-P.x,dy=y-P.y;if(dx*dx+dy*dy>R*R+2)continue;if(los(P.x,P.y,x,y)){cur.vis[y*DW+x]=1;cur.exp[y*DW+x]=1}}}
+function revealWorld(){for(let y=P.y-4;y<=P.y+4;y++)for(let x=P.x-4;x<=P.x+4;x++){if(x<0||y<0||x>=WW||y>=WH)continue;const dx=x-P.x,dy=y-P.y;if(dx*dx+dy*dy<=17)wexp[y*WW+x]=1}}
+
+/* ---------- messages / hud ---------- */
+function say(t){$('msg').textContent=t;msgT=4500}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');toastT=2800}
+function setPlace(t){$('place').textContent=t;banner={t:2200,txt:t}}
+function updHud(){
+  let h='';for(let i=0;i<P.maxHp;i++)h+=i<P.hp?'♥':'<i>♥</i>';$('hearts').innerHTML=h;
+  $('arrows').textContent=P.arrows;$('lives').textContent=P.lives;
+  ictx.clearRect(0,0,144,24);
+  ['axe','boat','key','crownL','crownR','treasure'].forEach((k,i)=>{if(P.inv[k])drawS(k,ICOL[k],i*24,0,24,ictx);else{ictx.strokeStyle='#3a2a18';ictx.lineWidth=2;ictx.strokeRect(i*24+3,3,18,18);ictx.fillStyle='#3a2a18';ictx.fillRect(i*24+11,10,2,4)}});
+}
+
+/* ---------- player actions ---------- */
+function tryMove(dx,dy){
+  P.dir=[dx,dy];
+  if(mode==='world')return worldMove(dx,dy);
+  const nx=P.x+dx,ny=P.y+dy;
+  const m=monAt(nx,ny);
+  if(m){if(MON[m.t].swordImmune){say('Your sword passes right through the ghost! Use arrows.');snd(200,.1,'sine',.04)}else{snd(320,.05,'square',.05,-150);hurtMon(m,1)}return}
+  if(isWall(nx,ny))return;
+  P.x=nx;P.y=ny;snd(90,.02,'triangle',.03);
+  if(nx===cur.st.x&&ny===cur.st.y){exitDungeon();return}
+  const it=cur.items.find(i=>i.x===nx&&i.y===ny);
+  if(it)pickup(it);
+  revealDungeon();checkFire();
+}
+function worldMove(dx,dy){
+  const nx=P.x+dx,ny=P.y+dy,c=world[ny][nx];
+  const block=t=>{if(blockMsgT<=0){say(t);blockMsgT=1500;snd(110,.12,'square',.04)}};
+  if(c==='^')return;
+  if(c==='T'){if(!P.inv.axe)return block('The forest is too thick to pass. You need an axe.');world[ny][nx]='.';snd(500,.06,'square',.05,-300);say('Chop!')}
+  if(c==='~'&&!P.inv.boat)return block('The river is too deep. You need a boat.');
+  if(c==='G'&&!P.inv.key)return block('A great iron gate blocks the pass. It is locked.');
+  if(c==='F'&&!(P.inv.crownL&&P.inv.crownR))return block('Dragon\'s Peak is sealed by old magic. Bring both crown halves.');
+  P.x=nx;P.y=ny;snd(80,.02,'triangle',.025);revealWorld();
+  if(DUN[c])enterDungeon(c);
+}
+function fire(){
+  if(mode!=='dungeon'||P.fireCd>0)return;
+  if(P.arrows<=0){say('Your quiver is empty! Use your sword or find more arrows.');P.fireCd=400;return}
+  P.arrows--;P.fireCd=280;snd(900,.08,'sawtooth',.03,-600);
+  const p={x:P.x,y:P.y,dx:P.dir[0],dy:P.dir[1],k:'arrow',cd:0};
+  if(stepProj(p))proj.push(p);updHud();
+}
+function pickup(it){
+  if(it.t==='arrows'){P.arrows+=8;say('You found a bundle of 8 arrows.');tune([600,800])}
+  else if(it.t==='potion'){P.hp=Math.min(P.maxHp,P.hp+3);say('A healing potion! You feel better.');tune([500,700,900])}
+  else{
+    if(it.t==='treasure'&&cur.mons.some(m=>m.t==='dragon')){if(blockMsgT<=0){say('The dragon guards the crown! Slay it first.');blockMsgT=1500}return}
+    P.inv[it.t]=true;toast('YOU FOUND '+ITEMS[it.t].split('!')[0].replace('the ','').toUpperCase()+'!');say('You found '+ITEMS[it.t]+(it.t==='treasure'?'':' Return to the stairs.'));tune([523,659,784,1046],.11);
+    if(it.t==='treasure'){cur.items.splice(cur.items.indexOf(it),1);updHud();return setTimeout(win,900)}
+  }
+  cur.items.splice(cur.items.indexOf(it),1);updHud();
+}
+function enterDungeon(id){
+  if(!dungeons[id])dungeons[id]=genDungeon(id);
+  cur=dungeons[id];P.wx=P.x;P.wy=P.y;P.x=cur.st.x;P.y=cur.st.y;mode='dungeon';proj=[];
+  setPlace(DUN[id].name);say(P.inv[DUN[id].item]?'You return to the '+DUN[id].name+'.':'You descend into the '+DUN[id].name+'. Somewhere below lies a relic.');
+  tune([392,330,262,196],.12);revealDungeon();hearT=2500;
+}
+function exitDungeon(){mode='world';P.x=P.wx;P.y=P.wy;cur=null;proj=[];setPlace('The Lowlands');say('You climb back into the daylight.');tune([262,330,392],.1);revealWorld()}
+
+/* ---------- monsters ---------- */
+const monAt=(x,y)=>cur&&cur.mons.find(m=>m.x===x&&m.y===y);
+function hurtMon(m,d){
+  m.hp-=d;m.flash=160;
+  if(m.hp<=0){
+    cur.mons.splice(cur.mons.indexOf(m),1);kills++;
+    if(m.t==='dragon'){toast('THE DRAGON IS SLAIN!');say('The dragon crashes down! The crown is yours to claim.');tune([200,300,400,600,800],.12)}
+    else{say('You slay the '+MON[m.t].name+'.');snd(180,.15,'square',.05,-120);
+      if(Math.random()<.25&&!cur.items.some(i=>i.x===m.x&&i.y===m.y)&&!isWall(m.x,m.y))cur.items.push({x:m.x,y:m.y,t:'arrows'})}
+  }else snd(260,.06,'square',.05,-80);
+}
+function hitPlayer(d,who){
+  if(P.inv2>0||mode!=='dungeon')return;
+  P.hp-=d;P.inv2=900;snd(140,.2,'sawtooth',.07,-90);say('The '+who+' hits you!');updHud();
+  if(P.hp<=0)die();
+}
+function die(){
+  P.lives--;proj=[];
+  if(P.lives<=0){updHud();mode='over';setTimeout(()=>endScreen(false),300);tune([300,250,200,150],.18);return}
+  P.hp=P.maxHp;P.x=cur.st.x;P.y=cur.st.y;P.inv2=2500;revealDungeon();updHud();
+  toast('YOU WERE SLAIN!');say('You wake at the stairs. '+P.lives+(P.lives===1?' life':' lives')+' left.');tune([300,250,200],.15);
+}
+function canMonEnter(x,y,D){if(x<0||y<0||x>=DW||y>=DH)return false;if(!D.phase&&cur.g[y*DW+x]===1)return false;if(monAt(x,y))return false;if(x===cur.st.x&&y===cur.st.y)return false;return true}
+function monStep(m){
+  const D=MON[m.t],dx=P.x-m.x,dy=P.y-m.y,dist=Math.abs(dx)+Math.abs(dy);
+  let chase=false;
+  if(dist<=(D.sight||8))chase=D.phase?dist<=7:los(m.x,m.y,P.x,P.y);
+  if(D.boss&&chase){m.fire-=D.spd;if(m.fire<=0&&dist>1){m.fire=1400+Math.random()*800;const ax=Math.abs(dx)>=Math.abs(dy);proj.push({x:m.x,y:m.y,dx:ax?Math.sign(dx):0,dy:ax?0:Math.sign(dy),k:'fire',cd:0});snd(160,.3,'sawtooth',.05,-60)}}
+  let opts;
+  if(chase&&!(D.erratic&&Math.random()<D.erratic)){const a=[Math.sign(dx),0],b=[0,Math.sign(dy)];opts=(Math.abs(dx)>=Math.abs(dy)?[a,b]:[b,a]).filter(o=>o[0]||o[1]);opts.push(...shuffle(DIRS))}
+  else opts=Math.random()<.6?shuffle(DIRS):[];
+  if(D.boss&&!chase)return;
+  for(const o of opts){const nx=m.x+o[0],ny=m.y+o[1];if(nx===P.x&&ny===P.y){if(chase||D.erratic){hitPlayer(D.dmg,D.name)}return}if(canMonEnter(nx,ny,D)){m.x=nx;m.y=ny;return}}
+}
+function stepProj(p){
+  const nx=p.x+p.dx,ny=p.y+p.dy;
+  if(p.k==='arrow'){const m=monAt(nx,ny);if(m){hurtMon(m,2);return false}if(isWall(nx,ny)){snd(120,.04,'square',.03);return false}}
+  else{if(nx===P.x&&ny===P.y){hitPlayer(2,"dragon's fire");return false}if(isWall(nx,ny))return false}
+  p.x=nx;p.y=ny;return true;
+}
+function checkFire(){proj=proj.filter(p=>{if(p.k==='fire'&&p.x===P.x&&p.y===P.y){hitPlayer(2,"dragon's fire");return false}return true})}
+const COMPASS=['east','south-east','south','south-west','west','north-west','north','north-east'];
+function hear(){
+  let best=null,bd=99;for(const m of cur.mons){if(cur.vis[m.y*DW+m.x])continue;const d=Math.hypot(m.x-P.x,m.y-P.y);if(d<bd){bd=d;best=m}}
+  if(best&&bd<=11){const a=Math.atan2(best.y-P.y,best.x-P.x),i=((Math.round(a/(Math.PI/4))%8)+8)%8;say('You hear '+(MON[best.t].boss?'the DRAGON':'a '+MON[best.t].name)+' to the '+COMPASS[i]+(bd<5?', close!':'...'));
+    const base={rat:900,bat:1300,goblin:300,snake:700,spider:500,skeleton:250,ghost:420,imp:600,wolf:350,dragon:90}[best.t]||400;snd(base,.18,'triangle',Math.max(.01,.06-bd*.004),-base*.3)}
+}
+
+/* ---------- input ---------- */
+const held=[];const KM={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};const DV={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+let moveCd=0,fireQ=false;
+function press(d){const i=held.indexOf(d);if(i>=0)held.splice(i,1);held.push(d);moveCd=0}
+function release(d){const i=held.indexOf(d);if(i>=0)held.splice(i,1)}
+addEventListener('keydown',e=>{const d=KM[e.code];if(d){e.preventDefault();if(!e.repeat)press(d)}if(e.code==='Space'){e.preventDefault();if(!e.repeat)fireQ=true}if(e.code==='Enter'&&mode==='title')start()});
+addEventListener('keyup',e=>{const d=KM[e.code];if(d)release(d)});
+addEventListener('blur',()=>held.length=0);
+const disc=$('disc');let discDir=null;
+function discAt(e){const r=disc.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;if(Math.hypot(x,y)<r.width*.1)return null;return Math.abs(x)>Math.abs(y)?(x>0?'r':'l'):(y>0?'d':'u')}
+function setDisc(d){if(d===discDir)return;if(discDir)release(discDir);discDir=d;if(d)press(d);disc.classList.toggle('on',!!d)}
+disc.addEventListener('pointerdown',e=>{e.preventDefault();disc.setPointerCapture(e.pointerId);setDisc(discAt(e))});
+disc.addEventListener('pointermove',e=>{if(discDir!==null||e.buttons)setDisc(discAt(e))});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>disc.addEventListener(ev,()=>setDisc(null)));
+const fb=$('fireBtn');fb.addEventListener('pointerdown',e=>{e.preventDefault();fireQ=true;fb.classList.add('on')});['pointerup','pointercancel','pointerleave'].forEach(ev=>fb.addEventListener(ev,()=>fb.classList.remove('on')));
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.pad'))e.preventDefault()});
+
+/* ---------- render ---------- */
+function tri(x1,y1,x2,y2,x3,y3,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.fill()}
+function mountain(px,py,c1='#7d7a8a',c2='#5a5766',snow='#eef'){tri(px,py+TS,px+TS/2,py+2,px+TS,py+TS,c1);tri(px+TS/2,py+2,px+TS,py+TS,px+TS*.62,py+TS,c2);tri(px+TS*.36,py+9,px+TS/2,py+2,px+TS*.64,py+9,snow)}
+function grass(px,py,h){ctx.fillStyle='#2f6e2b';ctx.fillRect(px,py,TS,TS);ctx.fillStyle='#3f8c38';if(h%3===0)ctx.fillRect(px+h%19,py+(h>>5)%19,2,3);if(h%7===0)ctx.fillRect(px+(h>>3)%20,py+(h>>9)%20,2,2)}
+function drawWorld(t){
+  for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){
+    const px=x*TS,py=y*TS,c=world[y][x],h=hash(x,y);
+    if(!wexp[y*WW+x]){ctx.fillStyle='#07070d';ctx.fillRect(px,py,TS,TS);if(h%11===0){ctx.fillStyle='#1a1a2a';ctx.fillRect(px+h%20,py+(h>>4)%20,2,2)}continue}
+    if(c==='~'){ctx.fillStyle='#1d4f9c';ctx.fillRect(px,py,TS,TS);ctx.fillStyle='#5f93e6';const o=Math.floor(t/300+x)%3;ctx.fillRect(px+3+o*3,py+6,7,2);ctx.fillRect(px+10-o*2,py+15,7,2);continue}
+    grass(px,py,h);
+    if(c==='T'){for(const[ox,oy]of[[2,1],[11,7]]){ctx.fillStyle='#5a3a1a';ctx.fillRect(px+ox+4,py+oy+11,3,5);tri(px+ox-1,py+oy+12,px+ox+5.5,py+oy,px+ox+12,py+oy+12,'#174a1c');tri(px+ox+5.5,py+oy,px+ox+12,py+oy+12,px+ox+7,py+oy+12,'#0f3613')}}
+    else if(c==='^')mountain(px,py);
+    else if(c==='G'){mountain(px,py);ctx.fillStyle=P.inv.key?'#000':'#6b3f1d';ctx.fillRect(px+7,py+11,10,13);ctx.fillStyle='#d9a640';if(!P.inv.key)ctx.fillRect(px+11,py+16,2,3);ctx.fillRect(px+6,py+10,12,2)}
+    else if(c==='F'){mountain(px,py,'#7a4ab0','#55307f','#fff');ctx.fillStyle='#2a1440';ctx.fillRect(px+9,py+15,6,9);if(Math.floor(t/400)%2){ctx.fillStyle='#ffd84a';ctx.fillRect(px+11,py+3,2,2)}}
+    else if(DUN[c]){const d=DUN[c];ctx.fillStyle='#4a3a2e';ctx.beginPath();ctx.arc(px+12,py+20,11,Math.PI,0);ctx.fill();ctx.fillRect(px+1,py+20,22,4);ctx.fillStyle='#000';ctx.beginPath();ctx.arc(px+12,py+21,6,Math.PI,0);ctx.fill();ctx.fillRect(px+6,py+21,12,3);ctx.fillStyle='#6b5040';ctx.fillRect(px+18,py+1,2,10);ctx.fillStyle=d.edge;ctx.fillRect(px+20,py+1,4,4);if(P.inv[d.item]){ctx.fillStyle='#ffd84a';ctx.fillRect(px+3,py+3,4,4)}}
+  }
+  // player
+  const pc=['#2fa8ff','#ffd8a8'];
+  if(world[P.y][P.x]==='~'){ctx.fillStyle='#8a5a2b';ctx.fillRect(P.x*TS+1,P.y*TS+16,22,6)}
+  drawS('player',pc,P.x*TS,P.y*TS);
+}
+function drawDungeon(t){
+  const d=DUN[cur.id];
+  const cx=Math.max(0,Math.min(DW-VW,P.x-(VW>>1))),cy=Math.max(0,Math.min(DH-VH,P.y-(VH>>1)));
+  ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+  for(let y=0;y<VH;y++)for(let x=0;x<VW;x++){
+    const gx=x+cx,gy=y+cy,i=gy*DW+gx;if(!cur.exp[i])continue;const px=x*TS,py=y*TS;
+    if(cur.g[i]===0){ctx.fillStyle=d.floor;ctx.fillRect(px,py,TS,TS);const h=hash(gx,gy);if(h%6===0){ctx.fillStyle='rgba(255,255,255,.05)';ctx.fillRect(px+h%18,py+(h>>4)%18,3,3)}}
+    else{
+      const nb=DIRS.map(([dx,dy])=>!isWall(gx+dx,gy+dy));
+      const diag=[[1,1],[-1,1],[1,-1],[-1,-1]].some(([dx,dy])=>!isWall(gx+dx,gy+dy));
+      if(!nb.some(Boolean)&&!diag)continue;
+      ctx.fillStyle=d.wall;ctx.fillRect(px,py,TS,TS);ctx.fillStyle=d.edge;
+      if(nb[0])ctx.fillRect(px,py,TS,3);if(nb[1])ctx.fillRect(px,py+TS-3,TS,3);if(nb[2])ctx.fillRect(px,py,3,TS);if(nb[3])ctx.fillRect(px+TS-3,py,3,TS);
+      ctx.fillStyle='rgba(0,0,0,.25)';if((gx+gy)%2===0)ctx.fillRect(px+8,py+8,8,4);
+    }
+    if(!cur.vis[i]){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(px,py,TS,TS)}
+  }
+  const onScr=(x,y)=>x>=cx&&y>=cy&&x<cx+VW&&y<cy+VH;
+  // stairs
+  if(onScr(cur.st.x,cur.st.y)){const px=(cur.st.x-cx)*TS,py=(cur.st.y-cy)*TS;ctx.fillStyle='#d9c48a';for(let k=0;k<4;k++)ctx.fillRect(px+3+k*2,py+4+k*5,18-k*4,3)}
+  for(const it of cur.items){if(!cur.exp[it.y*DW+it.x]||!onScr(it.x,it.y))continue;const px=(it.x-cx)*TS,py=(it.y-cy)*TS;const big=!(it.t==='arrows'||it.t==='potion');
+    if(big){ctx.fillStyle='rgba(255,216,74,'+(.15+.12*Math.sin(t/200))+')';ctx.beginPath();ctx.arc(px+12,py+12,13,0,7);ctx.fill()}drawS(it.t,ICOL[it.t],px,py)}
+  for(const m of cur.mons){if(!cur.vis[m.y*DW+m.x]||!onScr(m.x,m.y))continue;const D=MON[m.t],px=(m.x-cx)*TS,py=(m.y-cy)*TS,c=m.flash>0?['#fff','#fff']:D.col;
+    if(D.phase)ctx.globalAlpha=.75+.2*Math.sin(t/150);
+    if(D.boss)drawS(m.t,c,px-8,py-12,40);else drawS(m.t,c,px,py+(m.t==='bat'?Math.round(Math.sin(t/90+m.x)*2):0));ctx.globalAlpha=1;
+    if(D.boss){ctx.fillStyle='#300';ctx.fillRect(px-6,py-16,36,4);ctx.fillStyle='#e0364a';ctx.fillRect(px-6,py-16,36*m.hp/D.hp,4)}}
+  for(const p of proj){if(!onScr(p.x,p.y))continue;const px=(p.x-cx)*TS,py=(p.y-cy)*TS;
+    if(p.k==='arrow'){ctx.fillStyle='#f4e6b0';if(p.dx)ctx.fillRect(px+3,py+11,18,2);else ctx.fillRect(px+11,py+3,2,18);ctx.fillStyle='#cfd6dc';ctx.fillRect(px+(p.dx>0?18:p.dx<0?2:9),py+(p.dy>0?18:p.dy<0?2:9),5,5)}
+    else{ctx.fillStyle='#ff8a1a';ctx.beginPath();ctx.arc(px+12,py+12,7+Math.sin(t/50)*1.5,0,7);ctx.fill();ctx.fillStyle='#ffe14a';ctx.beginPath();ctx.arc(px+12,py+12,3.5,0,7);ctx.fill()}}
+  // player
+  const px=(P.x-cx)*TS,py=(P.y-cy)*TS;
+  ctx.fillStyle='rgba(255,220,140,.08)';ctx.beginPath();ctx.arc(px+12,py+12,6*TS,0,7);ctx.fill();
+  if(!(P.inv2>0&&Math.floor(t/90)%2)){drawS('player',['#2fa8ff','#ffd8a8'],px,py);ctx.fillStyle='#f4e6b0';ctx.fillRect(px+10+P.dir[0]*11,py+10+P.dir[1]*11,4,4)}
+  // minimap
+  mctx.fillStyle='#000';mctx.fillRect(0,0,120,90);
+  for(let i=0;i<DW*DH;i++){if(!cur.exp[i])continue;const x=i%DW,y=(i/DW)|0;mctx.fillStyle=cur.g[i]?d.edge:d.floor==='#000'?'#222':'#3a3550';if(cur.g[i]===0)mctx.fillStyle='#4a4560';mctx.fillRect(x*3,y*3,3,3)}
+  mctx.fillStyle='#d9c48a';mctx.fillRect(cur.st.x*3,cur.st.y*3,3,3);
+  for(const it of cur.items)if(cur.exp[it.y*DW+it.x]&&!(it.t==='arrows'||it.t==='potion')){mctx.fillStyle='#ffd84a';mctx.fillRect(it.x*3-1,it.y*3-1,5,5)}
+  mctx.fillStyle='#2fa8ff';mctx.fillRect(P.x*3-1,P.y*3-1,5,5);
+}
+function drawMiniWorld(){mctx.fillStyle='#000';mctx.fillRect(0,0,120,90);for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){if(!wexp[y*WW+x])continue;const c=world[y][x];mctx.fillStyle=c==='~'?'#1d4f9c':c==='^'||c==='G'?'#6a6a78':c==='T'?'#174a1c':DUN[c]?DUN[c].edge:'#2f6e2b';mctx.fillRect(x*5,y*5,5,5)}mctx.fillStyle='#fff';mctx.fillRect(P.x*5+1,P.y*5+1,3,3)}
+function render(t){
+  if(mode==='world'||(mode!=='dungeon'&&!cur)){if(world){drawWorld(t);drawMiniWorld()}else{ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height)}}
+  else drawDungeon(t);
+  if(banner.t>0){ctx.globalAlpha=Math.min(1,banner.t/500);ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(0,cv.height-44,cv.width,34);ctx.fillStyle='#f3d27a';ctx.font='14px "Press Start 2P",monospace';ctx.textAlign='center';ctx.fillText(banner.txt.toUpperCase(),cv.width/2,cv.height-21);ctx.globalAlpha=1}
+}
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function update(dt){
+  if(msgT>0&&(msgT-=dt)<=0)$('msg').innerHTML='&nbsp;';
+  if(toastT>0&&(toastT-=dt)<=0)$('toast').classList.remove('show');
+  if(banner.t>0)banner.t-=dt;blockMsgT-=dt;
+  if(mode!=='world'&&mode!=='dungeon'){fireQ=false;return}
+  P.fireCd-=dt;if(P.inv2>0)P.inv2-=dt;
+  moveCd-=dt;
+  if(held.length&&moveCd<=0){const v=DV[held[held.length-1]];tryMove(v[0],v[1]);moveCd=mode==='world'?150:135}
+  if(fireQ){fireQ=false;fire()}
+  if(mode!=='dungeon')return;
+  for(const m of cur.mons.slice()){if(m.flash>0)m.flash-=dt;m.cd-=dt;if(m.cd<=0){m.cd=MON[m.t].spd*(.85+Math.random()*.3);monStep(m);if(mode!=='dungeon')return}}
+  // monsters stepping onto arrows
+  proj=proj.filter(p=>{if(p.k==='arrow'){const m=monAt(p.x,p.y);if(m&&!(p.x===P.x&&p.y===P.y)){hurtMon(m,2);return false}}return true});
+  proj=proj.filter(p=>{p.cd-=dt;if(p.cd<=0){p.cd=p.k==='arrow'?40:110;return stepProj(p)}return true});
+  if(mode!=='dungeon')return;
+  checkFire();
+  hearT-=dt;if(hearT<=0){hearT=3200;hear()}
+}
+function loop(t){const dt=Math.min(60,t-last);last=t;update(dt);render(t);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ---------- screens ---------- */
+function start(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume()}catch(e){}$('ovTitle').classList.add('hide');$('ovEnd').classList.add('hide');newGame();tune([262,330,392,523],.1)}
+function win(){mode='win';const s=Math.round((performance.now()-startTime)/1000);endScreen(true,s)}
+function endScreen(won,s){$('endTitle').textContent=won?'THE REALM IS SAVED':'GAME OVER';$('endText').textContent=won?`You restored the Crown of Cloud Peak in ${Math.floor(s/60)}m ${s%60}s, defeating ${kills} monsters.`:`Your quest ends here. You defeated ${kills} monsters and found ${Object.keys(P.inv).length} of 6 relics.`;$('ovEnd').classList.remove('hide');$('againBtn').focus()}
+$('startBtn').onclick=start;$('againBtn').onclick=start;
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

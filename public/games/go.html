@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go – 2 Player</title>
+<style>
+:root{--ink:#2b2118;--muted:#7a6a58;--bg:#f6f1e7;--panel:#fffaf0;--line:#e3d6bf;--accent:#8b5a2b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:680px;margin:0 auto;padding:12px}
+h1{font-size:20px;text-align:center;margin:2px 0 10px;letter-spacing:.5px}
+.setup,.controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center}
+.setup{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+label{font-size:14px;display:flex;align-items:center;gap:6px}
+select,input{font:inherit;font-size:14px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+input[type=number]{width:68px}
+button{font:inherit;font-size:14px;padding:7px 14px;border-radius:7px;border:1px solid var(--accent);background:#fff;color:var(--accent);cursor:pointer}
+button.primary{background:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.hidden{display:none}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 2px}
+.player{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;border:2px solid transparent;font-size:14px;line-height:1.25}
+.player.active{border-color:var(--accent);background:var(--panel)}
+.player small{color:var(--muted)}
+.dot{width:20px;height:20px;border-radius:50%;flex:none}
+.dot.b{background:radial-gradient(circle at 35% 35%,#666,#000)}
+.dot.w{background:radial-gradient(circle at 35% 35%,#fff,#cfcac0);border:1px solid #999}
+.status{text-align:center;font-size:14px;color:var(--muted);flex:1}
+svg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.msg{text-align:center;font-weight:600;min-height:22px;margin:8px 0 4px}
+.score{text-align:center;font-size:14px;color:var(--muted);min-height:18px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Go</h1>
+  <div class="setup">
+    <label>Board
+      <select id="size"><option value="9">9 × 9</option><option value="13">13 × 13</option><option value="19" selected>19 × 19</option></select>
+    </label>
+    <label>Handicap
+      <select id="handicap">
+        <option value="0">None</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+        <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option>
+      </select>
+    </label>
+    <label>Komi <input id="komi" type="number" step="0.5" value="6.5"></label>
+    <label>Scoring
+      <select id="rule"><option value="territory">Territory (Japanese)</option><option value="area">Area (Chinese)</option></select>
+    </label>
+    <button class="primary" id="newBtn">New game</button>
+  </div>
+
+  <div class="bar">
+    <div class="player" id="pB"><span class="dot b"></span><div><b>Black</b><br><small id="capB">Captures: 0</small></div></div>
+    <div class="status" id="status"></div>
+    <div class="player" id="pW"><div style="text-align:right"><b>White</b><br><small id="capW">Captures: 0</small></div><span class="dot w"></span></div>
+  </div>
+
+  <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+
+  <div class="msg" id="msg"></div>
+  <div class="score" id="score"></div>
+  <div class="controls">
+    <button id="passBtn">Pass</button>
+    <button id="undoBtn">Undo</button>
+    <button id="resignBtn">Resign</button>
+    <button id="acceptBtn" class="primary hidden">Accept score</button>
+  </div>
+</div>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const CELL=40, M=38, R=CELL*0.47;
+const LETTERS="ABCDEFGHJKLMNOPQRST";
+const svg=$("board");
+let S,board,turn,caps,last,passes,hist,phase,dead,komi,rule,moveNo,result,scoreInfo;
+
+const idx=(x,y)=>y*S+x;
+function nbrs(i){const x=i%S,y=(i/S)|0,r=[];if(x>0)r.push(i-1);if(x<S-1)r.push(i+1);if(y>0)r.push(i-S);if(y<S-1)r.push(i+S);return r;}
+function groupAt(b,i){
+  const c=b[i],st=[i],seen=new Set([i]),libs=new Set();
+  for(let k=0;k<st.length;k++)for(const n of nbrs(st[k])){
+    if(b[n]===0)libs.add(n);else if(b[n]===c&&!seen.has(n)){seen.add(n);st.push(n);}
+  }
+  return{stones:st,libs:libs.size};
+}
+function sameBoard(a,b){for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;}
+
+function edge(){return S<13?2:3;}
+function starPoints(){
+  const e=edge(),m=(S-1)/2,f=S-1-e,p=[[e,e],[f,e],[e,f],[f,f],[m,m]];
+  if(S===19)p.push([e,m],[f,m],[m,e],[m,f]);
+  return p;
+}
+function handicapPoints(h){
+  const e=edge(),m=(S-1)/2,f=S-1-e;
+  const tr=[f,e],bl=[e,f],br=[f,f],tl=[e,e],c=[m,m],l=[e,m],r=[f,m],t=[m,e],b=[m,f];
+  const corners=[tr,bl,br,tl];
+  switch(h){
+    case 2:return[tr,bl];
+    case 3:return[tr,bl,br];
+    case 4:return corners;
+    case 5:return[...corners,c];
+    case 6:return[...corners,l,r];
+    case 7:return[...corners,l,r,c];
+    case 8:return[...corners,l,r,t,b];
+    case 9:return[...corners,l,r,t,b,c];
+    default:return[];
+  }
+}
+
+function snapshot(){return{board:board.slice(),turn,caps:{1:caps[1],2:caps[2]},last,passes,moveNo};}
+function restore(s){board=s.board;turn=s.turn;caps=s.caps;last=s.last;passes=s.passes;moveNo=s.moveNo;}
+function name(c){return c===1?"Black":"White";}
+function say(t){$("msg").textContent=t||"";}
+
+function newGame(){
+  S=+$("size").value;
+  komi=parseFloat($("komi").value);if(isNaN(komi))komi=0;
+  rule=$("rule").value;
+  board=new Int8Array(S*S);caps={1:0,2:0};hist=[];last=-1;passes=0;moveNo=0;
+  phase="play";dead=new Set();result="";scoreInfo=null;
+  const h=+$("handicap").value;
+  for(const [x,y] of handicapPoints(h))board[idx(x,y)]=1;
+  turn=h>=2?2:1;
+  say(h>=2?`Handicap ${h}: White plays first.`:"Black plays first.");
+  render();
+}
+
+function play(i){
+  if(phase!=="play"||board[i]!==0)return;
+  const b=board.slice(),opp=3-turn;let cap=0;
+  b[i]=turn;
+  for(const n of nbrs(i))if(b[n]===opp){
+    const g=groupAt(b,n);
+    if(g.libs===0)for(const s of g.stones){b[s]=0;cap++;}
+  }
+  if(groupAt(b,i).libs===0){say("Illegal move: that would be suicide.");return;}
+  if(hist.length&&sameBoard(b,hist[hist.length-1].board)){say("Illegal move: ko — play elsewhere first.");return;}
+  hist.push(snapshot());
+  board=b;caps[turn]+=cap;last=i;passes=0;turn=opp;moveNo++;
+  say("");render();
+}
+
+function pass(){
+  if(phase!=="play")return;
+  hist.push(snapshot());
+  const who=turn;passes++;last=-1;moveNo++;turn=3-turn;
+  if(passes>=2){
+    phase="score";dead=new Set();
+    say("Both players passed. Tap any dead groups to mark them, then Accept score.");
+  }else say(`${name(who)} passed.`);
+  render();
+}
+
+function undo(){
+  if(!hist.length)return;
+  restore(hist.pop());
+  phase="play";dead=new Set();result="";scoreInfo=null;
+  say("Move undone.");render();
+}
+
+function resign(){
+  if(phase!=="play")return;
+  hist.push(snapshot());
+  phase="over";result=`${name(3-turn)} wins by resignation.`;
+  say(result);render();
+}
+
+function toggleDead(i){
+  if(board[i]===0)return;
+  const c=board[i],st=[i],seen=new Set([i]);
+  for(let k=0;k<st.length;k++)for(const n of nbrs(st[k]))if(board[n]===c&&!seen.has(n)){seen.add(n);st.push(n);}
+  const mark=!dead.has(i);
+  for(const s of st)mark?dead.add(s):dead.delete(s);
+  render();
+}
+
+function computeScore(){
+  const b=board.slice(),deadCount={1:0,2:0};
+  for(const d of dead){deadCount[b[d]]++;b[d]=0;}
+  const owner=new Int8Array(S*S),terr={1:0,2:0},stones={1:0,2:0},seen=new Uint8Array(S*S);
+  for(let i=0;i<S*S;i++){
+    if(b[i]){stones[b[i]]++;continue;}
+    if(seen[i])continue;
+    const region=[i],borders=new Set();seen[i]=1;
+    for(let k=0;k<region.length;k++)for(const n of nbrs(region[k])){
+      if(b[n])borders.add(b[n]);else if(!seen[n]){seen[n]=1;region.push(n);}
+    }
+    if(borders.size===1){const o=[...borders][0];terr[o]+=region.length;for(const r of region)owner[r]=o;}
+  }
+  let B,W;
+  if(rule==="area"){B=stones[1]+terr[1];W=stones[2]+terr[2]+komi;}
+  else{B=terr[1]+caps[1]+deadCount[2];W=terr[2]+caps[2]+deadCount[1]+komi;}
+  return{owner,B,W};
+}
+
+function accept(){
+  if(phase!=="score")return;
+  const s=computeScore();
+  phase="over";
+  const d=Math.abs(s.B-s.W);
+  result=s.B===s.W?`Tie game — ${s.B} to ${s.W}.`:`${s.B>s.W?"Black":"White"} wins by ${d}.`;
+  say(result);render();
+}
+
+function render(){
+  const V=(S-1)*CELL+2*M,P=v=>M+v*CELL;
+  let h=`<defs>
+<linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8c47a"/><stop offset="1" stop-color="#d4a453"/></linearGradient>
+<radialGradient id="gb" cx="35%" cy="32%" r="70%"><stop offset="0" stop-color="#6a6a6a"/><stop offset="1" stop-color="#080808"/></radialGradient>
+<radialGradient id="gw" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cdc8bd"/></radialGradient>
+</defs>`;
+  svg.setAttribute("viewBox",`0 0 ${V} ${V}`);
+  h+=`<rect x="0" y="0" width="${V}" height="${V}" rx="10" fill="url(#wood)"/>`;
+  for(let k=0;k<S;k++){
+    const w=(k===0||k===S-1)?2:1.1;
+    h+=`<line x1="${P(0)}" y1="${P(k)}" x2="${P(S-1)}" y2="${P(k)}" stroke="#3b2a17" stroke-width="${w}"/>`;
+    h+=`<line x1="${P(k)}" y1="${P(0)}" x2="${P(k)}" y2="${P(S-1)}" stroke="#3b2a17" stroke-width="${w}"/>`;
+  }
+  for(const [x,y] of starPoints())h+=`<circle cx="${P(x)}" cy="${P(y)}" r="${S===19?4:4.5}" fill="#3b2a17"/>`;
+  const fs=13;
+  for(let k=0;k<S;k++){
+    const L=LETTERS[k],N=S-k;
+    h+=`<text x="${P(k)}" y="${M/2+4}" font-size="${fs}" text-anchor="middle" fill="#5a4630">${L}</text>`;
+    h+=`<text x="${P(k)}" y="${V-M/2+5}" font-size="${fs}" text-anchor="middle" fill="#5a4630">${L}</text>`;
+    h+=`<text x="${M/2}" y="${P(k)+4.5}" font-size="${fs}" text-anchor="middle" fill="#5a4630">${N}</text>`;
+    h+=`<text x="${V-M/2}" y="${P(k)+4.5}" font-size="${fs}" text-anchor="middle" fill="#5a4630">${N}</text>`;
+  }
+  for(let i=0;i<S*S;i++){
+    const c=board[i];if(!c)continue;
+    const x=P(i%S),y=P((i/S)|0),op=dead.has(i)?' opacity="0.4"':'';
+    h+=`<g${op}><circle cx="${x+1.5}" cy="${y+2}" r="${R}" fill="rgba(0,0,0,.28)"/>`;
+    h+=`<circle cx="${x}" cy="${y}" r="${R}" fill="url(#${c===1?"gb":"gw"})"${c===2?' stroke="#9a948a" stroke-width="0.8"':''}/></g>`;
+  }
+  const showScore=phase==="score"||(phase==="over"&&!result.includes("resignation"));
+  if(showScore){
+    scoreInfo=computeScore();
+    for(let i=0;i<S*S;i++){
+      const o=scoreInfo.owner[i];if(!o)continue;
+      const x=P(i%S),y=P((i/S)|0),s=CELL*0.3;
+      h+=`<rect x="${x-s/2}" y="${y-s/2}" width="${s}" height="${s}" fill="${o===1?"#111":"#fff"}" stroke="${o===1?"#fff":"#333"}" stroke-width="0.8"/>`;
+    }
+    const kt=komi?` (incl. ${komi} komi)`:"";
+    $("score").textContent=`Black ${scoreInfo.B}  ·  White ${scoreInfo.W}${kt}  ·  ${rule==="area"?"area":"territory"} scoring`;
+  }else $("score").textContent="";
+  if(last>=0&&board[last]){
+    const x=P(last%S),y=P((last/S)|0);
+    h+=`<circle cx="${x}" cy="${y}" r="${R*0.38}" fill="none" stroke="${board[last]===1?"#fff":"#000"}" stroke-width="2"/>`;
+  }
+  h+=`<circle id="ghost" r="${R}" cx="-100" cy="-100" opacity="0.45" pointer-events="none"/>`;
+  svg.innerHTML=h;
+
+  const playing=phase==="play";
+  $("pB").classList.toggle("active",playing&&turn===1);
+  $("pW").classList.toggle("active",playing&&turn===2);
+  $("capB").textContent=`Captures: ${caps[1]}`;
+  $("capW").textContent=`Captures: ${caps[2]}${komi?` · Komi ${komi}`:""}`;
+  $("status").textContent=playing?`Move ${moveNo+1} · ${name(turn)} to play`:phase==="score"?"Scoring":"Game over";
+  $("passBtn").disabled=!playing;
+  $("resignBtn").disabled=!playing;
+  $("undoBtn").disabled=!hist.length;
+  $("undoBtn").textContent=phase==="score"?"Resume play":"Undo";
+  $("acceptBtn").classList.toggle("hidden",phase!=="score");
+}
+
+function pointFromEvent(e){
+  const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  const ctm=svg.getScreenCTM();if(!ctm)return -1;
+  const q=pt.matrixTransform(ctm.inverse());
+  const x=Math.round((q.x-M)/CELL),y=Math.round((q.y-M)/CELL);
+  if(x<0||y<0||x>=S||y>=S)return -1;
+  if(Math.hypot(q.x-(M+x*CELL),q.y-(M+y*CELL))>CELL*0.55)return -1;
+  return idx(x,y);
+}
+svg.addEventListener("click",e=>{
+  const i=pointFromEvent(e);if(i<0)return;
+  if(phase==="play")play(i);else if(phase==="score")toggleDead(i);
+});
+svg.addEventListener("mousemove",e=>{
+  const g=$("ghost");if(!g)return;
+  const i=pointFromEvent(e);
+  if(phase!=="play"||i<0||board[i]){g.setAttribute("cx",-100);return;}
+  g.setAttribute("cx",M+(i%S)*CELL);g.setAttribute("cy",M+((i/S)|0)*CELL);
+  g.setAttribute("fill",turn===1?"#000":"#fff");
+});
+svg.addEventListener("mouseleave",()=>{const g=$("ghost");if(g)g.setAttribute("cx",-100);});
+
+$("handicap").addEventListener("change",()=>{$("komi").value=+$("handicap").value>=2?0.5:6.5;});
+$("newBtn").addEventListener("click",newGame);
+$("passBtn").addEventListener("click",pass);
+$("undoBtn").addEventListener("click",undo);
+$("resignBtn").addEventListener("click",resign);
+$("acceptBtn").addEventListener("click",accept);
+
+newGame();
+})();
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

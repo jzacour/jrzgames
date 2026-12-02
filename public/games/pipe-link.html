@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipe Link</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+/* VOICE: playful arcade puzzle, calm enough for a classroom
+   IDEA: a glowing pipe board set in a handheld game console housing
+   PICTURE: the live board itself, large, top of the page
+   COLOUR and TYPE: deep night ground, saturated pipe colours, Fredoka
+   LAYOUT: title, stats strip, board, controls; one column, centred */
+:root{color-scheme:dark;--bg:#0b0d16;--case:#151a2b;--edge:#262d47;--board:#05070d;--ink:#eef1ff;--dim:#8d95b8;--acc:#ffd60a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle at 50% -10%,#1d2547 0,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:620px;margin:0 auto;padding:20px 14px 40px}
+h1{font-size:40px;line-height:1.05;margin:0;font-weight:700;letter-spacing:.5px}
+h1 span{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:#ff3b30;margin:0 .08em;vertical-align:.08em;box-shadow:0 0 14px #ff3b3088}
+.sub{color:var(--dim);margin:4px 0 14px}
+.case{background:linear-gradient(180deg,var(--case),#10142200);border:1px solid var(--edge);border-radius:22px;padding:14px;box-shadow:0 20px 50px #0008,inset 0 1px 0 #ffffff14}
+.sizes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.sizes button{flex:1 1 0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.stat{background:#0c1020;border:1px solid var(--edge);border-radius:12px;padding:6px 8px;text-align:center}
+.stat b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat small{color:var(--dim);font-size:13px}
+.fig{position:relative;aspect-ratio:1;width:100%;background:var(--board);border-radius:14px;overflow:hidden;border:2px solid #000;box-shadow:inset 0 0 30px #000}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+.msg{min-height:26px;text-align:center;color:var(--dim);margin:10px 0 4px}
+.msg.good{color:var(--acc)}
+.ctrl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+button{font:600 16px Fredoka,system-ui,sans-serif;color:var(--ink);background:#1f2640;border:1px solid #333c60;border-radius:12px;min-height:44px;padding:6px 10px;cursor:pointer;transition:transform .08s,background .15s}
+button:hover{background:#2a3355}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);color:#1a1500;border-color:var(--acc)}
+button.big{background:#2f6bff;border-color:#2f6bff}
+button.big:hover{background:#4a80ff}
+.win{position:absolute;inset:0;display:none;place-items:center;background:#05070dcc;backdrop-filter:blur(3px);text-align:center;padding:20px}
+.win.show{display:grid;animation:pop .35s ease-out}
+.win h2{font-size:38px;margin:0 0 4px;color:var(--acc);line-height:1.05}
+.win p{margin:0 0 16px;color:var(--ink)}
+.how{color:var(--dim);font-size:15px;margin-top:18px}
+.how b{color:var(--ink)}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.win.show{animation:none}button{transition:none}}
+@media(max-width:600px){h1{font-size:32px}.stat b{font-size:17px}button{font-size:15px;padding:6px 4px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Pipe Link <span></span></h1>
+  <p class="sub">Connect each pair of matching dots. Pipes can't cross, and every square must be filled.</p>
+  <div class="case">
+    <div class="sizes" id="sizes"></div>
+    <div class="stats">
+      <div class="stat"><b id="sFlows">0/0</b><small>Linked</small></div>
+      <div class="stat"><b id="sMoves">0</b><small>Moves</small></div>
+      <div class="stat"><b id="sFill">0%</b><small>Filled</small></div>
+      <div class="stat"><b id="sTime">0:00</b><small>Time</small></div>
+    </div>
+    <div class="fig" id="fig">
+      <canvas id="cv"></canvas>
+      <div class="win" id="win"><div>
+        <h2 id="winTitle">Perfect!</h2>
+        <p id="winText"></p>
+        <button class="big" id="next">Next puzzle</button>
+      </div></div>
+    </div>
+    <div class="msg" id="msg">Drag from a dot to start a pipe.</div>
+    <div class="ctrl">
+      <button id="undo">Undo</button>
+      <button id="reset">Reset</button>
+      <button id="hint">Hint</button>
+      <button id="new" class="big">New</button>
+    </div>
+  </div>
+  <p class="how"><b>Tips:</b> drag back along a pipe to shorten it, or tap a pipe to pick it up mid-way. Drawing through another pipe cuts it, and it grows back if you back off. Every puzzle is generated fresh and has exactly one solution, and you can't link every pair without filling the board. Puzzles solved: <b id="solved">0</b></p>
+</main>
+<script>
+{
+// ===== Pipe Link level generator + uniqueness solver =====
+function makeGenerator(n, opts){
+  opts = opts || {};
+  const N = n*n, MAXC = opts.maxColors || 14, BUDGET = opts.budget || 150000;
+  const rnd = m => Math.floor(Math.random()*m);
+  const NB = [];
+  for (let i=0;i<N;i++){
+    const r=Math.floor(i/n), c=i%n, o=[];
+    if(r>0)o.push(i-n); if(r<n-1)o.push(i+n); if(c>0)o.push(i-1); if(c<n-1)o.push(i+1);
+    NB.push(o);
+  }
+
+  // ---------- 1-3: full-grid partition with no self-touching, tightly packed ----------
+  function partition(){
+    const g = new Int16Array(N).fill(-1);
+    const paths = [];
+    const blocked = x => { let b = 4 - NB[x].length; for (const y of NB[x]) if (g[y] >= 0) b++; return b; };
+    // can path p (color id) take cell x as a new end next to `end`? (x must touch no other cell of p)
+    const canTake = (x, id, end) => {
+      if (g[x] !== -1) return false;
+      for (const y of NB[x]) if (y !== end && g[y] === id) return false;
+      return true;
+    };
+    const pickWeighted = cands => {
+      let tot = 0; const w = cands.map(x => { const b = blocked(x); const v = (b+1)*(b+1)*(b+1); tot += v; return v; });
+      let r = Math.random()*tot;
+      for (let i=0;i<cands.length;i++){ r -= w[i]; if (r <= 0) return cands[i]; }
+      return cands[cands.length-1];
+    };
+    const grow = (p, id, target, atFront) => {
+      while (p.length < target){
+        const end = atFront ? p[0] : p[p.length-1];
+        const cands = NB[end].filter(x => canTake(x, id, end));
+        if (!cands.length) return;
+        const x = pickWeighted(cands);
+        g[x] = id; atFront ? p.unshift(x) : p.push(x);
+      }
+    };
+    let empty = N;
+    while (empty > 0){
+      // start in the tightest empty spot (corners, edges, next to filled cells)
+      let best = -1, bestCells = [];
+      for (let i=0;i<N;i++) if (g[i] === -1){
+        const b = blocked(i);
+        if (b > best){ best = b; bestCells = [i]; } else if (b === best) bestCells.push(i);
+      }
+      const s = bestCells[rnd(bestCells.length)];
+      const id = paths.length, p = [s]; g[s] = id;
+      const target = 3 + rnd(Math.max(2, Math.round(n*1.6)));
+      grow(p, id, target, false);
+      grow(p, id, target, true);
+      if (p.length < 3){
+        // too short: try to absorb its cells into a neighbouring path's end, one at a time
+        for (const x of p) g[x] = -1;
+        if (!absorb(p.slice())) return null;
+        empty = 0; for (let i=0;i<N;i++) if (g[i] === -1) empty++;
+        continue;
+      }
+      paths.push(p); empty -= p.length;
+      if (paths.length > MAXC) return null;
+    }
+    return paths;
+
+    function absorb(cells){
+      // attach each loose cell to an end of an adjacent path when that keeps the no-touch rule
+      let pending = cells, progress = true;
+      while (pending.length && progress){
+        progress = false;
+        for (let k=0;k<pending.length;k++){
+          const x = pending[k];
+          for (const q of paths){
+            const id = g[q[0]], a = q[0], b = q[q.length-1];
+            if (NB[x].includes(b) && canTake(x, id, b)){ g[x]=id; q.push(x); pending.splice(k,1); progress=true; break; }
+            if (NB[x].includes(a) && canTake(x, id, a)){ g[x]=id; q.unshift(x); pending.splice(k,1); progress=true; break; }
+          }
+          if (progress) break;
+        }
+      }
+      return pending.length === 0;
+    }
+  }
+
+  // ---------- 4: backtracking solver that counts solutions (stops at 2) ----------
+  function countSolutions(ends){
+    const K = ends.length, g = new Int16Array(N).fill(-1);
+    const head = new Int16Array(K), tgt = new Int16Array(K), done = new Uint8Array(K);
+    ends.forEach(([a,b],c) => { g[a]=c; g[b]=c; head[c]=a; tgt[c]=b; });
+    let left = 0; for (let i=0;i<N;i++) if (g[i]===-1) left++;
+    let sols = 0, nodes = 0, aborted = false;
+    const comp = new Int16Array(N), stack = new Int16Array(N);
+    const isHeadOrTgt = new Int16Array(N);
+
+    function ok(){
+      // mark open ends of unfinished flows
+      isHeadOrTgt.fill(0);
+      for (let c=0;c<K;c++) if(!done[c]){ isHeadOrTgt[head[c]]=1; isHeadOrTgt[tgt[c]]=1; }
+      // dead-end check: every empty cell needs two usable neighbours
+      for (let i=0;i<N;i++) if (g[i]===-1){
+        let f=0; for (const y of NB[i]) if (g[y]===-1 || isHeadOrTgt[y]) f++;
+        if (f<2) return false;
+      }
+      // label empty regions
+      comp.fill(-1); let nc=0;
+      for (let i=0;i<N;i++) if (g[i]===-1 && comp[i]<0){
+        let sp=0; stack[sp++]=i; comp[i]=nc;
+        while(sp){ const x=stack[--sp]; for (const y of NB[x]) if (g[y]===-1 && comp[y]<0){ comp[y]=nc; stack[sp++]=y; } }
+        nc++;
+      }
+      const served = new Uint8Array(nc);
+      for (let c=0;c<K;c++){
+        if (done[c]) continue;
+        const h=head[c], t=tgt[c];
+        if (NB[h].includes(t)) { // can close now; still mark shared regions
+          for (const y of NB[h]) if (g[y]===-1) for (const z of NB[t]) if (g[z]===-1 && comp[y]===comp[z]) served[comp[y]]=1;
+          continue;
+        }
+        let shared=false;
+        for (const y of NB[h]) if (g[y]===-1) for (const z of NB[t]) if (g[z]===-1 && comp[y]===comp[z]){ shared=true; served[comp[y]]=1; }
+        if (!shared) return false; // head can no longer reach its partner
+      }
+      for (let r=0;r<nc;r++) if(!served[r]) return false; // a pocket nobody can fill
+      return true;
+    }
+
+    function rec(){
+      if (aborted || sols>1) return;
+      if (++nodes > BUDGET){ aborted=true; return; }
+      let allDone=true, bestC=-1, bestM=null;
+      for (let c=0;c<K;c++){
+        if (done[c]) continue; allDone=false;
+        const h=head[c], m=[];
+        for (const y of NB[h]) if (g[y]===-1 || y===tgt[c]) m.push(y);
+        if (!m.length) return;
+        if (!bestM || m.length<bestM.length){ bestM=m; bestC=c; if (m.length===1) break; }
+      }
+      if (allDone){ if (left===0) sols++; return; }
+      if (!ok()) return;
+      const c=bestC, prev=head[c];
+      for (const y of bestM){
+        if (y===tgt[c]){ done[c]=1; rec(); done[c]=0; }
+        else { g[y]=c; head[c]=y; left--; rec(); left++; head[c]=prev; g[y]=-1; }
+        if (aborted || sols>1) return;
+      }
+    }
+    rec();
+    return aborted ? -1 : sols;
+  }
+
+  // ---------- 5: reject boards where every pair can be linked while squares stay empty ----------
+  function hasShortcut(ends){
+    const K=ends.length,g=new Int16Array(N).fill(-1),head=new Int16Array(K),tgt=new Int16Array(K),done=new Uint8Array(K);
+    ends.forEach(([a,b],c)=>{g[a]=c;g[b]=c;head[c]=a;tgt[c]=b});
+    let left=0;for(let i=0;i<N;i++)if(g[i]<0)left++;
+    let nodes=0,found=false,ab=false,stamp=0;const seen=new Int32Array(N),q=new Int16Array(N);
+    const md=(a,b)=>Math.abs(Math.floor(a/n)-Math.floor(b/n))+Math.abs(a%n-b%n);
+    const reach=c=>{stamp++;let s=0,e=0;q[e++]=head[c];seen[head[c]]=stamp;
+      while(s<e){const x=q[s++];for(const y of NB[x]){if(y===tgt[c])return true;if(g[y]===-1&&seen[y]!==stamp){seen[y]=stamp;q[e++]=y}}}return false};
+    function rec(){
+      if(found||ab)return;if(++nodes>BUDGET){ab=true;return}
+      let bc=-1,bm=null;
+      for(let c=0;c<K;c++){if(done[c])continue;const m=[];for(const y of NB[head[c]])if(g[y]===-1||y===tgt[c])m.push(y);
+        if(!m.length)return;if(!bm||m.length<bm.length){bm=m;bc=c}}
+      if(bc<0){if(left>0)found=true;return}
+      for(let c=0;c<K;c++)if(!done[c]&&!reach(c))return;
+      const c=bc,p=head[c];bm.sort((a,b)=>md(a,tgt[c])-md(b,tgt[c]));
+      for(const y of bm){
+        if(y===tgt[c]){done[c]=1;rec();done[c]=0}else{g[y]=c;head[c]=y;left--;rec();left++;head[c]=p;g[y]=-1}
+        if(found||ab)return;
+      }
+    }
+    rec();return found||ab; // budget overrun counts as "can't prove it's clean"
+  }
+
+  function generate(maxTries){
+    maxTries = maxTries || 4000;
+    for (let t=0;t<maxTries;t++){
+      const paths = partition();
+      if (!paths || paths.length < Math.max(3, n-2)) continue;
+      const ends = paths.map(p => [p[0], p[p.length-1]]);
+      if (countSolutions(ends) === 1 && !hasShortcut(ends)) return { paths, tries: t+1 };
+    }
+    return null;
+  }
+  return { partition, countSolutions, hasShortcut, generate };
+}
+
+const COLORS=['#ff3b30','#2f6bff','#2ecc40','#ffd60a','#ff8c1a','#22d3ee','#ff4fd8','#b5651d','#9b5cff','#e8e8f0','#a3e635','#14b8a6','#fca5a5','#9a9a2e'];
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),fig=$('fig');
+let n=5,N=25,k=5,dots=[],sol=[],paths=[],epAt=[],hist=[];
+let active=-1,snap=null,lastColor=-1,moves=0,hints=0,t0=0,timer=0,done=false,hover=null;
+let solved=0;try{solved=+localStorage.getItem('pipelink-solved')||0}catch(e){}
+$('solved').textContent=solved;
+
+const rc=i=>[Math.floor(i/n),i%n];
+const nbrs=i=>{const[r,c]=rc(i),o=[];if(r>0)o.push(i-n);if(r<n-1)o.push(i+n);if(c>0)o.push(i-1);if(c<n-1)o.push(i+1);return o};
+const adj=(a,b)=>{const[r1,c1]=rc(a),[r2,c2]=rc(b);return Math.abs(r1-r2)+Math.abs(c1-c2)===1};
+const rnd=m=>Math.floor(Math.random()*m);
+
+// Unique-solution generator: full-grid partition, no self-touching paths, tight packing, solver check
+let G=null;
+function generate(){
+  if(!G||G.n!==n){G=makeGenerator(n);G.n=n}
+  let r=null;while(!r)r=G.generate();
+  sol=r.paths.slice().sort(()=>Math.random()-.5);
+  k=sol.length;
+  dots=sol.map(s=>({a:s[0],b:s[s.length-1]}));
+  epAt=Array(N).fill(-1);
+  dots.forEach((d,c)=>{epAt[d.a]=c;epAt[d.b]=c});
+}
+
+function newGame(){
+  N=n*n;generate();
+  paths=dots.map(()=>[]);hist=[];moves=0;hints=0;lastColor=-1;done=false;
+  clearInterval(timer);timer=0;t0=0;$('sTime').textContent='0:00';
+  $('win').classList.remove('show');
+  setMsg('Drag from a dot to start a pipe.');
+  render();stats();
+}
+
+const other=c=>{const p=paths[c],d=dots[c];return d.a===p[0]?d.b:d.a};
+const complete=c=>paths[c].length>1&&paths[c][paths[c].length-1]===other(c);
+
+function cutOthers(){
+  const mine=new Set(paths[active]);
+  for(let o=0;o<k;o++){
+    if(o===active)continue;
+    const q=snap[o];let i=q.findIndex(x=>mine.has(x));
+    paths[o]=i<0?q.slice():q.slice(0,i);
+  }
+}
+
+function startAt(cell){
+  if(done)return;
+  let c=epAt[cell];
+  hist.push(paths.map(p=>p.slice()));if(hist.length>200)hist.shift();
+  if(c>=0)paths[c]=[cell];
+  else{
+    c=paths.findIndex(p=>p.includes(cell));
+    if(c<0){hist.pop();return}
+    const p=paths[c];p.length=p.indexOf(cell)+1;
+  }
+  active=c;snap=paths.map(p=>p.slice());
+  if(c!==lastColor){moves++;lastColor=c}
+  if(!t0){t0=Date.now();timer=setInterval(tick,500)}
+  render();stats();
+}
+
+function step(next){
+  const p=paths[active],last=p[p.length-1];
+  if(!adj(last,next))return false;
+  const idx=p.indexOf(next);
+  if(idx>=0){p.length=idx+1;cutOthers();return true}
+  if(complete(active))return false;
+  const ep=epAt[next];
+  if(ep>=0&&ep!==active)return false;
+  p.push(next);cutOthers();return true;
+}
+
+function dragTo(cell){
+  let p=paths[active];
+  for(let guard=0;guard<2*n;guard++){
+    const last=p[p.length-1];if(last===cell)break;
+    const[r1,c1]=rc(last),[r2,c2]=rc(cell);
+    const dr=Math.sign(r2-r1),dc=Math.sign(c2-c1);
+    const opts=Math.abs(r2-r1)>=Math.abs(c2-c1)?[[dr,0],[0,dc]]:[[0,dc],[dr,0]];
+    let moved=false;
+    for(const[a,b]of opts){if(!a&&!b)continue;if(step((r1+a)*n+c1+b)){moved=true;break}}
+    if(!moved)break;
+  }
+}
+
+function endDrag(){
+  if(active<0)return;
+  const c=active;active=-1;snap=null;hover=null;
+  const h=hist[hist.length-1];
+  if(h&&h.every((p,i)=>p.join()===paths[i].join()))hist.pop();
+  check(c);render();stats();
+}
+
+function filled(){const s=new Set();paths.forEach(p=>p.forEach(x=>s.add(x)));return s.size}
+
+function check(c){
+  const linked=dots.filter((_,i)=>complete(i)).length,f=filled();
+  if(linked===k&&f===N){
+    done=true;clearInterval(timer);
+    solved++;try{localStorage.setItem('pipelink-solved',solved)}catch(e){}
+    $('solved').textContent=solved;
+    const perfect=moves===k&&!hints;
+    $('winTitle').textContent=perfect?'Perfect!':'Solved!';
+    $('winText').textContent=`${n}×${n} in ${$('sTime').textContent} · ${moves} moves${hints?` · ${hints} hint${hints>1?'s':''}`:''}${perfect?' · fewest possible moves':''}`;
+    setTimeout(()=>$('win').classList.add('show'),250);
+    setMsg('Nice work!',true);
+  }else if(linked===k)setMsg('All pairs linked. Now fill every empty square.');
+  else if(c!=null&&complete(c))setMsg(`${linked} of ${k} linked.`);
+}
+
+function setMsg(t,good){const m=$('msg');m.textContent=t;m.classList.toggle('good',!!good)}
+function tick(){const s=Math.floor((Date.now()-t0)/1000);$('sTime').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`}
+function stats(){
+  $('sFlows').textContent=`${dots.filter((_,i)=>complete(i)).length}/${k}`;
+  $('sMoves').textContent=moves;
+  $('sFill').textContent=Math.round(100*filled()/N)+'%';
+}
+
+let S=0,cs=0;
+function resize(){
+  const dpr=window.devicePixelRatio||1;S=fig.clientWidth;
+  cv.width=S*dpr;cv.height=S*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);cs=S/n;render();
+}
+const ctr=i=>{const[r,c]=rc(i);return[(c+.5)*cs,(r+.5)*cs]};
+
+function render(){
+  if(!cs)return;
+  ctx.clearRect(0,0,S,S);
+  paths.forEach((p,c)=>{ctx.fillStyle=COLORS[c]+(complete(c)?'3a':'26');p.forEach(i=>{const[r,cc]=rc(i);ctx.fillRect(cc*cs,r*cs,cs,cs)})});
+  ctx.strokeStyle='#2a3150';ctx.lineWidth=1;ctx.beginPath();
+  for(let i=1;i<n;i++){ctx.moveTo(i*cs,0);ctx.lineTo(i*cs,S);ctx.moveTo(0,i*cs);ctx.lineTo(S,i*cs)}
+  ctx.stroke();
+  ctx.lineCap='round';ctx.lineJoin='round';
+  paths.forEach((p,c)=>{
+    if(p.length<2)return;
+    ctx.strokeStyle=COLORS[c];ctx.lineWidth=cs*.34;ctx.shadowColor=COLORS[c];ctx.shadowBlur=complete(c)?cs*.25:0;
+    ctx.beginPath();p.forEach((x,j)=>{const[a,b]=ctr(x);j?ctx.lineTo(a,b):ctx.moveTo(a,b)});ctx.stroke();
+  });
+  ctx.shadowBlur=0;
+  dots.forEach((d,c)=>[d.a,d.b].forEach(i=>{
+    const[a,b]=ctr(i);
+    const g=ctx.createRadialGradient(a-cs*.1,b-cs*.1,cs*.04,a,b,cs*.33);
+    g.addColorStop(0,'#fff');g.addColorStop(.25,COLORS[c]);g.addColorStop(1,COLORS[c]);
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(a,b,cs*.32,0,7);ctx.fill();
+    if(complete(c)){ctx.strokeStyle='#ffffffaa';ctx.lineWidth=2;ctx.stroke()}
+  }));
+  if(active>=0&&hover){ctx.fillStyle=COLORS[active]+'40';ctx.beginPath();ctx.arc(hover[0],hover[1],cs*.6,0,7);ctx.fill()}
+}
+
+function cellAt(e){
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  const c=Math.floor(x/(r.width/n)),rr=Math.floor(y/(r.height/n));
+  return{cell:(c<0||rr<0||c>=n||rr>=n)?-1:rr*n+c,x:x*S/r.width,y:y*S/r.height};
+}
+cv.addEventListener('pointerdown',e=>{
+  const{cell,x,y}=cellAt(e);if(cell<0)return;
+  startAt(cell);if(active>=0){hover=[x,y];try{cv.setPointerCapture(e.pointerId)}catch(_){}render()}
+});
+cv.addEventListener('pointermove',e=>{
+  if(active<0)return;
+  const{cell,x,y}=cellAt(e);hover=[x,y];
+  if(cell>=0)dragTo(cell);
+  render();stats();
+});
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>cv.addEventListener(t,endDrag));
+
+$('undo').onclick=()=>{if(done||!hist.length)return;paths=hist.pop();render();stats();setMsg('Undone.')};
+$('reset').onclick=()=>{if(done)return;hist.push(paths.map(p=>p.slice()));paths=dots.map(()=>[]);render();stats();setMsg('Board cleared.')};
+$('hint').onclick=()=>{
+  if(done)return;
+  let c=paths.findIndex((p,i)=>!complete(i));
+  if(c<0)c=sol.findIndex((s,i)=>{const p=paths[i];return p.join()!==s.join()&&p.join()!==s.slice().reverse().join()});
+  if(c<0)return;
+  hist.push(paths.map(p=>p.slice()));
+  snap=paths.map(p=>p.slice());active=c;paths[c]=sol[c].slice();cutOthers();active=-1;snap=null;
+  hints++;lastColor=-1;
+  if(!t0){t0=Date.now();timer=setInterval(tick,500)}
+  setMsg('Here is one pipe from a solution.');check();render();stats();
+};
+$('new').onclick=newGame;$('next').onclick=newGame;
+
+const sizes=$('sizes');
+sizes.innerHTML=[5,6,7,8,9].map(s=>`<button data-s="${s}">${s}×${s}</button>`).join('');
+const markSize=()=>sizes.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.s===n));
+sizes.onclick=e=>{const b=e.target.closest('button');if(!b)return;n=+b.dataset.s;markSize();newGame();resize()};
+
+const ro=new ResizeObserver(resize);ro.observe(fig);
+markSize();newGame();resize();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

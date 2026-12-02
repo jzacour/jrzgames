@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cribbage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Figtree:wght@400;600;700&display=swap">
+<style>
+/* VOICE: a friendly pub game night, warm and tactile, rules-correct
+   IDEA: a maple cribbage board on a burgundy felt card table
+   PICTURE: the pegging board with moving pegs, then the live table of cards
+   COLOUR and TYPE: burgundy felt, maple wood, ivory cards; blue and red pegs; Fraunces + Figtree
+   LAYOUT: one column: scores, board, opponent, table, message, your hand */
+:root{color-scheme:dark;--felt:#561826;--felt2:#3a0f19;--ink:#f7efe3;--soft:#e6cfc0;--maple:#e3c08a;--maple2:#c7985c;--hole:#3d2614;--you:#2f6fe0;--cpu:#d8323b;--card:#fbf7ee;--cink:#1c1a19;--cred:#c31d2c;--cw:clamp(46px,13.4vw,78px)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;
+ background:radial-gradient(120% 70% at 50% 0%,#7c2537 0%,var(--felt) 45%,var(--felt2) 100%) fixed}
+.wrap{max-width:760px;margin:0 auto;padding:14px max(3vw,10px) 40px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+h1{font:800 clamp(30px,6vw,44px)/1.05 Fraunces,Georgia,serif;margin:0;letter-spacing:-.01em}
+.chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:6px 12px;font-weight:600}
+.chip i{width:12px;height:12px;border-radius:50%;background:var(--you);box-shadow:inset 0 -2px 0 rgba(0,0,0,.3)}
+.chip.cpu i{background:var(--cpu)}
+.chip b{font:700 20px/1 Figtree;font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:right}
+button{font:600 16px Figtree,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;background:var(--ink);color:var(--felt2);box-shadow:0 3px 0 #b9a48f}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #b9a48f}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.card:focus-visible{outline:3px solid #9cc2ff;outline-offset:2px}
+.ghost{background:transparent;color:var(--ink);border:1px solid rgba(255,255,255,.35);box-shadow:none}
+.board{background:linear-gradient(180deg,var(--maple),var(--maple2));border-radius:16px;padding:6px 8px;box-shadow:0 10px 24px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.18)}
+.board svg{display:block;width:100%;height:auto}
+.peg{transition:transform .55s cubic-bezier(.3,1.4,.5,1)}
+.table{margin-top:14px;display:grid;gap:10px}
+.who{font-weight:700;display:flex;gap:8px;align-items:center;color:var(--soft)}
+.dealer{font-style:normal;font-size:13px;font-weight:700;background:var(--ink);color:var(--felt2);border-radius:99px;padding:1px 8px}
+.opp{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.backs{display:flex}.backs .card{--cw:clamp(30px,8vw,44px);margin-left:-14px}.backs .card:first-child{margin-left:0}
+.mid{min-height:calc(var(--cw)*1.4 + 54px);background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start}
+.cap{font-size:13px;color:var(--soft);margin-bottom:6px;white-space:nowrap}
+.cap b{font:800 22px/1 Fraunces,serif;color:var(--ink);margin-left:4px;font-variant-numeric:tabular-nums}
+.pile{text-align:center}.fan{display:flex;justify-content:center;flex-wrap:nowrap}
+.fan .card{margin-left:calc(var(--cw)*-.55)}.fan .card:first-child{margin-left:0}
+.stack{position:relative;height:calc(var(--cw)*1.4);width:calc(var(--cw) + 8px)}
+.stack .card{position:absolute;top:0}
+.empty{width:var(--cw);height:calc(var(--cw)*1.4);border:2px dashed rgba(255,255,255,.2);border-radius:8px}
+.card{position:relative;flex:none;width:var(--cw);height:calc(var(--cw)*1.4);background:var(--card);color:var(--cink);border-radius:calc(var(--cw)*.1);box-shadow:0 2px 0 rgba(0,0,0,.15),0 4px 10px rgba(0,0,0,.35);font-family:Figtree,sans-serif;user-select:none;transition:transform .18s,opacity .18s,box-shadow .18s}
+.card.red{color:var(--cred)}
+.card .ix{position:absolute;left:8%;top:5%;font-weight:700;font-size:calc(var(--cw)*.27);line-height:1;text-align:center}
+.card .pip{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--cw)*.55);padding-top:18%}
+.card.back{background:repeating-linear-gradient(45deg,#1d3f8a 0 5px,#244c9f 5px 10px);border:3px solid var(--card)}
+.hand{display:flex;justify-content:center;gap:clamp(4px,1.2vw,10px);flex-wrap:nowrap;padding-top:16px;min-height:calc(var(--cw)*1.4 + 16px)}
+.hand .card{cursor:pointer}
+.hand .card.sel{transform:translateY(-16px);box-shadow:0 0 0 3px #9cc2ff,0 10px 18px rgba(0,0,0,.4)}
+.hand .card.ok{box-shadow:0 0 0 3px #ffffffcc,0 6px 14px rgba(0,0,0,.4)}
+.hand .card.ok:hover{transform:translateY(-8px)}
+.hand .card.no{opacity:.4;cursor:default}
+.me{display:flex;justify-content:space-between}
+.bar{display:flex;align-items:center;gap:12px;min-height:48px}
+.bar p{margin:0;flex:1;font-size:17px;font-weight:600}
+.showp{grid-column:1/-1}
+.showp h2{font:800 22px/1.1 Fraunces,serif;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.showp .row{display:flex;gap:6px;margin-bottom:8px;--cw:clamp(38px,10vw,56px)}
+.showp .row .st{margin-left:10px;outline:3px solid #9cc2ff}
+.showp ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.showp li{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.5ch;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.showp li b{text-align:right;font-variant-numeric:tabular-nums}
+.mc{display:inline-block;background:var(--card);color:var(--cink);border-radius:4px;padding:0 4px;margin:1px 3px 1px 0;font-size:13px;font-weight:700;white-space:nowrap}.mc.red{color:var(--cred)}
+.zero{color:var(--soft);font-style:italic}
+.over{grid-column:1/-1;text-align:center;padding:10px}
+.over h2{font:800 clamp(30px,7vw,44px)/1.05 Fraunces,serif;margin:4px 0 6px}
+.over p{margin:0 0 14px;color:var(--soft)}
+details{margin-top:16px;background:rgba(0,0,0,.18);border-radius:12px;padding:10px 14px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+#log{margin:8px 0 0;padding-left:20px;max-height:220px;overflow:auto;font-size:15px;color:var(--soft)}
+.rules p,.rules li{color:var(--soft);font-size:15px}.rules ul{padding-left:20px}
+.foot{font-size:13px;color:var(--soft);text-align:center;margin-top:14px}
+@media(max-width:420px){.chip{padding:5px 9px}.ghost{padding:0 12px}}
+.midwrap{position:relative}
+#burst{position:absolute;left:50%;top:50%;z-index:5;transform:translate(-50%,-50%);opacity:0;pointer-events:none;display:grid;justify-items:center;gap:2px;min-width:170px;padding:12px 24px 14px;border-radius:20px;background:var(--you);color:#fff;border:3px solid #fff;box-shadow:0 14px 34px rgba(0,0,0,.55);text-align:center}
+#burst.p1{background:var(--cpu)}
+#burst b{font:800 clamp(48px,12vw,68px)/1 Fraunces,Georgia,serif}
+#burst span{font-weight:700;font-size:19px;line-height:1.2}
+#burst em{font-style:normal;font-weight:700;font-size:13px;background:#fff;color:var(--you);border-radius:99px;padding:1px 10px;order:-1}
+#burst.p1 em{color:var(--cpu)}
+#burst.go{animation:pop 2s ease forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}22%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-70%)}}
+.bar{border-radius:14px;padding:6px 12px;transition:background .25s,box-shadow .25s}
+.bar .tag{display:none;flex:none;font-weight:800;font-size:13px;border-radius:99px;padding:3px 10px;background:#fff}
+.bar.cpu{background:var(--cpu);color:#fff;box-shadow:0 0 0 3px #fff,0 8px 22px rgba(0,0,0,.45)}
+.bar.cpu .tag{display:inline-block;color:var(--cpu)}
+.bar.you{background:rgba(47,111,224,.32)}
+.bar.flash{animation:flash .7s ease}
+@keyframes flash{0%{transform:scale(1.04);filter:brightness(1.35)}100%{transform:none;filter:none}}
+.chip.bump{animation:bump .7s ease}
+@keyframes bump{40%{transform:scale(1.18);background:rgba(255,255,255,.3)}}
+.fan .card.last{transform:translateY(-8px);box-shadow:0 0 0 3px var(--you),0 8px 16px rgba(0,0,0,.4)}
+.fan .card.last.b1{box-shadow:0 0 0 3px var(--cpu),0 8px 16px rgba(0,0,0,.4)}
+@media(prefers-reduced-motion:reduce){.peg,.card{transition:none}.bar.flash,.chip.bump{animation:none}#burst.go{animation:popr 2s forwards}@keyframes popr{0%,85%{opacity:1}100%{opacity:0}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="top">
+  <h1>Cribbage</h1>
+  <div class="chips">
+   <span class="chip you" id="c0"><i></i>You <b id="s0">0</b></span>
+   <span class="chip cpu" id="c1"><i></i>CPU <b id="s1">0</b></span>
+   <button id="ng" class="ghost">New game</button>
+  </div>
+ </header>
+ <div class="board"><svg id="bd" viewBox="0 0 520 118" role="img" aria-label="Cribbage board, first to 121"></svg></div>
+ <section class="table">
+  <div class="opp"><span class="who">CPU <em id="dl1" class="dealer" hidden>Dealer</em></span><div id="ch" class="backs"></div></div>
+  <div class="midwrap"><div id="mid" class="mid"></div><div id="burst" aria-live="polite"></div></div>
+  <div class="bar" id="bar"><span class="tag">CPU</span><p id="msg" aria-live="polite"></p><button id="act" hidden>Continue</button></div>
+  <div class="me"><span class="who">Your hand <em id="dl0" class="dealer" hidden>Dealer</em></span></div>
+  <div id="hand" class="hand"></div>
+ </section>
+ <details><summary>Score log</summary><ol id="log"></ol></details>
+ <details class="rules"><summary>How to play</summary>
+  <p>Two players race around the board to 121. Each hand has four stages.</p>
+  <ul>
+   <li><b>Discard:</b> you get 6 cards and put 2 face down in the crib. The crib belongs to the dealer.</li>
+   <li><b>Cut:</b> a starter card is turned up. A jack gives the dealer 2 (his heels).</li>
+   <li><b>Pegging:</b> take turns playing cards, keeping the running count at 31 or less. Score 2 for making 15 or 31, 2/6/12 for pairs, triples and fours in a row, and 1 per card for runs of 3 or more. If you can't play, it's a “Go” and the last player to lay a card scores 1.</li>
+   <li><b>Show:</b> the non-dealer counts first, then the dealer, then the crib. Each hand uses the starter as a fifth card: 2 per fifteen, 2 per pair, 1 per card in runs, 4 for a flush (5 with the starter; the crib needs all 5), and 1 for nobs (the jack of the starter's suit).</li>
+  </ul>
+  <p>Finish under 91 and you're skunked; under 61 is a double skunk.</p>
+ </details>
+ <p class="foot" id="rec"></p>
+</div>
+<script>
+{
+const SU=['♠','♥','♦','♣'].map(s=>s+'︎');
+const RK=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const NM=['You','CPU'];
+const val=c=>Math.min(c.r,10), isRed=c=>c.s===1||c.s===2, lab=c=>RK[c.r]+SU[c.s];
+const says=p=>p?'says':'say';
+const END={}, STALE={};
+const $=id=>document.getElementById(id);
+let G=null, gid=0, waiter=null;
+
+function fullDeck(){const d=[];for(let s=0;s<4;s++)for(let r=1;r<=13;r++)d.push({r,s});return d}
+function newDeck(){const d=fullDeck();for(let i=d.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}return d}
+const sortH=h=>h.sort((a,b)=>a.r-b.r||a.s-b.s);
+
+function scoreHand(h,st,crib){
+ const all=[...h,st],it=[];
+ for(let m=1;m<32;m++){let s=0;const sub=[];for(let i=0;i<5;i++)if(m>>i&1){s+=val(all[i]);sub.push(all[i])}if(s===15)it.push({t:'Fifteen',p:2,c:sortH(sub)})}
+ const cnt=Array(15).fill(0);all.forEach(c=>cnt[c.r]++);
+ for(let r=1;r<=13;r++){const n=cnt[r];if(n>=2)it.push({t:['','','Pair','Three of a kind','Four of a kind'][n],p:n*(n-1),c:all.filter(c=>c.r===r)})}
+ for(let r=1;r<=13;){if(!cnt[r]){r++;continue}let e=r;while(e<13&&cnt[e+1])e++;const L=e-r+1;
+  if(L>=3){let m=1;for(let k=r;k<=e;k++)m*=cnt[k];it.push({t:'Run of '+L+(m>1?' ×'+m:''),p:L*m,c:sortH(all.filter(c=>c.r>=r&&c.r<=e))})}r=e+1}
+ if(h.every(c=>c.s===h[0].s)){if(st.s===h[0].s)it.push({t:'Flush of 5',p:5,c:all});else if(!crib)it.push({t:'Flush of 4',p:4,c:h})}
+ const nb=h.find(c=>c.r===11&&c.s===st.s);if(nb)it.push({t:'Nobs',p:1,c:[nb]});
+ return {it,total:it.reduce((a,b)=>a+b.p,0)};
+}
+function pegScore(seq,count){
+ const it=[],n=seq.length;
+ if(count===15)it.push({t:'fifteen',p:2});
+ if(count===31)it.push({t:'thirty-one',p:2});
+ let k=1;while(k<n&&seq[n-1-k].r===seq[n-1].r)k++;
+ if(k>=2)it.push({t:['','','pair','pair royal','double pair royal'][k],p:k*(k-1)});
+ for(let L=n;L>=3;L--){const rs=seq.slice(n-L).map(c=>c.r).sort((a,b)=>a-b);if(rs.every((r,i)=>!i||r===rs[i-1]+1)){it.push({t:'run of '+L,p:L});break}}
+ return it;
+}
+const sumP=it=>it.reduce((a,b)=>a+b.p,0);
+
+function cribHeur(a,b){let v=0;if(a.r===b.r)v+=2;if(val(a)+val(b)===15)v+=2;if(a.r===5)v+=1;if(b.r===5)v+=1;const d=Math.abs(a.r-b.r);if(d===1)v+=.8;else if(d===2)v+=.4;if(a.s===b.s)v+=.2;return v}
+function cpuDiscard(h,dealer){
+ const rest=fullDeck().filter(c=>!h.some(x=>x.r===c.r&&x.s===c.s));
+ let best=-1e9,pick=[0,1];
+ for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){
+  const keep=h.filter((_,k)=>k!==i&&k!==j);let s=0;
+  for(const st of rest)s+=scoreHand(keep,st,false).total;
+  const v=s/rest.length+(dealer?1:-1)*cribHeur(h[i],h[j]);
+  if(v>best){best=v;pick=[i,j]}
+ }
+ return pick;
+}
+function cpuPeg(hand,seq,count){
+ let best=-1e9,bi=-1;
+ hand.forEach((c,i)=>{const nc=count+val(c);if(nc>31)return;
+  let v=sumP(pegScore([...seq,c],nc));
+  if(nc===5||nc===21)v-=1.6;
+  if(nc<31&&nc+val(c)<=31)v-=.35;
+  if(count===0){if(c.r===5)v-=1;if(val(c)<5)v+=.4}
+  v+=val(c)*.02;if(v>best){best=v;bi=i}});
+ return bi;
+}
+
+/* board */
+const B={m:46,dx:10,gap:6,top:18,sec:38,ln:12};
+const hx=i=>B.m+i*B.dx+Math.floor(i/5)*B.gap;
+function pt(p,lane){
+ if(p<=0)return[B.m-16-(p<0?10:0),B.top+lane*B.ln];
+ if(p>=121)return[hx(39)+24,B.top+2*B.sec+B.ln/2];
+ const s=Math.floor((p-1)/40),i=(p-1)%40;return[hx(s%2?39-i:i),B.top+s*B.sec+lane*B.ln];
+}
+function buildBoard(){
+ let o='';
+ for(let s=0;s<3;s++)for(let l=0;l<2;l++)o+=`<rect x="${hx(0)-6}" y="${B.top+s*B.sec+l*B.ln-5}" width="${hx(39)-hx(0)+12}" height="10" rx="5" fill="${l?'#d8323b':'#2f6fe0'}" opacity=".16"/>`;
+ for(let l=0;l<2;l++){for(let p=-1;p<=120;p++){const[x,y]=pt(p,l);o+=`<circle cx="${x}" cy="${y}" r="2.4" fill="#3d2614"/>`}}
+ const[fx,fy]=pt(121,0);o+=`<circle cx="${fx}" cy="${fy}" r="4.2" fill="#3d2614"/>`;
+ const sx=(hx(9)+hx(10))/2,sy=B.top+2*B.sec;o+=`<line x1="${sx}" x2="${sx}" y1="${sy-8}" y2="${sy+B.ln+8}" stroke="#3d2614" stroke-width="1.2" opacity=".55"/>`;
+ for(let s=0;s<2;s++){const x=s%2?hx(0)-14:hx(39)+14,y1=B.top+s*B.sec+B.ln/2,y2=y1+B.sec;o+=`<path d="M${x} ${y1} Q${x+(s%2?-12:12)} ${(y1+y2)/2} ${x} ${y2}" fill="none" stroke="#3d2614" stroke-width="1" opacity=".35"/>`}
+ for(let p=0;p<2;p++)for(let k=0;k<2;k++)o+=`<g class="peg" id="pg${p}${k}"><circle r="4.6" fill="${p?'#d8323b':'#2f6fe0'}" stroke="#2a1a0e" stroke-width="1"/><circle r="1.6" cx="-1.3" cy="-1.5" fill="#fff" opacity=".55"/></g>`;
+ $('bd').innerHTML=o;
+}
+function renderBoard(){
+ for(let p=0;p<2;p++){[[G.sc[p],0],[G.prev[p],1]].forEach(([v,k])=>{const[x,y]=pt(v,p);$('pg'+p+k).style.transform=`translate(${x}px,${y}px)`})}
+ $('s0').textContent=G.sc[0];$('s1').textContent=G.sc[1];
+}
+
+/* rendering */
+const cardH=(c,cls='',i='')=>`<div class="card ${isRed(c)?'red':''} ${cls}" ${i!==''?`data-i="${i}" tabindex="0" role="button" aria-label="${RK[c.r]} of ${['spades','hearts','diamonds','clubs'][c.s]}"`:''}><span class="ix">${RK[c.r]}<br>${SU[c.s]}</span><span class="pip">${SU[c.s]}</span></div>`;
+const backH=()=>`<div class="card back"></div>`;
+const mini=c=>`<span class="mc ${isRed(c)?'red':''}">${lab(c)}</span>`;
+function msg(t,who){const b=$('bar');b.className='bar'+(who===1?' cpu':who===0?' you':'');$('msg').textContent=t;if(who===1){void b.offsetWidth;b.classList.add('flash')}}
+function burst(p,pts,label){const b=$('burst');b.className='p'+p;b.innerHTML=`<b>+${pts}</b><span>${label}</span><em>${NM[p]}</em>`;void b.offsetWidth;b.classList.add('go')}
+function render(){
+ renderBoard();
+ $('dl0').hidden=G.dealer!==0;$('dl1').hidden=G.dealer!==1;
+ const nc=G.phase==='peg'?G.peg[1].length:G.phase==='discard'?G.hand[1].length:G.phase==='cut'?4:0;
+ $('ch').innerHTML=Array(nc).fill(backH()).join('');
+ const mid=$('mid');
+ if(G.phase==='over'){
+  const w=G.winner,l=1-w,ls=G.sc[l],sk=ls<61?' Double skunk!':ls<91?' Skunk!':'';
+  mid.innerHTML=`<div class="over"><h2>${w?'CPU wins':'You win!'}</h2><p>${G.sc[0]} to ${G.sc[1]}.${sk}</p><button id="again">Play again</button></div>`;
+ }else if(G.showing){
+  const S=G.showing;
+  mid.innerHTML=`<div class="showp"><h2><span>${S.title}</span><span>${S.total}</span></h2><div class="row">${S.cards.map(c=>cardH(c)).join('')}${cardH(G.starter,'st')}</div>${S.items.length?`<ul>${S.items.map(x=>`<li><span>${x.t}</span><span>${x.c.map(mini).join('')}</span><b>${x.p}</b></li>`).join('')}</ul>`:'<p class="zero">Nothing to count — a “nineteen” hand.</p>'}</div>`;
+ }else{
+  const own=G.dealer?"CPU's crib":'Your crib';
+  mid.innerHTML=`<div><div class="cap">Starter</div>${G.starter?cardH(G.starter):G.deck?`<div class="stack">${backH()}</div>`:'<div class="empty"></div>'}</div>
+  <div class="pile"><div class="cap">Count<b>${G.count}</b></div><div class="fan">${G.seq.map((c,i)=>cardH(c,i===G.seq.length-1?'last b'+G.lastBy:'')).join('')}</div></div>
+  <div><div class="cap">${own}</div><div class="stack">${G.crib.length?G.crib.map((_,i)=>`<div class="card back" style="left:${i*2}px;top:${-i*2}px"></div>`).join(''):'<div class="empty"></div>'}</div></div>`;
+ }
+ let h='';
+ if(G.phase==='discard')h=G.hand[0].map((c,i)=>cardH(c,G.sel.has(i)?'sel':'',i)).join('');
+ else if(G.phase==='peg'){const pick=waiter&&waiter.type==='card';h=G.peg[0].map((c,i)=>cardH(c,pick?(val(c)+G.count<=31?'ok':'no'):'',i)).join('')}
+ else if(G.phase==='show'||G.phase==='cut')h=G.hand[0].map(c=>cardH(c)).join('');
+ $('hand').innerHTML=h;
+ $('log').innerHTML=G.log.map(t=>`<li>${t}</li>`).join('');
+ updateAct();
+}
+function updateAct(){const a=$('act');a.disabled=!!(G.actOK&&!G.actOK())}
+
+/* flow helpers */
+function sleep(ms){const g=gid;return new Promise((res,rej)=>setTimeout(()=>g===gid?res():rej(STALE),ms))}
+function waitAction(label,ok){const a=$('act');a.textContent=label;a.hidden=false;G.actOK=ok||null;updateAct();return new Promise(r=>{waiter={type:'btn',r}})}
+function waitCard(){return new Promise(r=>{waiter={type:'card',r};render()})}
+function add(p,pts,why){
+ if(!pts)return;
+ G.prev[p]=G.sc[p];G.sc[p]=Math.min(121,G.sc[p]+pts);
+ G.log.unshift(`${NM[p]} +${pts} — ${why} (${G.sc[p]})`);render();
+ const ch=$('c'+p);ch.classList.remove('bump');void ch.offsetWidth;ch.classList.add('bump');
+ if(G.sc[p]>=121){G.winner=p;throw END}
+}
+
+async function round(){
+ const d=newDeck();G.deck=d;G.hand=[sortH(d.splice(0,6)),d.splice(0,6)];
+ G.crib=[];G.starter=null;G.seq=[];G.count=0;G.peg=[[],[]];G.showing=null;G.sel=new Set();G.phase='discard';
+ msg(`Pick 2 cards for ${G.dealer?"the CPU's":'your'} crib.`,0);render();
+ await waitAction('Send to crib',()=>G.sel.size===2);
+ [...G.sel].sort((a,b)=>b-a).forEach(i=>G.crib.push(G.hand[0].splice(i,1)[0]));
+ const[i,j]=cpuDiscard(G.hand[1],G.dealer===1);G.crib.push(G.hand[1].splice(j,1)[0],G.hand[1].splice(i,1)[0]);
+ sortH(G.hand[1]);G.sel=new Set();G.phase='cut';msg('Cutting the deck…');render();
+ await sleep(600);
+ G.starter=G.deck.pop();render();
+ if(G.starter.r===11){msg(`Starter is ${lab(G.starter)} — his heels, 2 for ${NM[G.dealer]==='You'?'you':'the CPU'}.`,G.dealer);burst(G.dealer,2,'His heels');add(G.dealer,2,'his heels')}
+ else msg(`Starter is ${lab(G.starter)}.`);
+ await sleep(1000);
+ await pegging();
+ await show();
+}
+
+async function pegging(){
+ G.phase='peg';G.peg=[[...G.hand[0]],[...G.hand[1]]];G.count=0;G.seq=[];
+ let turn=1-G.dealer,last=-1,go=[false,false];
+ const can=p=>G.peg[p].some(c=>val(c)+G.count<=31);
+ render();
+ for(;;){
+  if(!G.peg[0].length&&!G.peg[1].length){if(last>=0&&G.count>0&&G.count<31){msg(`${NM[last]} ${last?'gets':'get'} 1 for last card.`,last);burst(last,1,'Last card');add(last,1,'last card');await sleep(1600)}break}
+  if(can(turn)){
+   let idx;
+   if(turn===0){msg(G.count?`Your turn — count is ${G.count}.`:'Your lead.',0);idx=await waitCard()}
+   else{await sleep(650);idx=cpuPeg(G.peg[1],G.seq,G.count)}
+   const c=G.peg[turn].splice(idx,1)[0];G.seq.push(c);G.count+=val(c);last=turn;G.lastBy=turn;
+   const it=pegScore(G.seq,G.count);
+   msg(`${NM[turn]} played ${lab(c)}`+(it.length?` — ${it.map(x=>x.t+' for '+x.p).join(', ')}!`:` — count ${G.count}.`),turn);
+   render();
+   if(it.length){const L=it.map(x=>x.t).join(' + ');burst(turn,sumP(it),L[0].toUpperCase()+L.slice(1));add(turn,sumP(it),L+' in pegging')}
+   const pause=it.length||G.count===31?1700:turn===1?900:0;if(pause)await sleep(pause);
+   if(G.count===31){G.count=0;G.seq=[];go=[false,false];render()}
+   turn=1-turn;continue;
+  }
+  if(can(1-turn)){
+   if(!go[turn]){go[turn]=true;msg(`${NM[turn]} ${says(turn)} “Go”.`,turn);await sleep(1100)}
+   turn=1-turn;continue;
+  }
+  if(G.count>0){msg(`No one can play — 1 for the go to ${last?'the CPU':'you'}.`,last);burst(last,1,'Go');add(last,1,'go');await sleep(1600)}
+  G.count=0;G.seq=[];go=[false,false];turn=1-last;render();
+ }
+}
+
+async function show(){
+ G.phase='show';G.seq=[];G.count=0;
+ const nd=1-G.dealer,D=G.dealer,t=p=>p?"CPU's hand":'Your hand';
+ const order=[[nd,G.hand[nd],false,t(nd)],[D,G.hand[D],false,t(D)],[D,G.crib,true,D?"CPU's crib":'Your crib']];
+ for(let k=0;k<3;k++){
+  const[p,h,crib,title]=order[k],r=scoreHand(sortH([...h]),G.starter,crib);
+  G.showing={title,cards:sortH([...h]),items:r.it,total:r.total};
+  msg(`${title}: ${r.total} point${r.total===1?'':'s'}.`,p);render();
+  add(p,r.total,title.toLowerCase());
+  await waitAction(k<2?'Next':'Deal next hand');
+ }
+ G.showing=null;$('act').hidden=true;
+}
+
+async function loop(){
+ const g=gid;
+ try{for(;;){await round();if(g!==gid)return;G.dealer^=1}}
+ catch(e){if(e===END)finish();else if(e!==STALE)console.error(e)}
+}
+function finish(){
+ G.phase='over';G.showing=null;waiter=null;$('act').hidden=true;
+ msg(G.winner?'The CPU pegged out.':'You pegged out!');
+ try{const r=JSON.parse(localStorage.getItem('crib.rec')||'[0,0]');r[G.winner]++;localStorage.setItem('crib.rec',JSON.stringify(r))}catch(e){}
+ render();showRec();
+}
+function showRec(){try{const r=JSON.parse(localStorage.getItem('crib.rec')||'[0,0]');if(r[0]+r[1])$('rec').textContent=`Games won on this device — you ${r[0]}, CPU ${r[1]}.`}catch(e){}}
+function newGame(){
+ gid++;waiter=null;$('act').hidden=true;
+ G={sc:[0,0],prev:[-1,-1],dealer:Math.random()<.5?0:1,log:[],hand:[[],[]],crib:[],seq:[],count:0,peg:[[],[]],phase:'start',sel:new Set(),deck:null,starter:null};
+ render();loop();
+}
+
+/* events */
+function cardAct(el){
+ if(!el)return;const i=+el.dataset.i;if(isNaN(i))return;
+ if(G.phase==='discard'){if(G.sel.has(i))G.sel.delete(i);else if(G.sel.size<2)G.sel.add(i);render()}
+ else if(waiter&&waiter.type==='card'&&el.classList.contains('ok')){const w=waiter;waiter=null;w.r(i)}
+}
+$('hand').addEventListener('click',e=>cardAct(e.target.closest('.card')));
+$('hand').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cardAct(e.target.closest('.card'))}});
+$('act').addEventListener('click',()=>{if(waiter&&waiter.type==='btn'&&!$('act').disabled){const w=waiter;waiter=null;$('act').hidden=true;w.r()}});
+$('mid').addEventListener('click',e=>{if(e.target.id==='again')newGame()});
+$('ng').addEventListener('click',newGame);
+
+buildBoard();showRec();newGame();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yahtzee</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: #0f5132; color: #222; min-height: 100vh;
+    background-image: radial-gradient(circle at 50% 0%, #1a7a4c 0%, #0f5132 70%);
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 14px; }
+  h1 { color: #fff; text-align: center; margin: 4px 0 12px; font-size: 2rem; letter-spacing: 2px;
+       text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+  .panel { background: #fffdf6; border-radius: 12px; padding: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  .hidden { display: none !important; }
+
+  /* Setup */
+  #setup label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  #setup select, #setup input { font-size: 1rem; padding: 8px; border: 1px solid #bbb; border-radius: 6px; width: 100%; }
+  .names { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+  .seat { display: flex; gap: 6px; }
+  .seat input { flex: 1; min-width: 0; }
+  #setup .seat select { width: auto; }
+  .setupNote { font-size: .85rem; color: #666; margin: 8px 0 0; }
+  .tier { font-size: 1.4rem; font-weight: 800; margin: 6px 0; }
+  .tierMsg { color: #555; margin: 0 0 10px; }
+  .ladder { list-style: none; padding: 0; margin: 0 0 14px; text-align: left; }
+  .ladder li { padding: 5px 10px; border-radius: 6px; color: #888; display: flex; justify-content: space-between; }
+  .ladder li.me { background: #ffd60a; color: #222; font-weight: 800; }
+  .die.botlock { cursor: default; }
+  .btn { font-size: 1.05rem; font-weight: 700; padding: 10px 22px; border: none; border-radius: 8px;
+         cursor: pointer; background: #d62828; color: #fff; box-shadow: 0 3px 0 #8f1b1b; }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #8f1b1b; }
+  .btn:disabled { background: #999; box-shadow: 0 3px 0 #666; cursor: not-allowed; }
+  .btn.secondary { background: #555; box-shadow: 0 3px 0 #2b2b2b; font-size: .9rem; padding: 7px 14px; }
+  .center { text-align: center; }
+
+  /* Game top */
+  .turn { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+          background: #2b2d42; color: #fff; padding: 12px 16px; border-radius: 10px;
+          box-shadow: 0 3px 8px rgba(0,0,0,.25); transition: background-color .35s; }
+  .turn .who { font-size: 1.4rem; font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .turn .info { color: rgba(255,255,255,.9); font-weight: 600; }
+  .turn.pop { animation: pop .55s ease-out; }
+  @keyframes pop {
+    0% { transform: scale(.96); filter: brightness(1.35); }
+    40% { transform: scale(1.03); }
+    100% { transform: scale(1); filter: brightness(1); }
+  }
+  .seat input { border-left: 8px solid var(--pc, #bbb) !important; }
+  .dice { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 6px; }
+  .die {
+    width: 64px; height: 64px; background: #fff; border-radius: 12px; border: 2px solid #ccc;
+    display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 8px; cursor: pointer;
+    box-shadow: 0 4px 0 #bbb; transition: transform .1s; user-select: none;
+  }
+  .die.held { border-color: #d62828; background: #ffe3e3; box-shadow: 0 4px 0 #d62828; transform: translateY(-4px); }
+  .die.blank { cursor: default; opacity: .5; }
+  .pip { width: 11px; height: 11px; border-radius: 50%; background: #222; align-self: center; justify-self: center; visibility: hidden; }
+  .pip.on { visibility: visible; }
+  .die { position: relative; }
+  .die .lock {
+    position: absolute; top: -10px; right: -10px; font-size: 15px; line-height: 1;
+    background: #d62828; border: 2px solid #fff; border-radius: 50%;
+    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,.35);
+  }
+  .die.tumble { transform: rotate(14deg) scale(1.06); }
+  .die.shake { animation: shake .35s; }
+  @keyframes shake {
+    0% { transform: rotate(0); } 25% { transform: rotate(18deg) scale(1.05); }
+    50% { transform: rotate(-14deg); } 75% { transform: rotate(8deg); } 100% { transform: rotate(0); }
+  }
+  .hint { text-align: center; font-size: .85rem; color: #666; margin-bottom: 10px; }
+  .controls { display: flex; justify-content: center; gap: 10px; align-items: center; }
+
+  /* Scorecard */
+  .cardwrap { overflow-x: auto; margin-top: 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { border: 1px solid #d5d0bf; padding: 5px 6px; text-align: center; }
+  th { background: #2b2d42; color: #fff; }
+  th.cur { background: #d62828; }
+  th.pcol { border-bottom: 5px solid var(--pc); }
+  th.pcol.cur { background: var(--pc); }
+  td.cat { text-align: left; font-weight: 600; white-space: nowrap; background: #f3efe0; }
+  td.cat small { display: block; font-weight: 400; color: #777; font-size: .72rem; }
+  tr.sub td { background: #e9e4d2; font-weight: 700; }
+  tr.grand td { background: #2b2d42; color: #fff; font-weight: 800; font-size: 1rem; }
+  td.curcol { background: #fff4f4; background: color-mix(in srgb, var(--pc) 10%, white); }
+  td.option { cursor: pointer; color: #1d6fd6; font-style: italic; font-weight: 600; }
+  td.option:hover { background: #d9ecff; }
+  td.option.zero { color: #aaa; }
+  td.filled { color: #111; font-weight: 700; }
+
+  /* Overlay */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .overlay .panel { max-width: 380px; width: 90%; text-align: center; }
+  .overlay ol { text-align: left; font-size: 1.05rem; }
+  .toast { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); background: #ffd60a; color: #222;
+           padding: 10px 20px; border-radius: 8px; font-weight: 800; font-size: 1.2rem; box-shadow: 0 4px 10px rgba(0,0,0,.3);
+           z-index: 20; transition: opacity .4s; }
+
+  @media (max-width: 520px) {
+    .die { width: 52px; height: 52px; padding: 6px; }
+    .pip { width: 9px; height: 9px; }
+    table { font-size: .8rem; }
+    td.cat small { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎲 YAHTZEE</h1>
+
+  <!-- Setup -->
+  <div id="setup" class="panel">
+    <label for="numPlayers">Number of players</label>
+    <select id="numPlayers">
+      <option value="1">1</option><option value="2" selected>2</option>
+      <option value="3">3</option><option value="4">4</option><option value="5">5</option>
+    </select>
+    <label>Players</label>
+    <div class="names" id="nameInputs"></div>
+    <p class="setupNote">Set any seat to 🤖 Bot to play against the computer. Playing solo earns you a rank at the end.</p>
+    <p class="center" style="margin-top:16px"><button class="btn" id="startBtn">Start Game</button></p>
+  </div>
+
+  <!-- Game -->
+  <div id="game" class="panel hidden">
+    <div class="turn" id="turnBar">
+      <div class="who" id="who"></div>
+      <div class="info" id="info"></div>
+    </div>
+    <div class="dice" id="dice"></div>
+    <div class="hint" id="hint">Roll the dice to start your turn.</div>
+    <div class="controls">
+      <button class="btn" id="rollBtn">Roll (3 left)</button>
+      <button class="btn secondary" id="newBtn">New Game</button>
+      <button class="btn secondary" id="muteBtn" title="Sound on/off" aria-label="Toggle sound">🔊</button>
+    </div>
+    <div class="cardwrap"><table id="card"></table></div>
+  </div>
+</div>
+
+<div id="overlay" class="overlay hidden">
+  <div class="panel">
+    <h2 id="winTitle">Game Over!</h2>
+    <div id="tierBox" class="hidden">
+      <div class="tier" id="tierName"></div>
+      <p class="tierMsg" id="tierMsg"></p>
+      <ul class="ladder" id="ladder"></ul>
+    </div>
+    <ol id="results"></ol>
+    <button class="btn" id="againBtn">Play Again</button>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(function () {
+  const CATS = [
+    { key: "ones", name: "Ones", desc: "Sum of 1s", upper: 1 },
+    { key: "twos", name: "Twos", desc: "Sum of 2s", upper: 2 },
+    { key: "threes", name: "Threes", desc: "Sum of 3s", upper: 3 },
+    { key: "fours", name: "Fours", desc: "Sum of 4s", upper: 4 },
+    { key: "fives", name: "Fives", desc: "Sum of 5s", upper: 5 },
+    { key: "sixes", name: "Sixes", desc: "Sum of 6s", upper: 6 },
+    { key: "tk", name: "3 of a Kind", desc: "Sum of all dice" },
+    { key: "fk", name: "4 of a Kind", desc: "Sum of all dice" },
+    { key: "fh", name: "Full House", desc: "25 points" },
+    { key: "ss", name: "Sm. Straight", desc: "4 in a row: 30" },
+    { key: "ls", name: "Lg. Straight", desc: "5 in a row: 40" },
+    { key: "yz", name: "YAHTZEE", desc: "5 of a kind: 50" },
+    { key: "ch", name: "Chance", desc: "Sum of all dice" }
+  ];
+  // Solo ranks, highest first
+  const TIERS = [
+    { min: 300, label: "300+",    emoji: "👑", name: "Yahtzee Legend",   msg: "Incredible! That's an elite score." },
+    { min: 250, label: "250–299", emoji: "🏆", name: "Dice Master",      msg: "Excellent game: strategy and luck both on your side." },
+    { min: 200, label: "200–249", emoji: "🥇", name: "Solid Strategist", msg: "A strong, well-played game." },
+    { min: 150, label: "150–199", emoji: "🎯", name: "Lucky Roller",     msg: "Respectable! Aim for that 35-point upper bonus next time." },
+    { min: 0,   label: "0–149",   emoji: "🌱", name: "Rookie",           msg: "Everyone starts somewhere. Roll again!" }
+  ];
+  // One colour per seat (all dark enough for white text)
+  const PLAYER_COLORS = ["#1d4ed8", "#b91c1c", "#7e22ce", "#0f766e", "#c2410c"];
+  const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+
+  let gameId = 0, players = [], cur = 0, dice = [0, 0, 0, 0, 0], held = [false, false, false, false, false], rollsLeft = 3;
+  const $ = id => document.getElementById(id);
+
+  // ---------- Setup ----------
+  function buildNameInputs() {
+    const n = +$("numPlayers").value, box = $("nameInputs");
+    const old = [...box.querySelectorAll(".seat")].map(s => ({
+      name: s.querySelector("input").value, type: s.querySelector("select").value }));
+    box.innerHTML = "";
+    for (let i = 0; i < n; i++) {
+      const seat = document.createElement("div");
+      seat.className = "seat";
+      seat.style.setProperty("--pc", PLAYER_COLORS[i]);
+      const inp = document.createElement("input");
+      inp.placeholder = "Player " + (i + 1);
+      inp.maxLength = 12;
+      inp.value = old[i] ? old[i].name : "";
+      const sel = document.createElement("select");
+      sel.innerHTML = '<option value="human">🙂 Human</option><option value="bot">🤖 Bot</option>';
+      sel.value = old[i] ? old[i].type : "human";
+      seat.append(inp, sel);
+      box.appendChild(seat);
+    }
+  }
+  $("numPlayers").addEventListener("change", buildNameInputs);
+  buildNameInputs();
+
+  $("startBtn").addEventListener("click", () => {
+    let botNum = 0;
+    players = [...$("nameInputs").querySelectorAll(".seat")].map((seat, i) => {
+      const bot = seat.querySelector("select").value === "bot";
+      if (bot) botNum++;
+      const typed = seat.querySelector("input").value.trim();
+      return {
+        name: typed || (bot ? "Bot " + botNum : "Player " + (i + 1)),
+        bot,
+        color: PLAYER_COLORS[i],
+        scores: Object.fromEntries(CATS.map(c => [c.key, null])),
+        yBonus: 0
+      };
+    });
+    cur = 0;
+    gameId++;
+    $("setup").classList.add("hidden");
+    $("game").classList.remove("hidden");
+    newTurn();
+  });
+
+  $("newBtn").addEventListener("click", () => {
+    if (confirmNew()) resetToSetup();
+  });
+  $("againBtn").addEventListener("click", () => { $("overlay").classList.add("hidden"); resetToSetup(); });
+
+  // Inline confirm (avoids browser dialogs, which can be blocked in embeds)
+  let pendingNew = false, pendingTimer;
+  function confirmNew() {
+    if (pendingNew) { pendingNew = false; clearTimeout(pendingTimer); $("newBtn").textContent = "New Game"; return true; }
+    pendingNew = true; $("newBtn").textContent = "Tap again to confirm";
+    pendingTimer = setTimeout(() => { pendingNew = false; $("newBtn").textContent = "New Game"; }, 3000);
+    return false;
+  }
+  function resetToSetup() {
+    gameId++; // cancels any pending bot moves
+    $("game").classList.add("hidden");
+    $("setup").classList.remove("hidden");
+  }
+
+  // ---------- Scoring ----------
+  function counts(d) { const c = [0, 0, 0, 0, 0, 0, 0]; d.forEach(v => c[v]++); return c; }
+  const sum = d => d.reduce((a, b) => a + b, 0);
+  function hasRun(d, len) {
+    const s = new Set(d); let run = 0, best = 0;
+    for (let v = 1; v <= 6; v++) { run = s.has(v) ? run + 1 : 0; best = Math.max(best, run); }
+    return best >= len;
+  }
+  function isYahtzee(d) { return d[0] > 0 && d.every(v => v === d[0]); }
+
+  function scoreFor(key, d, joker) {
+    const c = counts(d), cat = CATS.find(x => x.key === key);
+    if (cat.upper) return c[cat.upper] * cat.upper;
+    switch (key) {
+      case "tk": return c.some(x => x >= 3) ? sum(d) : 0;
+      case "fk": return c.some(x => x >= 4) ? sum(d) : 0;
+      case "fh": return (joker || (c.includes(3) && c.includes(2))) ? 25 : 0;
+      case "ss": return (joker || hasRun(d, 4)) ? 30 : 0;
+      case "ls": return (joker || hasRun(d, 5)) ? 40 : 0;
+      case "yz": return isYahtzee(d) ? 50 : 0;
+      case "ch": return sum(d);
+    }
+  }
+
+  function totals(p) {
+    const s = p.scores;
+    const upper = CATS.filter(c => c.upper).reduce((a, c) => a + (s[c.key] || 0), 0);
+    const bonus = upper >= 63 ? 35 : 0;
+    const lower = CATS.filter(c => !c.upper).reduce((a, c) => a + (s[c.key] || 0), 0);
+    return { upper, bonus, upperTotal: upper + bonus, lower, yBonus: p.yBonus, grand: upper + bonus + lower + p.yBonus };
+  }
+
+  // ---------- Turn flow ----------
+  function newTurn() {
+    dice = [0, 0, 0, 0, 0]; held = [false, false, false, false, false]; rollsLeft = 3;
+    const p = players[cur];
+    $("hint").textContent = p.bot ? "🤖 " + p.name + " is thinking…" : "Roll the dice to start your turn.";
+    render();
+    const bar = $("turnBar");
+    bar.classList.remove("pop"); void bar.offsetWidth; bar.classList.add("pop"); // replay the pop
+    if (p.bot) botStep(gameId);
+  }
+
+  // ---------- Sound (synthesized with Web Audio; no files needed) ----------
+  const sfx = (() => {
+    let ctx = null, muted = false;
+    const MASTER = 0.12; // keep everything quiet
+    function ac() {
+      if (muted) return null;
+      try {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === "suspended") ctx.resume();
+      } catch (e) { return null; }
+      return ctx;
+    }
+    function tone(freq, dur, { type = "sine", vol = 1, delay = 0 } = {}) {
+      const c = ac(); if (!c) return;
+      const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(MASTER * vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(c.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    }
+    function noise(c, seconds, shape) {
+      const len = Math.max(1, Math.floor(c.sampleRate * seconds));
+      const buf = c.createBuffer(1, len, c.sampleRate), data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * shape(i / len);
+      return buf;
+    }
+    // One die hitting the table: a dull, low "tok" (filtered noise + a quick low body thump)
+    function clack(vol = 1, delay = 0) {
+      const c = ac(); if (!c) return;
+      const t = c.currentTime + delay;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = noise(c, 0.045, x => Math.pow(1 - x, 3));
+      f.type = "bandpass"; f.frequency.value = 450 + Math.random() * 550; f.Q.value = 2.5;
+      g.gain.value = MASTER * 1.6 * vol;
+      src.connect(f).connect(g).connect(c.destination);
+      src.start(t);
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(170 + Math.random() * 80, t);
+      o.frequency.exponentialRampToValueAtTime(90, t + 0.05);
+      og.gain.setValueAtTime(MASTER * 0.5 * vol, t);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+      o.connect(og).connect(c.destination);
+      o.start(t); o.stop(t + 0.08);
+    }
+    // Soft low rumble of dice tumbling, under the clacks
+    function rumble(seconds) {
+      const c = ac(); if (!c) return;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = noise(c, seconds, x => Math.sin(Math.PI * Math.min(1, x * 1.4)) * (1 - x * 0.6));
+      f.type = "lowpass"; f.frequency.value = 380;
+      g.gain.value = MASTER * 0.9;
+      src.connect(f).connect(g).connect(c.destination);
+      src.start();
+    }
+    return {
+      unlock() { ac(); },
+      rollStart(seconds) { rumble(seconds); },
+      rattle(n = 3) { // a few dice knocking at slightly random moments
+        for (let i = 0; i < n; i++) clack(0.45 + Math.random() * 0.35, Math.random() * 0.045);
+      },
+      land() { clack(1); clack(0.7, 0.035 + Math.random() * 0.02); clack(0.4, 0.08); },
+      lock(on) { tone(on ? 880 : 620, 0.08, { type: "triangle", vol: 0.7 }); },
+      score(good) {
+        if (good) { tone(660, 0.12, { vol: 0.8 }); tone(990, 0.18, { vol: 0.6, delay: 0.08 }); }
+        else tone(220, 0.18, { type: "triangle", vol: 0.6 });
+      },
+      yahtzee() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, { type: "triangle", delay: i * 0.09 })); },
+      end() { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.35, { delay: i * 0.14, vol: 0.8 })); },
+      toggle() { muted = !muted; return muted; }
+    };
+  })();
+  // Browsers only allow sound after a tap/click, so wake audio on the first one.
+  document.addEventListener("pointerdown", () => sfx.unlock(), { once: true });
+  $("muteBtn").addEventListener("click", () => { $("muteBtn").textContent = sfx.toggle() ? "🔇" : "🔊"; });
+
+  const randFace = () => 1 + Math.floor(Math.random() * 6);
+  const ROLL_FRAMES = 6, FRAME_MS = 52; // ~0.44 s total
+  let rolling = false;
+
+  // Rolls the unlocked dice, flickering through random faces before landing.
+  function doRoll(onDone) {
+    if (rollsLeft <= 0 || rolling) return;
+    const final = dice.map((v, i) => held[i] ? v : randFace());
+    const id = gameId;
+    rolling = true;
+    rollsLeft--;
+    render();
+    const els = $("dice").children;
+    let frame = 0;
+    sfx.rollStart(0.47);
+    const tick = () => {
+      if (id !== gameId) { rolling = false; return; }
+      if (frame < ROLL_FRAMES) {
+        for (let i = 0; i < 5; i++) {
+          if (held[i]) continue;
+          els[i].classList.remove("blank");
+          els[i].classList.toggle("tumble", frame % 2 === 0);
+          setFace(els[i], randFace());
+        }
+        sfx.rattle(Math.min(3, held.filter(h => !h).length));
+        frame++;
+        setTimeout(tick, FRAME_MS + frame * 6); // slows down as it settles
+        return;
+      }
+      dice = final;
+      rolling = false;
+      render(true);
+      sfx.land();
+      if (isYahtzee(dice)) { showToast((players[cur].bot ? "🤖 " : "") + "YAHTZEE! 🎉"); sfx.yahtzee(); }
+      if (!players[cur].bot) {
+        $("hint").textContent = rollsLeft > 0
+          ? "Tap dice to lock 🔒 them, roll again, or pick a score below."
+          : "No rolls left — pick a score in the scorecard.";
+      }
+      if (onDone) onDone();
+    };
+    tick();
+  }
+
+  $("rollBtn").addEventListener("click", () => {
+    if (players[cur].bot) return;
+    doRoll();
+  });
+
+  function toggleHold(i) {
+    if (rolling || players[cur].bot || rollsLeft === 3 || rollsLeft === 0) return;
+    held[i] = !held[i];
+    sfx.lock(held[i]);
+    renderDice(false);
+  }
+
+  // ---------- Bot ----------
+  const BOT_DELAY = 900;
+  // Rough "par" value for each box; the bot picks the box that beats par by the most.
+  const PAR = { ones: 2, twos: 5, threes: 8, fours: 11, fives: 14, sixes: 17,
+                tk: 17, fk: 10, fh: 18, ss: 20, ls: 18, yz: 15, ch: 22 };
+
+  function botBestBox(p) {
+    const joker = isYahtzee(dice) && p.scores.yz !== null;
+    let best = null, bestVal = -Infinity;
+    CATS.forEach(c => {
+      if (p.scores[c.key] !== null) return;
+      const s = scoreFor(c.key, dice, joker);
+      let v = s - PAR[c.key];
+      if (c.upper && s >= c.upper * 3) v += 4; // on pace for the upper bonus
+      if (v > bestVal) { bestVal = v; best = c.key; }
+    });
+    return best;
+  }
+
+  function botShouldStop(p) {
+    const open = k => p.scores[k] === null;
+    const c = counts(dice);
+    if (isYahtzee(dice)) return true;
+    if (open("ls") && hasRun(dice, 5)) return true;
+    if (open("fh") && c.includes(3) && c.includes(2)) return true;
+    if (open("ss") && !open("ls") && hasRun(dice, 4)) return true;
+    return false;
+  }
+
+  function botChooseHolds(p) {
+    const open = k => p.scores[k] === null;
+    const c = counts(dice);
+    const keep = [false, false, false, false, false];
+
+    // Chase straights when there's already a good run going
+    const uniq = [...new Set(dice)].sort((a, b) => a - b);
+    let bestRun = [], run = [];
+    uniq.forEach(v => { run = run.length && v === run[run.length - 1] + 1 ? [...run, v] : [v]; if (run.length > bestRun.length) bestRun = run; });
+    const maxCount = Math.max(...c);
+    if ((open("ls") || open("ss")) && (bestRun.length >= 4 || (bestRun.length === 3 && maxCount <= 2))) {
+      const used = new Set();
+      dice.forEach((v, i) => { if (bestRun.includes(v) && !used.has(v)) { keep[i] = true; used.add(v); } });
+      return keep;
+    }
+
+    // Two pairs with Full House open: keep both pairs
+    const pairs = [1, 2, 3, 4, 5, 6].filter(v => c[v] === 2);
+    if (pairs.length === 2 && open("fh")) {
+      dice.forEach((v, i) => { if (pairs.includes(v)) keep[i] = true; });
+      return keep;
+    }
+
+    // Otherwise keep the most common value (ties go to the higher value, preferring open upper boxes)
+    if (maxCount >= 2) {
+      let target = 0, score = -1;
+      for (let v = 6; v >= 1; v--) {
+        if (c[v] !== maxCount) continue;
+        const s = v + (open(CATS[v - 1].key) ? 6 : 0);
+        if (s > score) { score = s; target = v; }
+      }
+      dice.forEach((v, i) => { if (v === target) keep[i] = true; });
+      return keep;
+    }
+
+    // Nothing useful: keep high dice for Chance if it's open, else reroll everything
+    if (open("ch")) dice.forEach((v, i) => { if (v >= 5) keep[i] = true; });
+    return keep;
+  }
+
+  function botStep(id) {
+    setTimeout(() => {
+      if (id !== gameId) return;
+      const p = players[cur];
+      if (rollsLeft === 3) { held = [false, false, false, false, false]; doRoll(() => botStep(id)); return; }
+      if (rollsLeft === 0 || botShouldStop(p)) {
+        const key = botBestBox(p);
+        const name = CATS.find(c => c.key === key).name;
+        $("hint").textContent = "🤖 " + p.name + " scores " + name + ".";
+        setTimeout(() => { if (id === gameId) choose(key, true); }, BOT_DELAY);
+        return;
+      }
+      held = botChooseHolds(p);
+      if (held.every(Boolean)) { // nothing to reroll — just score it
+        rollsLeft = 0; render(); return botStep(id);
+      }
+      renderDice(false);
+      setTimeout(() => { if (id !== gameId) return; doRoll(() => botStep(id)); }, BOT_DELAY * 0.7);
+    }, BOT_DELAY);
+  }
+
+  function choose(key, fromBot) {
+    const p = players[cur];
+    if (p.bot && !fromBot) return;
+    if (rollsLeft === 3 || p.scores[key] !== null) return;
+    const yz = isYahtzee(dice);
+    const joker = yz && p.scores.yz !== null;
+    if (yz && p.scores.yz === 50) { p.yBonus += 100; showToast("+100 Yahtzee Bonus!"); }
+    p.scores[key] = scoreFor(key, dice, joker);
+    sfx.score(p.scores[key] > 0);
+
+    const done = players.every(pl => CATS.every(c => pl.scores[c.key] !== null));
+    if (done) { render(); endGame(); return; }
+    cur = (cur + 1) % players.length;
+    newTurn();
+  }
+
+  function endGame() {
+    const ranked = players.map(p => ({ name: p.name, score: totals(p).grand })).sort((a, b) => b.score - a.score);
+    const top = ranked[0].score, winners = ranked.filter(r => r.score === top).map(r => r.name);
+    if (players.length === 1) {
+      const tier = TIERS.find(t => top >= t.min);
+      $("winTitle").textContent = "Final score: " + top;
+      $("tierName").textContent = tier.emoji + " " + tier.name;
+      $("tierMsg").textContent = tier.msg;
+      $("ladder").innerHTML = TIERS.map(t =>
+        `<li class="${t === tier ? "me" : ""}"><span>${t.emoji} ${t.name}</span><span>${t.label}</span></li>`).join("");
+      $("tierBox").classList.remove("hidden");
+      $("results").innerHTML = "";
+    } else {
+      $("tierBox").classList.add("hidden");
+      $("winTitle").textContent = winners.length > 1 ? "Tie: " + winners.join(" & ") + "!" : winners[0] + " wins! 🏆";
+      $("results").innerHTML = ranked.map(r => `<li><b>${esc(r.name)}</b> — ${r.score}</li>`).join("");
+    }
+    $("overlay").classList.remove("hidden");
+    sfx.end();
+  }
+
+  // ---------- Rendering ----------
+  function esc(s) { return s.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch])); }
+
+  function renderDice(animate) {
+    const box = $("dice"); box.innerHTML = "";
+    dice.forEach((v, i) => {
+      const d = document.createElement("div");
+      d.className = "die" + (held[i] ? " held" : "") + (v === 0 ? " blank" : "") +
+        (animate && !held[i] ? " shake" : "") + (players[cur] && players[cur].bot ? " botlock" : "");
+      for (let k = 0; k < 9; k++) {
+        const pip = document.createElement("div");
+        pip.className = "pip" + (v && PIPS[v].includes(k) ? " on" : "");
+        d.appendChild(pip);
+      }
+      if (held[i]) {
+        const lock = document.createElement("span");
+        lock.className = "lock";
+        lock.textContent = "🔒";
+        d.appendChild(lock);
+      }
+      d.title = held[i] ? "Locked: tap to unlock" : "Tap to lock this die";
+      d.addEventListener("click", () => toggleHold(i));
+      box.appendChild(d);
+    });
+  }
+
+  function setFace(el, v) {
+    [...el.querySelectorAll(".pip")].forEach((pip, k) => pip.classList.toggle("on", PIPS[v].includes(k)));
+  }
+
+  function render(animate) {
+    const p = players[cur];
+    const turnsLeft = CATS.filter(c => p.scores[c.key] === null).length;
+    const tag = p.bot ? "🤖 " : "";
+    $("who").textContent = tag + (players.length > 1 ? p.name + "'s turn" : p.name);
+    $("turnBar").style.backgroundColor = p.color;
+    $("card").style.setProperty("--pc", p.color);
+    $("info").textContent = "Round " + Math.min(13, 14 - turnsLeft) + " of 13";
+    $("rollBtn").textContent = "Roll (" + rollsLeft + " left)";
+    $("rollBtn").disabled = rollsLeft === 0 || p.bot || rolling;
+    renderDice(animate);
+
+    const canScore = rollsLeft < 3 && !rolling;
+    const yz = canScore && isYahtzee(dice);
+    const joker = yz && p.scores.yz !== null;
+
+    let html = "<tr><th>Category</th>" + players.map((pl, i) =>
+      `<th class="pcol${i === cur ? " cur" : ""}" style="--pc:${pl.color}">${pl.bot ? "🤖 " : ""}${esc(pl.name)}</th>`).join("") + "</tr>";
+
+    const row = c => {
+      let r = `<tr><td class="cat">${c.name}<small>${c.desc}</small></td>`;
+      players.forEach((pl, i) => {
+        const val = pl.scores[c.key];
+        const curCls = i === cur ? " curcol" : "";
+        if (val !== null) r += `<td class="filled${curCls}">${val}</td>`;
+        else if (i === cur && canScore && !pl.bot) {
+          const s = scoreFor(c.key, dice, joker);
+          r += `<td class="option${s === 0 ? " zero" : ""}${curCls}" data-key="${c.key}">${s}</td>`;
+        } else r += `<td class="${curCls.trim()}"></td>`;
+      });
+      return r + "</tr>";
+    };
+    const subRow = (label, fn, cls = "sub") =>
+      `<tr class="${cls}"><td class="cat">${label}</td>` + players.map(pl => `<td>${fn(totals(pl))}</td>`).join("") + "</tr>";
+
+    CATS.filter(c => c.upper).forEach(c => html += row(c));
+    html += subRow("Upper Subtotal", t => t.upper + " / 63");
+    html += subRow("Bonus (63+)", t => t.bonus);
+    CATS.filter(c => !c.upper).forEach(c => html += row(c));
+    html += subRow("Yahtzee Bonus", t => t.yBonus);
+    html += subRow("Upper Total", t => t.upperTotal);
+    html += subRow("Lower Total", t => t.lower + t.yBonus);
+    html += subRow("GRAND TOTAL", t => t.grand, "grand");
+
+    const card = $("card");
+    card.innerHTML = html;
+    card.querySelectorAll("td.option").forEach(td => td.addEventListener("click", () => choose(td.dataset.key)));
+  }
+
+  let toastTimer;
+  function showToast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.remove("hidden"); t.style.opacity = 1;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.classList.add("hidden"), 400); }, 1600);
+  }
+})();
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

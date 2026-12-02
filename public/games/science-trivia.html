@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Science Trivia Showdown</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: upbeat classroom game show, readable from the back row on a projector.
+IDEA: a lab bench scoreboard — each question is an element tile, answers are big lit buttons.
+PICTURE: the live game board itself: question tile, 2x2 answers, team scoreboard.
+COLOUR and TYPE: deep ocean-teal stage, coral accent, one colour per category; Lexend throughout.
+LAYOUT: modest title bar, board fills the screen, setup in one calm column.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#eef3f2,#0c1517);--panel:light-dark(#ffffff,#15232a);--ink:light-dark(#0f2228,#e8f1f0);
+--mute:light-dark(#4f6469,#9db3b5);--line:light-dark(#d3dfdd,#26383f);--stage:light-dark(#0f4c5c,#0a3540);
+--accent:#ff6b4a;--good:#1f9d63;--bad:#d64545;
+--c-life:#2e9e57;--c-chem:#8b4fd6;--c-phys:#1f78d1;--c-earth:#d98a12;--c-body:#d6456f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Lexend,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:var(--stage);color:#fff;padding:14px max(4vw,16px);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.05;font-weight:800}
+header svg{width:42px;height:42px;flex:none}
+header .sub{opacity:.8;font-size:14px}
+header .spacer{flex:1}
+.hbtn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:10px;padding:8px 14px;min-height:44px}
+main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,32px)}
+.hidden{display:none!important}
+/* setup */
+#setup{max-width:760px;margin:0 auto}
+#setup h2{margin:0 0 4px;font-size:clamp(26px,3.4vw,36px);line-height:1.1}
+#setup p.lead{margin:0 0 22px;color:var(--mute)}
+.field{margin:20px 0}
+.field>label,.field>.lbl{display:block;font-weight:600;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:transparent;border-radius:999px;padding:8px 16px;min-height:44px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.cat-chip[aria-pressed=true]{background:var(--cc);border-color:var(--cc);color:#fff}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.teams input{width:100%;border:2px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--bg);min-height:44px}
+.go{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:16px 28px;font-size:20px;font-weight:800;min-height:56px;width:100%;margin-top:10px}
+.go:disabled{opacity:.5;cursor:not-allowed}
+.note{font-size:14px;color:var(--mute);margin-top:8px}
+/* game */
+.topline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.count{font-weight:600;color:var(--mute)}
+.progress{flex:1 1 200px;height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .4s}
+.scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.team{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.team .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team .pt{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.team.on{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
+.board{display:grid;grid-template-columns:150px minmax(0,1fr);gap:clamp(14px,2.4vw,28px);align-items:start}
+.tile{aspect-ratio:1;border-radius:16px;background:var(--cc);color:#fff;padding:12px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:inset 0 -8px 0 rgba(0,0,0,.18)}
+.tile .n{font-size:15px;font-weight:600;opacity:.9}
+.tile .sym{font-size:56px;font-weight:800;line-height:1}
+.tile .cn{font-size:13px;font-weight:600}
+.turn{font-weight:600;color:var(--accent);margin:0 0 6px}
+.q{margin:0 0 20px;font-size:clamp(24px,3.2vw,40px);line-height:1.18;font-weight:800;text-wrap:balance}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ans{display:flex;align-items:center;gap:14px;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:16px;min-height:76px;font-size:clamp(17px,1.8vw,22px);font-weight:600;transition:transform .12s,border-color .12s}
+.ans:hover:not(:disabled){border-color:var(--ink);transform:translateY(-2px)}
+.ans b{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--bg);font-size:18px}
+.ans:disabled{cursor:default}
+.ans.right{background:var(--good);border-color:var(--good);color:#fff}
+.ans.wrong{background:var(--bad);border-color:var(--bad);color:#fff}
+.ans.right b,.ans.wrong b{background:rgba(255,255,255,.25)}
+.ans.dim{opacity:.45}
+.timer{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 0 16px}
+.timer i{display:block;height:100%;background:var(--stage);width:100%}
+.timer.low i{background:var(--bad)}
+.reveal{margin-top:18px;border-radius:14px;padding:16px 18px;background:var(--panel);border:2px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.reveal .txt{flex:1 1 300px}
+.reveal .verdict{font-weight:800;font-size:20px;margin:0 0 4px}
+.reveal p{margin:0;color:var(--mute)}
+.next{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:14px 24px;font-weight:800;font-size:18px;min-height:52px}
+.keys{font-size:13px;color:var(--mute);margin-top:14px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ghost{background:transparent;border:2px solid var(--line);border-radius:10px;padding:8px 14px;min-height:44px;font-size:15px}
+/* end */
+#end{max-width:760px;margin:0 auto;text-align:center}
+#end h2{font-size:clamp(30px,4.6vw,52px);line-height:1.05;margin:6px 0 10px;text-wrap:balance}
+.podium{list-style:none;padding:0;margin:22px 0;text-align:left}
+.podium li{display:flex;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);font-size:20px}
+.podium li:first-child{font-weight:800;font-size:24px;color:var(--accent)}
+.trophy{width:120px;height:120px;margin:0 auto}
+@media(max-width:600px){
+ .board{grid-template-columns:1fr}
+ .tile{aspect-ratio:auto;flex-direction:row;align-items:center;gap:12px;padding:10px 14px}
+ .tile .sym{font-size:30px}
+ .answers{grid-template-columns:1fr}
+ .ans{min-height:60px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.4"><ellipse cx="24" cy="24" rx="20" ry="8"/><ellipse cx="24" cy="24" rx="20" ry="8" transform="rotate(60 24 24)"/><ellipse cx="24" cy="24" rx="20" ry="8" transform="rotate(-60 24 24)"/></g><circle cx="24" cy="24" r="4.5" fill="#ff6b4a"/></svg>
+  <div><h1>Science Trivia Showdown</h1><div class="sub">100 general science questions · Grade 9 level</div></div>
+  <span class="spacer"></span>
+  <button class="hbtn hidden" id="quit">End game</button>
+</header>
+
+<main>
+<section id="setup" class="card">
+  <h2>Set up your game</h2>
+  <p class="lead">Play solo or as teams. Teams take turns answering; each correct answer earns a point.</p>
+
+  <div class="field"><span class="lbl">Number of teams</span><div class="chips" id="teamCount"></div></div>
+  <div class="field"><span class="lbl">Team names</span><div class="teams" id="teamNames"></div></div>
+  <div class="field"><span class="lbl">Categories</span><div class="chips" id="cats"></div><div class="note" id="catNote"></div></div>
+  <div class="field"><span class="lbl">Questions this round</span><div class="chips" id="qCount"></div></div>
+  <div class="field"><span class="lbl">Timer per question</span><div class="chips" id="timerOpt"></div></div>
+  <button class="go" id="start">Start game</button>
+</section>
+
+<section id="game" class="hidden">
+  <div class="topline"><span class="count" id="count"></span><div class="progress"><i id="prog"></i></div></div>
+  <div class="scores" id="scores"></div>
+  <div class="board">
+    <div class="tile" id="tile"><span class="n" id="tileN"></span><span class="sym" id="tileSym"></span><span class="cn" id="tileCat"></span></div>
+    <div>
+      <p class="turn" id="turn"></p>
+      <h2 class="q" id="q"></h2>
+      <div class="timer hidden" id="timer"><i id="timerBar"></i></div>
+      <div class="answers" id="answers"></div>
+      <div class="reveal hidden" id="reveal">
+        <div class="txt"><p class="verdict" id="verdict"></p><p id="explain"></p></div>
+        <button class="next" id="next">Next question</button>
+      </div>
+      <div class="ctrl" id="ctrl">
+        <button class="ghost" id="skip">Skip / show answer</button>
+        <button class="ghost" id="pause">Pause timer</button>
+      </div>
+      <div class="keys">Keyboard: press 1–4 or A–D to answer, Enter or → for the next question.</div>
+    </div>
+  </div>
+</section>
+
+<section id="end" class="hidden card">
+  <svg class="trophy" viewBox="0 0 120 120" aria-hidden="true"><path d="M38 20h44v26a22 22 0 0 1-44 0z" fill="#ff6b4a"/><path d="M38 28H24a14 14 0 0 0 16 20M82 28h14a14 14 0 0 1-16 20" fill="none" stroke="#ff6b4a" stroke-width="6"/><rect x="54" y="66" width="12" height="18" fill="#d9573a"/><rect x="38" y="84" width="44" height="12" rx="3" fill="var(--stage)"/><path d="M46 26h8v22a10 10 0 0 1-8-8z" fill="#fff" opacity=".35"/></svg>
+  <h2 id="winner"></h2>
+  <p id="endSub" style="color:var(--mute);margin:0"></p>
+  <ol class="podium" id="podium"></ol>
+  <button class="go" id="again">Play again</button>
+</section>
+</main>
+
+<script>
+{
+const CATS={
+ life:{name:"Life Science",sym:"Ls",color:"var(--c-life)"},
+ chem:{name:"Chemistry",sym:"Ch",color:"var(--c-chem)"},
+ phys:{name:"Physics",sym:"Ph",color:"var(--c-phys)"},
+ earth:{name:"Earth & Space",sym:"Es",color:"var(--c-earth)"},
+ body:{name:"Human Body",sym:"Hb",color:"var(--c-body)"}
+};
+// [category, question, correct, wrong1, wrong2, wrong3, explanation]
+const Q=[
+["life","What is the basic unit of all living things?","Cell","Atom","Organ","Tissue","Every living thing is made of one or more cells."],
+["life","Which part of the cell is known as the 'powerhouse of the cell'?","Mitochondrion","Nucleus","Ribosome","Vacuole","Mitochondria release energy from food through cellular respiration."],
+["life","Which gas do plants take in from the air to make food?","Carbon dioxide","Oxygen","Nitrogen","Hydrogen","Plants use carbon dioxide, water and sunlight in photosynthesis, and release oxygen."],
+["life","What green pigment allows plants to capture sunlight?","Chlorophyll","Melanin","Keratin","Hemoglobin","Chlorophyll absorbs light energy, mostly red and blue light, and reflects green."],
+["life","An organism that makes its own food from sunlight is called a…","Producer","Consumer","Decomposer","Scavenger","Producers, like plants and algae, form the base of every food chain."],
+["life","Which organisms break down dead material and return nutrients to the soil?","Decomposers","Herbivores","Producers","Predators","Fungi and bacteria are the main decomposers."],
+["life","Which molecule carries the genetic instructions for living things?","DNA","ATP","Glucose","Starch","DNA (deoxyribonucleic acid) stores the genetic code in nearly all organisms."],
+["life","What is the largest animal known to have ever lived?","Blue whale","African elephant","Tyrannosaurus rex","Whale shark","Blue whales can be over 30 m long — bigger than any known dinosaur."],
+["life","Which group of animals is the only one with feathers?","Birds","Reptiles","Mammals","Amphibians","Feathers are unique to birds (and some of their dinosaur ancestors)."],
+["life","Frogs and salamanders belong to which group of animals?","Amphibians","Reptiles","Fish","Mammals","Amphibians usually start life in water and later live on land."],
+["life","Mushrooms belong to which kingdom of life?","Fungi","Plants","Animals","Bacteria","Fungi can't photosynthesize; they absorb nutrients from their surroundings."],
+["life","An animal that eats only plants is called a(n)…","Herbivore","Carnivore","Omnivore","Detritivore","Herbivores eat plants; carnivores eat meat; omnivores eat both."],
+["life","Which scientist is famous for the theory of evolution by natural selection?","Charles Darwin","Isaac Newton","Gregor Mendel","Louis Pasteur","Darwin published On the Origin of Species in 1859."],
+["life","A group of the same species living in the same area is called a…","Population","Community","Ecosystem","Biome","A community includes many different species; a population is just one species."],
+["life","Which part of a plant absorbs most of its water from the soil?","Roots","Leaves","Flowers","Seeds","Root hairs greatly increase the surface area for absorbing water."],
+["life","Plant cells have a structure that animal cells do not. What is it?","Cell wall","Cell membrane","Nucleus","Mitochondria","The rigid cell wall (plus chloroplasts) is a key difference between plant and animal cells."],
+["life","What is the process called when a caterpillar changes into a butterfly?","Metamorphosis","Photosynthesis","Hibernation","Migration","Complete metamorphosis has four stages: egg, larva, pupa, adult."],
+["life","Which of these animals is a mammal?","Bat","Penguin","Shark","Crocodile","Bats have fur and feed their young milk — they're the only mammals that truly fly."],
+["life","Bees carry pollen from flower to flower. What is this process called?","Pollination","Germination","Respiration","Transpiration","Pollination allows plants to make seeds."],
+["life","How many legs does an insect have?","Six","Eight","Four","Ten","Insects have six legs; spiders have eight because they are arachnids, not insects."],
+
+["chem","What is the chemical symbol for gold?","Au","Ag","Go","Gd","Au comes from the Latin word for gold, aurum. Ag is silver."],
+["chem","Which gas makes up most of Earth's atmosphere?","Nitrogen","Oxygen","Carbon dioxide","Argon","Air is about 78% nitrogen and 21% oxygen."],
+["chem","What is the chemical formula for water?","H₂O","CO₂","HO₂","H₂O₂","Two hydrogen atoms bonded to one oxygen atom. H₂O₂ is hydrogen peroxide."],
+["chem","Which particle in the nucleus of an atom has a positive charge?","Proton","Electron","Neutron","Photon","Protons are positive, electrons are negative, neutrons have no charge."],
+["chem","Which particle in an atom has a negative charge?","Electron","Proton","Neutron","Nucleus","Electrons are found outside the nucleus, in energy levels or shells."],
+["chem","Which element has the symbol Na?","Sodium","Nitrogen","Neon","Nickel","Na comes from the Latin natrium."],
+["chem","What is the pH of pure water?","7","0","14","1","A pH of 7 is neutral. Below 7 is acidic, above 7 is basic."],
+["chem","What is the lightest element?","Hydrogen","Helium","Lithium","Oxygen","Hydrogen has just one proton and is element number 1."],
+["chem","What is the name of the chart that organizes all known chemical elements?","Periodic table","Punnett square","Richter scale","Food web","Dmitri Mendeleev created an early version of the periodic table in 1869."],
+["chem","When a solid turns directly into a gas without becoming a liquid, it's called…","Sublimation","Condensation","Evaporation","Melting","Dry ice (solid carbon dioxide) sublimates at room temperature."],
+["chem","Lemon juice and vinegar are examples of…","Acids","Bases","Neutral substances","Metals","Acids taste sour and have a pH below 7."],
+["chem","What is the chemical name for table salt?","Sodium chloride","Potassium chloride","Calcium carbonate","Sodium bicarbonate","Table salt is NaCl. Sodium bicarbonate is baking soda."],
+["chem","Which element has the symbol Fe?","Iron","Fluorine","Francium","Fermium","Fe comes from the Latin ferrum."],
+["chem","Which of these is a noble gas?","Neon","Oxygen","Chlorine","Nitrogen","Noble gases (group 18) are very unreactive. Neon glows in signs."],
+["chem","Rust forms when iron reacts with…","Oxygen and water","Nitrogen","Carbon dioxide only","Helium","Rusting is a chemical change that produces iron oxide."],
+["chem","At what temperature does water boil at sea level?","100 °C","90 °C","212 °C","50 °C","Water boils at 100 °C (212 °F) at sea level."],
+["chem","Mixing baking soda and vinegar produces bubbles of which gas?","Carbon dioxide","Oxygen","Hydrogen","Chlorine","The acid-base reaction releases carbon dioxide gas."],
+["chem","A mixture in which you can see the different parts, like a salad, is called…","A heterogeneous mixture","A solution","A compound","An element","In a solution (homogeneous mixture) like salt water, you can't see the separate parts."],
+["chem","Which of these is a physical change, not a chemical change?","Ice melting","Wood burning","Iron rusting","Bread baking","Melting changes only the state; no new substance forms."],
+["chem","What does an element's atomic number tell you?","The number of protons","The number of neutrons","Its mass in grams","The number of molecules","Every atom of an element has the same number of protons."],
+
+["phys","What is the unit of force?","Newton","Joule","Watt","Pascal","Named after Isaac Newton. Joules measure energy and watts measure power."],
+["phys","Which scientist described three laws of motion and the law of universal gravitation?","Isaac Newton","Albert Einstein","Galileo Galilei","Nikola Tesla","Newton published these ideas in 1687."],
+["phys","About how fast does light travel?","300 000 km per second","300 km per second","3 000 km per second","30 000 km per second","Light could circle Earth about 7.5 times in one second."],
+["phys","During a storm you see lightning before you hear thunder. Why?","Light travels faster than sound","Sound travels faster than light","Thunder happens later","Your eyes are closer than your ears","Light is almost a million times faster than sound in air."],
+["phys","What is the unit of electric current?","Ampere","Volt","Ohm","Watt","Current is measured in amperes (amps); voltage in volts; resistance in ohms."],
+["phys","A material that lets electricity flow through it easily is called a(n)…","Conductor","Insulator","Absorber","Reflector","Most metals, like copper, are good conductors."],
+["phys","Which of these is the best electrical insulator?","Rubber","Copper","Aluminium","Silver","Rubber and plastic coat wires to keep electricity from escaping."],
+["phys","What kind of energy is stored in a stretched elastic band?","Elastic potential energy","Kinetic energy","Thermal energy","Nuclear energy","When released, the stored energy becomes kinetic energy."],
+["phys","The energy an object has because it is moving is called…","Kinetic energy","Potential energy","Chemical energy","Static energy","The faster or heavier an object, the more kinetic energy it has."],
+["phys","Sound cannot travel through…","A vacuum","Water","Steel","Air","Sound needs particles to vibrate, so it can't travel through empty space."],
+["phys","What happens when two north poles of magnets are brought together?","They repel each other","They attract each other","Nothing happens","They lose their magnetism","Like poles repel; opposite poles attract."],
+["phys","Which colour of visible light has the longest wavelength?","Red","Violet","Green","Blue","Red has the longest wavelength; violet has the shortest."],
+["phys","A straw looks bent in a glass of water. This bending of light is called…","Refraction","Reflection","Diffraction","Absorption","Light changes speed and direction as it passes from water to air."],
+["phys","What force pulls objects toward the centre of Earth?","Gravity","Friction","Magnetism","Tension","Gravity gives objects weight and keeps the Moon in orbit."],
+["phys","What force opposes motion when two surfaces rub together?","Friction","Gravity","Buoyancy","Lift","Friction is why a rolling ball eventually stops and why brakes work."],
+["phys","How do you calculate average speed?","Distance ÷ time","Time ÷ distance","Distance × time","Mass × acceleration","For example, 100 km in 2 h is 50 km/h."],
+["phys","What is the unit of energy?","Joule","Newton","Watt","Kelvin","A watt is one joule per second — that's power, not energy."],
+["phys","Which type of wave do doctors use to take pictures of bones?","X-rays","Radio waves","Microwaves","Infrared","X-rays pass through soft tissue but are blocked by dense bone."],
+["phys","Which device changes chemical energy into electrical energy?","Battery","Generator","Electric motor","Light bulb","A generator converts motion (mechanical energy) into electricity."],
+["phys","What does a prism do to white light?","Splits it into a spectrum of colours","Makes it brighter","Turns it into heat","Blocks it completely","Each colour bends a different amount, spreading white light into a rainbow."],
+
+["earth","Which planet is closest to the Sun?","Mercury","Venus","Mars","Earth","Mercury orbits the Sun in just 88 Earth days."],
+["earth","What is the largest planet in our solar system?","Jupiter","Saturn","Neptune","Earth","Jupiter is so big that more than 1 300 Earths could fit inside it."],
+["earth","Which planet is known as the Red Planet?","Mars","Venus","Jupiter","Mercury","Iron oxide (rust) in its soil makes Mars look red."],
+["earth","Which planet is famous for its large, bright rings?","Saturn","Mars","Mercury","Venus","All four giant planets have rings, but Saturn's are by far the most visible."],
+["earth","About how long does it take Earth to orbit the Sun once?","365 days","24 hours","30 days","7 days","That's why we add a leap day about every four years — an orbit takes about 365¼ days."],
+["earth","What causes day and night on Earth?","Earth spinning on its axis","Earth orbiting the Sun","The Moon blocking the Sun","The Sun moving around Earth","Earth rotates once about every 24 hours."],
+["earth","What causes Earth's seasons?","The tilt of Earth's axis","Earth's distance from the Sun","The phases of the Moon","Sunspots","Earth is tilted about 23.5°, so each hemisphere gets more direct sunlight at different times of year."],
+["earth","What is the name of our galaxy?","The Milky Way","Andromeda","Orion","The Whirlpool","Our solar system is in one of the Milky Way's spiral arms."],
+["earth","What type of rock forms when magma or lava cools and hardens?","Igneous","Sedimentary","Metamorphic","Fossilized","Granite and basalt are igneous rocks."],
+["earth","What type of rock forms when existing rock is changed by heat and pressure?","Metamorphic","Igneous","Sedimentary","Volcanic","Marble is metamorphic rock that formed from limestone."],
+["earth","Which scale is commonly used to describe the strength of earthquakes?","Richter scale","Beaufort scale","pH scale","Kelvin scale","Scientists now mostly use the moment magnitude scale, which works in a similar way."],
+["earth","What do we call molten rock while it is still underground?","Magma","Lava","Basalt","Obsidian","Once it erupts onto the surface it is called lava."],
+["earth","What is the thin, outermost solid layer of Earth called?","Crust","Mantle","Outer core","Inner core","The crust is only about 5–70 km thick."],
+["earth","The large, slowly moving pieces of Earth's crust are called…","Tectonic plates","Fault lines","Continents","Ridges","Plate movement causes earthquakes, volcanoes and mountain building."],
+["earth","What is a light-year?","The distance light travels in one year","The time it takes light to reach Earth","A year on another planet","A measure of a star's brightness","One light-year is about 9.5 trillion kilometres."],
+["earth","Which gas high in the atmosphere absorbs much of the Sun's harmful ultraviolet light?","Ozone","Carbon dioxide","Argon","Methane","The ozone layer sits in the stratosphere, about 15–35 km up."],
+["earth","In the water cycle, water vapour cooling to form clouds is called…","Condensation","Evaporation","Precipitation","Transpiration","You see the same thing when water droplets form on a cold glass."],
+["earth","Who was the first person to walk on the Moon?","Neil Armstrong","Buzz Aldrin","Yuri Gagarin","Chris Hadfield","Armstrong stepped onto the Moon on July 20, 1969."],
+["earth","Who was the first Canadian to command the International Space Station?","Chris Hadfield","Roberta Bondar","Marc Garneau","Julie Payette","Hadfield commanded the ISS in 2013. Garneau was the first Canadian in space."],
+["earth","What type of object is the Sun?","A star","A planet","A galaxy","A comet","The Sun is a medium-sized star, about 4.6 billion years old."],
+
+["body","What is the largest organ of the human body?","Skin","Liver","Brain","Lungs","Skin protects you, controls temperature and senses touch."],
+["body","How many bones are in the adult human body?","206","186","250","300","Babies are born with around 300 bones; many fuse together as they grow."],
+["body","How many chambers does the human heart have?","Four","Two","Three","Six","Two atria on top and two ventricles below."],
+["body","Which blood cells help fight infections?","White blood cells","Red blood cells","Platelets","Plasma","White blood cells are part of the immune system."],
+["body","Which blood cells carry oxygen around the body?","Red blood cells","White blood cells","Platelets","Nerve cells","Red blood cells are packed with hemoglobin, which binds to oxygen."],
+["body","What is the longest bone in the human body?","Femur","Humerus","Tibia","Pelvis","The femur is the thigh bone."],
+["body","In the lungs, oxygen enters the blood through tiny air sacs called…","Alveoli","Bronchi","Trachea","Capillaries","Your lungs contain hundreds of millions of alveoli."],
+["body","Which organ is the control centre of the nervous system?","Brain","Heart","Spinal cord","Stomach","The brain and spinal cord together make up the central nervous system."],
+["body","Where is the smallest bone in the human body?","In the ear","In the nose","In the toe","In the finger","The stapes, in the middle ear, is about 3 mm long."],
+["body","Which vitamin does your skin make when exposed to sunlight?","Vitamin D","Vitamin C","Vitamin A","Vitamin B12","Vitamin D helps your body absorb calcium for strong bones."],
+["body","What dome-shaped muscle below the lungs helps you breathe?","Diaphragm","Biceps","Abdominal muscle","Heart","When the diaphragm contracts, air is pulled into the lungs."],
+["body","Blood vessels that carry blood away from the heart are called…","Arteries","Veins","Capillaries","Nerves","Arteries carry blood away; veins carry blood back to the heart."],
+["body","What is the hardest substance in the human body?","Tooth enamel","Bone","Fingernails","Cartilage","Enamel covers the outside of your teeth."],
+["body","Which organs filter waste from the blood to make urine?","Kidneys","Liver","Stomach","Pancreas","You have two kidneys, each about the size of a fist."],
+["body","Where are most nutrients from food absorbed into the blood?","Small intestine","Stomach","Large intestine","Esophagus","The small intestine is about 6 m long and lined with tiny villi."],
+["body","What is the coloured part of the eye called?","Iris","Pupil","Retina","Cornea","The iris controls the size of the pupil to let in more or less light."],
+["body","What is the normal human body temperature?","About 37 °C","About 32 °C","About 40 °C","About 30 °C","A temperature well above 37 °C is a fever."],
+["body","Which of these joints is a ball-and-socket joint?","Hip","Knee","Elbow","Knuckle","Ball-and-socket joints (hip, shoulder) move in many directions; the knee and elbow are hinge joints."],
+["body","What protein in red blood cells carries oxygen?","Hemoglobin","Insulin","Keratin","Collagen","Hemoglobin contains iron, which gives blood its red colour."],
+["body","Which medicines kill bacteria but do not work against viruses?","Antibiotics","Vaccines","Antihistamines","Painkillers","That's why antibiotics don't cure a cold or the flu — both are caused by viruses."]
+];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+let cfg={teams:2,names:["Team 1","Team 2","Team 3","Team 4","Team 5","Team 6"],cats:Object.keys(CATS),count:20,timer:30};
+try{const s=JSON.parse(localStorage.getItem("sciTriviaCfg")||"null");if(s)cfg=Object.assign(cfg,s)}catch(e){}
+const save=()=>{try{localStorage.setItem("sciTriviaCfg",JSON.stringify(cfg))}catch(e){}};
+
+function chipRow(el,opts,cur,fn,label){
+  el.innerHTML=opts.map(o=>`<button class="chip" data-v="${o}" aria-pressed="${o===cur}">${label?label(o):o}</button>`).join("");
+  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const v=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;fn(v);renderSetup()};
+}
+function available(){return Q.filter(q=>cfg.cats.includes(q[0])).length}
+function renderSetup(){
+  chipRow($("teamCount"),[1,2,3,4,5,6],cfg.teams,v=>{readNames();cfg.teams=v},v=>v===1?"Solo":v);
+  $("teamNames").innerHTML=Array.from({length:cfg.teams},(_,i)=>`<input id="tn${i}" maxlength="24" aria-label="Team ${i+1} name" value="${esc(cfg.names[i]||("Team "+(i+1)))}">`).join("");
+  $("cats").innerHTML=Object.entries(CATS).map(([k,c])=>`<button class="chip cat-chip" style="--cc:${c.color}" data-k="${k}" aria-pressed="${cfg.cats.includes(k)}">${c.name}</button>`).join("");
+  const n=available();
+  $("catNote").textContent=n+" questions available in the selected categories.";
+  chipRow($("qCount"),[10,20,30,50,100],Math.min(cfg.count,100),v=>cfg.count=v,v=>v===100?"All":v);
+  chipRow($("timerOpt"),[0,15,30,60],cfg.timer,v=>cfg.timer=v,v=>v?v+" s":"No timer");
+  $("start").disabled=n===0;
+}
+function readNames(){for(let i=0;i<cfg.teams;i++){const el=$("tn"+i);if(el)cfg.names[i]=el.value.trim()||("Team "+(i+1))}}
+$("cats").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;readNames();const k=b.dataset.k;
+  cfg.cats=cfg.cats.includes(k)?cfg.cats.filter(x=>x!==k):[...cfg.cats,k];renderSetup()};
+
+let game=null,tick=null;
+function show(id){["setup","game","end"].forEach(s=>$(s).classList.toggle("hidden",s!==id));$("quit").classList.toggle("hidden",id!=="game");window.scrollTo(0,0)}
+
+$("start").onclick=()=>{
+  readNames();save();
+  const pool=shuffle(Q.filter(q=>cfg.cats.includes(q[0])));
+  const qs=pool.slice(0,Math.min(cfg.count,pool.length));
+  game={qs,i:0,turn:0,scores:Array(cfg.teams).fill(0),names:cfg.names.slice(0,cfg.teams),done:false,right:0};
+  show("game");ask();
+};
+
+function renderScores(){
+  $("scores").innerHTML=game.names.map((n,i)=>`<div class="team ${i===game.turn&&game.names.length>1?"on":""}"><span class="nm">${esc(n)}</span><span class="pt">${game.scores[i]}</span></div>`).join("");
+}
+function ask(){
+  const q=game.qs[game.i],c=CATS[q[0]];
+  game.done=false;game.opts=shuffle([q[2],q[3],q[4],q[5]]);
+  $("count").textContent=`Question ${game.i+1} of ${game.qs.length}`;
+  $("prog").style.width=(game.i/game.qs.length*100)+"%";
+  $("tile").style.setProperty("--cc",c.color);
+  $("tileN").textContent=game.i+1;$("tileSym").textContent=c.sym;$("tileCat").textContent=c.name;
+  $("turn").textContent=game.names.length>1?`${game.names[game.turn]}, it's your turn`:"";
+  $("q").textContent=q[1];
+  $("answers").innerHTML=game.opts.map((o,k)=>`<button class="ans" data-k="${k}"><b>${"ABCD"[k]}</b><span>${esc(o)}</span></button>`).join("");
+  $("reveal").classList.add("hidden");$("ctrl").classList.remove("hidden");
+  renderScores();startTimer();
+}
+function startTimer(){
+  clearInterval(tick);const t=$("timer");
+  if(!cfg.timer){t.classList.add("hidden");$("pause").classList.add("hidden");return}
+  t.classList.remove("hidden","low");$("pause").classList.remove("hidden");$("pause").textContent="Pause timer";
+  game.left=cfg.timer*10;game.paused=false;$("timerBar").style.width="100%";
+  tick=setInterval(()=>{if(game.paused)return;game.left--;
+    $("timerBar").style.width=(game.left/(cfg.timer*10)*100)+"%";
+    t.classList.toggle("low",game.left<=50);
+    if(game.left<=0){clearInterval(tick);answer(-1,true)}},100);
+}
+function answer(k,timeout){
+  if(game.done)return;game.done=true;clearInterval(tick);
+  const q=game.qs[game.i],ci=game.opts.indexOf(q[2]),ok=k===ci;
+  [...$("answers").children].forEach((b,j)=>{b.disabled=true;
+    if(j===ci)b.classList.add("right");else if(j===k)b.classList.add("wrong");else b.classList.add("dim")});
+  if(ok){game.scores[game.turn]++;game.right++}
+  const who=game.names.length>1?game.names[game.turn]+" ":"";
+  $("verdict").textContent=ok?`Correct! +1 ${who?"for "+game.names[game.turn]:""}`:(timeout?"Time's up!":(k<0?"Answer:":"Not quite."))+` The answer is ${q[2]}.`;
+  $("verdict").style.color=ok?"var(--good)":"var(--bad)";
+  $("explain").textContent=q[6];
+  $("next").textContent=game.i+1<game.qs.length?"Next question":"See final scores";
+  $("reveal").classList.remove("hidden");$("ctrl").classList.add("hidden");
+  renderScores();$("next").focus({preventScroll:true});
+}
+function next(){
+  if(!game||!game.done)return;
+  game.i++;game.turn=(game.turn+1)%game.names.length;
+  if(game.i>=game.qs.length)return finish();
+  ask();
+}
+function finish(){
+  clearInterval(tick);
+  const rank=game.names.map((n,i)=>({n,s:game.scores[i]})).sort((a,b)=>b.s-a.s);
+  const top=rank.filter(r=>r.s===rank[0].s);
+  const total=game.i;
+  if(game.names.length===1){$("winner").textContent=`You scored ${rank[0].s} out of ${total}!`;$("endSub").textContent=total?Math.round(rank[0].s/total*100)+"% correct":""}
+  else{$("winner").textContent=top.length>1?"It's a tie!":`${rank[0].n} wins!`;$("endSub").textContent=`${total} questions played`}
+  $("podium").innerHTML=rank.map(r=>`<li><span>${esc(r.n)}</span><span>${r.s}</span></li>`).join("");
+  show("end");
+}
+$("answers").onclick=e=>{const b=e.target.closest(".ans");if(b)answer(+b.dataset.k)};
+$("next").onclick=next;
+$("skip").onclick=()=>answer(-1,false);
+$("pause").onclick=()=>{if(!game)return;game.paused=!game.paused;$("pause").textContent=game.paused?"Resume timer":"Pause timer"};
+$("quit").onclick=()=>{if(game){game.i=Math.max(game.i+(game.done?1:0),0);finish()}};
+$("again").onclick=()=>{game=null;renderSetup();show("setup")};
+document.addEventListener("keydown",e=>{
+  if($("game").classList.contains("hidden")||e.target.tagName==="INPUT")return;
+  const k=e.key.toLowerCase(),m={"1":0,"2":1,"3":2,"4":3,a:0,b:1,c:2,d:3};
+  if(!game.done&&k in m){e.preventDefault();answer(m[k])}
+  else if(game.done&&(k==="enter"||k==="arrowright"||k===" ")){e.preventDefault();next()}
+});
+renderSetup();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

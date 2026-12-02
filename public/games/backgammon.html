@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backgammon</title>
+<style>
+  :root { --bg:#f4f1ea; --ink:#2b2622; --muted:#7a7068; --accent:#2f6f4f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1600px; margin: 0 auto; padding: 8px 12px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+  h1 { font-size: 22px; margin:0; font-weight:700; letter-spacing:.3px; }
+  .score { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; font-size:15px; }
+  .player { display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:8px; border:2px solid transparent; }
+  .player.active { border-color: var(--accent); background:#fff; }
+  .swatch { width:18px; height:18px; border-radius:50%; border:1.5px solid #333; }
+  .swatch.w { background:#f7f3e8; } .swatch.b { background:#3a2f2a; }
+  .player input { width:90px; border:none; border-bottom:1px dashed #aaa; background:transparent; font:inherit; font-weight:600; color:inherit; }
+  .player .who { display:flex; flex-direction:column; line-height:1.2; }
+  .player .pips { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .player .pts small { font-size:13px; font-weight:500; color:var(--muted); }
+  .player .pts { font-weight:700; font-size:18px; white-space:nowrap; text-align:right; }
+  svg { width:100%; height:auto; display:block; user-select:none; touch-action:manipulation; }
+  .hit { cursor:pointer; }
+  .rotate-hint { text-align:center; color:var(--muted); font-size:13px; margin:6px 0 0; }
+  .rotate-hint[hidden] { display:none; }
+  /* Short screens (phones in landscape): tighten everything around the board */
+  @media (max-height: 560px) {
+    .wrap { padding:4px 8px; }
+    header { margin-bottom:2px !important; gap:6px !important; }
+    h1 { font-size:16px; }
+    .player { padding:2px 6px; gap:6px; }
+    .player input { font-size:13px; width:72px; }
+    .player .pts { font-size:14px; }
+    .swatch { width:14px; height:14px; }
+    .icon-btn { width:30px; height:30px; }
+    .bar { margin-top:2px !important; gap:6px !important; }
+    #status { font-size:13px; min-height:0; }
+    .btns button { font-size:13px; padding:5px 10px; }
+  }
+  /* Side layout for phones held sideways (set by fit()) */
+  body.side .wrap { display:grid; grid-template-columns:auto 190px; grid-template-rows:auto 1fr; grid-template-areas:"stage header" "stage bar"; column-gap:12px; padding:6px 8px; max-width:none; }
+  body.side header { grid-area:header; flex-direction:column; align-items:stretch; margin:0 !important; gap:4px !important; width:190px; }
+  body.side .stage { grid-area:stage; margin:0; align-self:center; }
+  body.side .bar { grid-area:bar; flex-direction:column; align-items:stretch; justify-content:flex-start; margin:6px 0 0 !important; gap:8px !important; }
+  body.side .score { flex-direction:column; align-items:stretch; gap:2px; }
+  body.side .player { padding:3px 6px; }
+  body.side .icon-btn { position:absolute; top:6px; right:8px; }
+  body.side h1 { font-size:16px; }
+  body.side #status { font-size:13px; }
+  body.side .btns { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  body.side .btns button { font-size:13px; padding:6px 4px; }
+  body.side .btns button[hidden] { display:none; }
+  body.side .rotate-hint { display:none; }
+  /* Small boards: keep the windows over the board big enough to read and tap */
+  body.small-board .board-card { min-width:0; padding:10px 12px; }
+  body.small-board .board-card h2 { font-size:16px; margin:2px 0 8px; }
+  body.small-board .board-card .sub { font-size:13px; margin-bottom:8px; }
+  body.small-board .big { font-size:15px; padding:8px 16px; }
+  body.small-board .opendice svg { width:52px; height:52px; }
+  body.small-board .opendice { gap:12px; }
+  body.small-board .seg button { padding:6px 10px; font-size:13px; }
+  body.small-board .turn-card { left:50% !important; width:auto; max-width:90%; min-width:240px; }
+  body.small-board .turn-card .tc-btns .big, body.small-board .nomove .big { font-size:14px; padding:8px 10px; }
+  body.small-board .turn-card h2 { font-size:15px; }
+  body.small-board .nomove { width:auto; }
+  /* Narrow screens (phones upright) */
+  @media (max-width: 600px) {
+    .wrap { padding:6px 8px; }
+    h1 { font-size:18px; }
+    #status { font-size:14px; }
+    .btns button { font-size:14px; padding:6px 12px; }
+  }
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:6px; }
+  #status { font-size:16px; min-height:24px; }
+  #status .msg { color:#6b5a48; margin-left:8px; font-size:14px; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; }
+  button { font:inherit; font-size:15px; padding:8px 16px; border-radius:8px; border:1.5px solid #555; background:#fff; color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:hover { filter:brightness(.95); }
+  button:disabled { opacity:.4; cursor:default; filter:none; }
+  button[hidden] { display:none; }
+  html { background:var(--bg); }
+  .icon-btn { width:36px; height:36px; padding:0; display:grid; place-items:center; border:1.5px solid #c9bfb0; border-radius:8px; background:transparent; color:var(--muted); align-self:center; }
+  .icon-btn:hover { color:var(--ink); border-color:#8a7f72; filter:none; }
+  .icon-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .stage { position:relative; margin:0 auto; max-width:100%; }
+  .board-card { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#fff; border-radius:14px; padding:22px 28px; text-align:center; box-shadow:0 12px 36px rgba(0,0,0,.3); min-width:300px; max-width:92%; }
+  .board-card[hidden], .board-card [hidden] { display:none; }
+  .seg { display:inline-flex; border:1.5px solid #555; border-radius:9px; overflow:hidden; margin:0 0 12px; }
+  .seg button { border:0; border-radius:0; padding:7px 14px; font-size:14px; background:#fff; color:var(--ink); }
+  .seg button + button { border-left:1.5px solid #555; }
+  .seg button.on { background:var(--ink); color:#fff; }
+  .thinking { font-style:italic; color:#d8cfc4; margin:4px 0 0; }
+  .board-card h2 { margin:6px 0 14px; font-size:26px; display:flex; align-items:center; justify-content:center; gap:10px; }
+  .board-card .sub { margin:0 0 14px; color:#555; font-size:15px; }
+  .turn-card { padding:12px 14px 12px; min-width:0; width:calc(4 * 70 / 1090 * 100%); }  /* 4 points wide */
+  .turn-card h2 { margin:0 0 10px; font-size:clamp(14px, 1.8vw, 20px); gap:8px; }
+  .turn-card .bigswatch { width:20px; height:20px; }
+  .turn-card.dark { background:#2b2320; color:#fff; box-shadow:0 12px 36px rgba(0,0,0,.45); }
+  .turn-card.dark .bigswatch { border-color:#fff; }
+  .turn-card.dark #tcDouble { background:transparent; color:#fff; border-color:#fff; }
+  .turn-card.dark .tc-note { color:#d8cfc4; }
+  .nomove { width:calc(5 * 70 / 1090 * 100%); border:4px solid #c0392b; transform:translate(-50%, 0); }
+  .nomove h2 { color:#c0392b; font-size:clamp(16px, 2.2vw, 24px); }
+  .nomove .sub { margin:0 0 12px; font-size:clamp(12px, 1.4vw, 15px); }
+  .nomove .big { width:100%; font-size:clamp(13px, 1.6vw, 18px); padding:10px 6px; }
+  .nomove.dark { background:#2b2320; color:#fff; }
+  .nomove.dark h2 { color:#ff7b6b; }
+  .nomove.dark .sub { color:#e6ddd2; }
+  .oc-q { margin:-4px 0 10px; font-size:clamp(11px, 1.3vw, 14px); }
+  .turn-card.dark #ocDecline { background:transparent; color:#fff; border-color:#fff; }
+  .turn-card.dark .oc-q { color:#d8cfc4; }
+  .tc-btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .tc-btns .big { width:100%; min-width:0; font-size:clamp(12px, 1.5vw, 16px); padding:10px 6px; white-space:nowrap; }
+  .tc-btns:has(#tcDouble[hidden]) { grid-template-columns:1fr; }
+  .tc-note { margin:10px 0 0; font-size:13px; }
+  .tc-note:empty { display:none; }
+  .big { font-size:20px; padding:12px 30px; border-radius:10px; }
+  .opendice { display:flex; gap:28px; justify-content:center; margin:4px 0 8px; }
+  .opendice figure { margin:0; padding:10px 12px 6px; border-radius:12px; border:3px solid transparent; transition:opacity .3s; }
+  .opendice figure.win { border-color:#2f9e5f; background:#eef8f1; }
+  .opendice figure.lose { opacity:.45; }
+  .opendice svg { width:84px; height:84px; }
+  .opendice figcaption { margin-top:6px; font-weight:700; font-size:16px; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .bigswatch { width:26px; height:26px; border-radius:50%; border:2px solid #333; display:inline-block; }
+  .tag { display:inline-block; width:14px; height:14px; border-radius:50%; border:1.5px solid #333; vertical-align:-2px; margin-right:6px; }
+  @keyframes tumble { 0%{transform:rotate(-30deg) scale(.6);opacity:0} 100%{transform:none;opacity:1} }
+  .opendice svg.roll { animation:tumble .45s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .opendice svg.roll { animation:none; } }
+  .help-card { max-width:620px; width:92%; text-align:left; max-height:90vh; overflow:auto; }
+  .help-card p { font-size:14px; line-height:1.5; color:#444; margin:0 0 10px; }
+  .help-card .close { display:block; margin:14px auto 0; }
+  .overlay { position:absolute; left:0; right:0; top:0; height:var(--fitH, 100vh); background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; }
+  .overlay[hidden] { display:none; }
+  .card { background:#fff; border-radius:12px; padding:24px 28px; max-width:360px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  .card h2 { margin:0 0 8px; font-size:22px; }
+  .card p { margin:0 0 18px; color:#555; }
+</style>
+<style>#sfxBtn{position:fixed;right:12px;bottom:12px;z-index:9999;width:44px;height:44px;border-radius:50%;border:0;background:rgba(20,24,32,.72);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;box-shadow:0 4px 12px rgba(0,0,0,.25)}#sfxBtn:hover{background:rgba(20,24,32,.9)}#sfxBtn:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}</style>
+<script>
+/* Simple sound effects (Web Audio, no files). Toggle with the speaker button, bottom right. */
+window.SFX=(()=>{let ctx=null,muted=false;try{muted=localStorage.getItem('sfx-muted')==='1'}catch(e){}
+const ac=()=>{try{if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ctx=new A()}if(ctx.state==='suspended')ctx.resume();return ctx}catch(e){return null}};
+['pointerdown','keydown'].forEach(t=>addEventListener(t,()=>{if(!muted)ac()},{capture:true,passive:true}));
+function tone(f,d,o={}){if(muted)return;const c=ac();if(!c)return;try{const t=c.currentTime+(o.at||0),osc=c.createOscillator(),g=c.createGain();osc.type=o.type||'sine';osc.frequency.setValueAtTime(f,t);if(o.to)osc.frequency.exponentialRampToValueAtTime(o.to,t+d);const v=o.vol==null?.18:o.vol;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);osc.connect(g).connect(c.destination);osc.start(t);osc.stop(t+d+.03)}catch(e){}}
+function noise(d,o={}){if(muted)return;const c=ac();if(!c)return;try{const t=c.currentTime+(o.at||0),n=Math.ceil(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),ch=b.getChannelData(0);for(let i=0;i<n;i++)ch[i]=Math.random()*2-1;const s=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();s.buffer=b;fl.type=o.filter||'lowpass';fl.frequency.setValueAtTime(o.freq||1500,t);if(o.to)fl.frequency.exponentialRampToValueAtTime(o.to,t+d);const v=o.vol==null?.3:o.vol;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(fl).connect(g).connect(c.destination);s.start(t);s.stop(t+d+.03)}catch(e){}}
+const seq=(notes,step,o={})=>notes.forEach((f,i)=>f&&tone(f,o.d||step*1.6,{...o,at:(o.at||0)+i*step}));
+const P={
+ click:()=>tone(900,.04,{type:'square',vol:.05}),
+ tap:()=>tone(520,.07,{type:'triangle',vol:.14}),
+ select:()=>tone(660,.08,{type:'triangle',vol:.13,to:880}),
+ place:()=>{tone(220,.09,{type:'triangle',vol:.22,to:140});noise(.05,{freq:2500,vol:.12})},
+ capture:()=>{noise(.12,{freq:3000,to:600,vol:.3});tone(180,.12,{type:'triangle',vol:.2,to:90})},
+ correct:()=>seq([660,880],.09,{type:'triangle',vol:.16}),
+ wrong:()=>tone(220,.28,{type:'sawtooth',vol:.08,to:150}),
+ splash:()=>noise(.35,{freq:1800,to:300,vol:.28}),
+ hit:()=>{noise(.45,{freq:900,to:120,vol:.45});tone(110,.4,{vol:.35,to:45})},
+ sink:()=>{noise(.9,{freq:700,to:80,vol:.45});seq([392,330,262,196],.14,{type:'sawtooth',vol:.06})},
+ boom:()=>{noise(.8,{freq:1200,to:60,vol:.55});tone(90,.7,{vol:.4,to:30})},
+ win:()=>seq([523,659,784,1047],.11,{type:'triangle',vol:.16,d:.22}),
+ lose:()=>seq([392,330,262],.18,{type:'triangle',vol:.14,d:.3}),
+ flag:()=>tone(1200,.06,{type:'square',vol:.05,to:1600}),
+ unflag:()=>tone(1400,.06,{type:'square',vol:.05,to:900}),
+ dice:()=>{[0,.07,.15,.21,.3,.36].forEach((a,i)=>{const at=a+Math.random()*.03;noise(.05,{freq:600+Math.random()*400,filter:'bandpass',vol:.5-i*.05,at});tone(130+Math.random()*60,.06,{type:'triangle',vol:.18-i*.02,at})})},
+ check:()=>seq([880,880],.12,{type:'square',vol:.06,d:.08}),
+ start:()=>seq([440,660],.08,{type:'triangle',vol:.13}),
+ build:()=>{tone(300,.08,{type:'square',vol:.07});tone(450,.1,{type:'square',vol:.07,at:.08})},
+ coin:()=>seq([988,1319],.07,{type:'square',vol:.07,d:.12})
+};
+let btn;function sync(){if(btn){btn.textContent=muted?'🔇':'🔊';btn.setAttribute('aria-label',muted?'Sound off. Turn sound on':'Sound on. Turn sound off');btn.title=muted?'Sound off':'Sound on'}}
+function mount(){btn=document.createElement('button');btn.id='sfxBtn';btn.type='button';btn.addEventListener('click',e=>{e.stopPropagation();muted=!muted;try{localStorage.setItem('sfx-muted',muted?'1':'0')}catch(_){}sync();if(!muted)P.tap()});btn.addEventListener('keydown',e=>e.stopPropagation());document.body.appendChild(btn);sync()}
+document.readyState==='loading'?document.addEventListener('DOMContentLoaded',mount):mount();
+return Object.assign({tone,noise},P);})();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Backgammon</h1>
+    <div class="score">
+      <div class="player" id="p1box"><span class="swatch w"></span><span class="who"><input id="name1" value="White" maxlength="14" aria-label="White player name"><span class="pips" title="Pips remaining">Pips: <span id="pips1">167</span></span></span><span class="pts" title="Match score"><small>Score</small> <span id="score1">0</span></span></div>
+      <div class="player" id="p2box"><span class="swatch b"></span><span class="who"><input id="name2" value="Black" maxlength="14" aria-label="Black player name"><span class="pips" title="Pips remaining">Pips: <span id="pips2">167</span></span></span><span class="pts" title="Match score"><small>Score</small> <span id="score2">0</span></span></div>
+      <button class="icon-btn" id="btnFull" title="Full screen" aria-label="Full screen" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path class="ic-enter" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
+          <path class="ic-exit" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" style="display:none"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="stage">
+    <svg id="board" viewBox="0 -24 1090 688" aria-label="Backgammon board"></svg>
+    <div class="board-card" id="startCard">
+      <div id="scIdle">
+        <div class="seg" role="radiogroup" aria-label="Opponent">
+          <button role="radio" data-opp="human" aria-checked="true" class="on">Two players</button>
+          <button role="radio" data-opp="cpu" aria-checked="false">Vs computer</button>
+        </div>
+        <p class="sub" id="scIdleText">Two players, one screen.</p>
+        <button class="primary big" id="btnStart">Start game</button>
+      </div>
+      <div id="scRoll" hidden>
+        <p class="sub">Opening roll: higher die goes first</p>
+        <div class="opendice">
+          <figure id="odW"><svg viewBox="0 0 100 100" id="odWdie"></svg><figcaption><span class="tag" style="background:#f7f3e8"></span><span id="odWname">White</span></figcaption></figure>
+          <figure id="odB"><svg viewBox="0 0 100 100" id="odBdie"></svg><figcaption><span class="tag" style="background:#3a2f2a"></span><span id="odBname">Black</span></figcaption></figure>
+        </div>
+        <h2 id="scWho"></h2>
+        <button class="primary big" id="btnGo"></button>
+      </div>
+    </div>
+    <div class="board-card turn-card nomove" id="noMoveCard" hidden>
+      <h2>No move possible</h2>
+      <p class="sub" id="nmWhy"></p>
+      <button class="primary big" id="nmEnd">End turn</button>
+    </div>
+    <div class="board-card turn-card" id="offerCard" hidden>
+      <h2 id="ocWho"></h2>
+      <p class="sub oc-q" id="ocQ"></p>
+      <div class="tc-btns">
+        <button class="primary big" id="ocAccept">Accept</button>
+        <button class="big" id="ocDecline">Decline</button>
+      </div>
+    </div>
+    <div class="board-card turn-card" id="turnCard" hidden>
+      <h2 id="tcWho"></h2>
+      <div class="tc-btns">
+        <button class="primary big" id="tcRoll">Roll</button>
+        <button class="big" id="tcDouble">Double</button>
+      </div>
+      <p class="sub tc-note" id="tcNote"></p>
+    </div>
+  </div>
+
+  <p class="rotate-hint" id="rotateHint" hidden>Turn your device sideways for a bigger board.</p>
+
+  <div class="bar">
+    <div id="status"></div>
+    <div class="btns">
+      <button id="btnRoll" class="primary">Roll</button>
+      <button id="btnDouble">Double</button>
+      <button id="btnAccept" class="primary">Accept</button>
+      <button id="btnDecline">Decline</button>
+      <button id="btnUndo">Undo</button>
+      <button id="btnEnd" class="primary">End turn</button>
+      <button id="btnHelp">How to play</button>
+      <button id="btnNew">New match</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="overlay" id="helpBox" hidden>
+  <div class="card help-card">
+    <h2>How to play</h2>
+    <p>White's home board is at the bottom right and Black's is at the top right. White moves counter-clockwise (across the top, then along the bottom to its home); Black moves the opposite way. Click a checker to select it: every spot it can reach turns green (a dashed outline means the move uses both dice). Click a green spot to move there. Double-click a checker to move it by the first die, or by the second die if the first can't be used. To bear off, click the green tray on the right. Undo takes back moves one at a time, even after your turn has ended, until the next player rolls.</p>
+    <p><b>Playing the computer:</b> choose <i>Vs computer</i> on the start card (or after New match). You play White; the computer plays Black. It tries every legal way to play each roll and picks the position it likes best, answers your doubles based on the race, and may double you when it is well ahead. You can undo your last move for a second or so before it starts its turn.</p>
+    <p><b>Pips:</b> the number beside each name is that player's pip count, the total number of spaces their checkers still have to travel to bear off. Lower is better; it shows who is ahead in the race.</p>
+    <p><b>Doubling cube:</b> before rolling, the player whose turn it is may double (if the cube is in the middle or on their side). The opponent either accepts (the stake doubles and they take the cube) or declines (they lose the current stake). A gammon (loser has borne off no checkers) counts double; a backgammon (also has a checker on the bar or in the winner's home board) counts triple.</p>
+    <p>Game logic is built on <a href="https://github.com/mrlhumphreys/jbackgammon">jbackgammon</a> by Mark Humphreys (MIT License).</p>
+    <button class="primary close" id="helpClose">Close</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="card">
+    <h2 id="ovTitle"></h2>
+    <p id="ovText"></p>
+    <button class="primary" id="ovNext">Next game</button>
+  </div>
+</div>
+
+<script>
+/* jbackgammon v1.2.5 — Copyright (c) Mark Humphreys — MIT License
+   https://github.com/mrlhumphreys/jbackgammon (bundled with its dependency @mrlhumphreys/jboardgame, MIT) */
+(()=>{var a=(t,e)=>()=>{try{return e||t((e={exports:{}}).exports,e),e.exports}catch(n){throw e=0,n}};var ue=a(q=>{"use strict";Object.defineProperty(q,"__esModule",{value:!0});q.default=void 0;var je=function(t){return typeof t<"u"&&t!==null},Ie=je;q.default=Ie});var oe=a(R=>{"use strict";Object.defineProperty(R,"__esModule",{value:!0});R.default=void 0;var Y=class{constructor(e){this.playerNumber=e.player_number,this.name=e.name,this.resigned=e.resigned}asJson(){return{player_number:this.playerNumber,name:this.name,resigned:this.resigned}}},Ke=Y;R.default=Ke});var le=a(s=>{"use strict";Object.defineProperty(s,"__esModule",{value:!0});s.asJson=s.winner=s.buildNotification=s.buildLastAction=s.buildPlayers=void 0;var Z=ae(ue()),Fe=ae(oe());function ae(t){return t&&t.__esModule?t:{default:t}}var He=function(t){return t.map(function(e){return new Fe.default(e)})};s.buildPlayers=He;var Ge=function(t){return(0,Z.default)(t)?t:null};s.buildLastAction=Ge;var se=function(t,e){return t.players.filter(n=>n.playerNumber===e)[0]},Ce=function(t){return`${se(t,t.gameState.currentPlayerNumber).name} to move`},Ue=function(t){return`${se(t,t.winner).name} wins`},Ve=function(t){return(0,Z.default)(t.winner)?Ue(t):Ce(t)},ze=function(t,e){return(0,Z.default)(e)?e:Ve(t)};s.buildNotification=ze;var $e=function(t){return t.players.some(function(n){return n.resigned})?t.players.filter(function(n){return!n.resigned})[0].playerNumber:t.gameState.winner};s.winner=$e;var We=function(t){return{id:t.id,game_state:t.gameState.asJson,players:t.players.map(function(e){return e.asJson()}),last_action:t.lastAction,notification:t.notification}};s.asJson=We});var fe=a(y=>{"use strict";Object.defineProperty(y,"__esModule",{value:!0});Object.defineProperty(y,"buildPlayers",{enumerable:!0,get:function(){return d.buildPlayers}});Object.defineProperty(y,"buildLastAction",{enumerable:!0,get:function(){return d.buildLastAction}});Object.defineProperty(y,"buildNotification",{enumerable:!0,get:function(){return d.buildNotification}});Object.defineProperty(y,"winner",{enumerable:!0,get:function(){return d.winner}});Object.defineProperty(y,"asJson",{enumerable:!0,get:function(){return d.asJson}});var d=le()});var f=a(D=>{"use strict";Object.defineProperty(D,"__esModule",{value:!0});D.exists=void 0;var Qe=function(e){return typeof e<"u"&&e!==null};D.exists=Qe});var ye=a(E=>{"use strict";Object.defineProperty(E,"__esModule",{value:!0});E.default=void 0;var Xe=f();function b(t){"@babel/helpers - typeof";return b=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},b(t)}function Ye(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function ce(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,et(r.key),r)}}function Ze(t,e,n){return e&&ce(t.prototype,e),n&&ce(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function et(t){var e=tt(t,"string");return b(e)==="symbol"?e:String(e)}function tt(t,e){if(b(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(b(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var nt=(function(){function t(e){Ye(this,t),this.id=e.id,this.number=e.number,this.used=(0,Xe.exists)(e.used)?e.used:!1}return Ze(t,[{key:"asJson",get:function(){return{id:this.id,number:this.number,used:this.used}}},{key:"use",value:function(){return this.used=!0,!0}},{key:"roll",value:function(){return this.number=Math.ceil(Math.random()*6),!0}}]),t})(),rt=nt;E.default=rt});var he=a(A=>{"use strict";Object.defineProperty(A,"__esModule",{value:!0});A.default=void 0;var it=f(),x=ut(ye());function ut(t){return t&&t.__esModule?t:{default:t}}function v(t){"@babel/helpers - typeof";return v=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},v(t)}function ot(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function me(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,st(r.key),r)}}function at(t,e,n){return e&&me(t.prototype,e),n&&me(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function st(t){var e=lt(t,"string");return v(e)==="symbol"?e:String(e)}function lt(t,e){if(v(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(v(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var ft=(function(){function t(e){ot(this,t),this.dice=e.map(function(n){return new x.default(n)})}return at(t,[{key:"asJson",get:function(){return this.dice.map(function(n){return n.asJson})}},{key:"length",get:function(){return this.dice.length}},{key:"filter",value:function(n){return new t(this.dice.filter(n))}},{key:"map",value:function(n){return this.dice.map(n)}},{key:"none",value:function(n){return(0,it.exists)(n)?this.filter(n).none():this.dice.length===0}},{key:"unused",get:function(){return this.filter(function(n){return!n.used})}},{key:"findByNumber",value:function(n){return this.dice.filter(function(r){return r.number===n})[0]}},{key:"highestUnused",value:function(n){return Math.max.apply(null,this.dice.map(function(r){return!r.used&&r.number}))}},{key:"equalTo",value:function(n){return this.filter(function(r){return r.number===n})}},{key:"greaterThanOrEqualTo",value:function(n){return this.filter(function(r){return r.number>=n})}},{key:"use",value:function(n){return this.dice.filter(function(r){return!r.used&&r.number===n})[0].use(),!0}},{key:"roll",value:function(){var n=arguments.length>0&&arguments[0]!==void 0?arguments[0]:!0;if(this.dice.forEach(function(i){i.roll()}),this.dice[0].number===this.dice[1].number)if(n){var r=this.dice.map(function(i){return new x.default({id:i.id+2,number:i.number})});this.dice=this.dice.concat(r)}else this.roll(n);return!0}},{key:"clear",value:function(){return this.dice=[new x.default({id:1,number:null,used:!1}),new x.default({id:2,number:null,used:!1})],!0}}]),t})(),ct=ft;A.default=ct});var ee=a(L=>{"use strict";Object.defineProperty(L,"__esModule",{value:!0});L.default=void 0;function p(t){"@babel/helpers - typeof";return p=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},p(t)}function yt(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function de(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,ht(r.key),r)}}function mt(t,e,n){return e&&de(t.prototype,e),n&&de(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function ht(t){var e=dt(t,"string");return p(e)==="symbol"?e:String(e)}function dt(t,e){if(p(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(p(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var bt=(function(){function t(e){yt(this,t),this.id=e.id,this.playerNumber=e.player_number}return mt(t,[{key:"asJson",get:function(){return{id:this.id,player_number:this.playerNumber}}}]),t})(),vt=bt;L.default=vt});var te=a(J=>{"use strict";Object.defineProperty(J,"__esModule",{value:!0});J.default=void 0;var pt=f(),_t=gt(ee());function gt(t){return t&&t.__esModule?t:{default:t}}function _(t){"@babel/helpers - typeof";return _=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},_(t)}function Pt(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function be(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,kt(r.key),r)}}function wt(t,e,n){return e&&be(t.prototype,e),n&&be(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function kt(t){var e=St(t,"string");return _(e)==="symbol"?e:String(e)}function St(t,e){if(_(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(_(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var Ot=(function(){function t(e){Pt(this,t),this.pieces=e.pieces.map(function(n){return new _t.default(n)}),this.selected=(0,pt.exists)(e.selected)?e.selected:!1}return wt(t,[{key:"asJson",get:function(){return{pieces:this.pieces.map(function(n){return n.asJson}),selected:this.selected}}},{key:"piecesOwnedByPlayer",value:function(n){return this.pieces.filter(function(r){return r.playerNumber===n})}},{key:"push",value:function(n){return this.pieces.push(n),!0}}]),t})(),Nt=Ot;J.default=Nt});var pe=a(I=>{"use strict";function m(t){"@babel/helpers - typeof";return m=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},m(t)}Object.defineProperty(I,"__esModule",{value:!0});I.default=void 0;var Bt=Mt(te());function Mt(t){return t&&t.__esModule?t:{default:t}}function Tt(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function ve(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,Rt(r.key),r)}}function qt(t,e,n){return e&&ve(t.prototype,e),n&&ve(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function Rt(t){var e=Dt(t,"string");return m(e)==="symbol"?e:String(e)}function Dt(t,e){if(m(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(m(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}function Et(t,e){if(typeof e!="function"&&e!==null)throw new TypeError("Super expression must either be null or a function");t.prototype=Object.create(e&&e.prototype,{constructor:{value:t,writable:!0,configurable:!0}}),Object.defineProperty(t,"prototype",{writable:!1}),e&&ne(t,e)}function ne(t,e){return ne=Object.setPrototypeOf?Object.setPrototypeOf.bind():function(r,i){return r.__proto__=i,r},ne(t,e)}function xt(t){var e=Jt();return function(){var r=j(t),i;if(e){var u=j(this).constructor;i=Reflect.construct(r,arguments,u)}else i=r.apply(this,arguments);return At(this,i)}}function At(t,e){if(e&&(m(e)==="object"||typeof e=="function"))return e;if(e!==void 0)throw new TypeError("Derived constructors may only return object or undefined");return Lt(t)}function Lt(t){if(t===void 0)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return t}function Jt(){if(typeof Reflect>"u"||!Reflect.construct||Reflect.construct.sham)return!1;if(typeof Proxy=="function")return!0;try{return Boolean.prototype.valueOf.call(Reflect.construct(Boolean,[],function(){})),!0}catch{return!1}}function j(t){return j=Object.setPrototypeOf?Object.getPrototypeOf.bind():function(n){return n.__proto__||Object.getPrototypeOf(n)},j(t)}var jt=(function(t){Et(n,t);var e=xt(n);function n(r){var i;return Tt(this,n),i=e.call(this,r),i.constructorName="Bar",i.number="bar",i}return qt(n,[{key:"hasPiecesOwnedByPlayer",value:function(i){return this.pieces.some(function(u){return u.playerNumber===i})}},{key:"noPiecesOwnedByPlayer",value:function(i){return!this.hasPiecesOwnedByPlayer(i)}},{key:"select",value:function(){return this.selected=!0,!0}},{key:"deselect",value:function(){return this.selected=!1,!0}},{key:"pop",value:function(i){var u=this.pieces.find(function(l){return l.playerNumber===i}),o=this.pieces.findIndex(function(l){return l.playerNumber===i});return o!==-1&&this.pieces.splice(o,1),u}}]),n})(Bt.default),It=jt;I.default=It});var ge=a(K=>{"use strict";Object.defineProperty(K,"__esModule",{value:!0});K.default=void 0;var Kt=f(),Ft=Ht(ee());function Ht(t){return t&&t.__esModule?t:{default:t}}function g(t){"@babel/helpers - typeof";return g=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},g(t)}function Gt(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function _e(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,Ut(r.key),r)}}function Ct(t,e,n){return e&&_e(t.prototype,e),n&&_e(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function Ut(t){var e=Vt(t,"string");return g(e)==="symbol"?e:String(e)}function Vt(t,e){if(g(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(g(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var zt=(function(){function t(e){Gt(this,t),this.constructorName="Point",this.number=e.number,this.pieces=e.pieces.map(function(n){return new Ft.default(n)}),this.selected=!!e.selected}return Ct(t,[{key:"asJson",get:function(){return{number:this.number,pieces:this.pieces.map(function(n){return n.asJson}),selected:this.selected}}},{key:"blocked",get:function(){return this.pieces.length>=2}},{key:"blot",get:function(){return this.pieces.length===1}},{key:"empty",get:function(){return this.pieces.length===0}},{key:"ownedBy",value:function(n){return this.pieces.some(function(r){return r.playerNumber===n})}},{key:"ownedByOpponent",value:function(n){return this.pieces.some(function(r){return r.playerNumber!=n})}},{key:"enemyBlot",value:function(n){return this.blot&&this.ownedByOpponent(n)}},{key:"home",value:function(n){switch(n){case 1:return 19<=this.number&&this.number<=24;case 2:return 1<=this.number&&this.number<=6;default:return!1}}},{key:"distanceFromOffBoard",value:function(n){switch(n){case 1:return 25-this.number;case 2:return 0+this.number;default:}}},{key:"playerNumber",get:function(){var n=this.pieces[0];return(0,Kt.exists)(n)?n.playerNumber:null}},{key:"select",value:function(){return this.selected=!0,!0}},{key:"deselect",value:function(){return this.selected=!1,!0}},{key:"pop",value:function(n){var r=this.pieces.pop();return r}},{key:"push",value:function(n){return this.pieces.push(n),!0}}]),t})(),$t=zt;K.default=$t});var we=a(F=>{"use strict";Object.defineProperty(F,"__esModule",{value:!0});F.default=void 0;var Wt=f(),Qt=Xt(ge());function Xt(t){return t&&t.__esModule?t:{default:t}}function P(t){"@babel/helpers - typeof";return P=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},P(t)}function Yt(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function Pe(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,en(r.key),r)}}function Zt(t,e,n){return e&&Pe(t.prototype,e),n&&Pe(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function en(t){var e=tn(t,"string");return P(e)==="symbol"?e:String(e)}function tn(t,e){if(P(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(P(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var nn=(function(){function t(e){Yt(this,t),this.points=e.map(function(n){return new Qt.default(n)})}return Zt(t,[{key:"asJson",get:function(){return this.points.map(function(n){return n.asJson})}},{key:"every",value:function(n){return this.points.every(n)}},{key:"some",value:function(n){return(0,Wt.exists)(n)?this.points.some(n):this.points.length>0}},{key:"none",get:function(){return this.points.length===0}},{key:"sort",get:function(){var n=this.points.sort(function(r,i){return r.number>i.number?1:r.number<i.number?-1:0});return new t(n)}},{key:"first",get:function(){return this.points[0]}},{key:"last",get:function(){return this.points.slice(-1)[0]}},{key:"includes",value:function(n){return this.some(function(r){return r.number===n.number})}},{key:"destinations",value:function(n,r,i){var u=this,o=r.unused.map(function(c){return u.destination(n,c,i)}).filter(function(c){return c}),l=o.filter(function(c){return c.empty||c.ownedBy(i)||c.enemyBlot(i)});return new t(l)}},{key:"ownedByPlayer",value:function(n){return new t(this.points.filter(function(r){return r.ownedBy(n)}))}},{key:"findByNumber",value:function(n){return this.points.filter(function(r){return r.number===n})[0]}},{key:"destination",value:function(n,r,i){var u=void 0;switch(i){case 1:return u=n.constructorName==="Bar"?0:n.number,this.findByNumber(u+r.number);case 2:return u=n.constructorName==="Bar"?25:n.number,this.findByNumber(u-r.number);default:return null}}},{key:"backPointForPlayer",value:function(n){switch(n){case 1:return this.ownedByPlayer(n).sort.first;case 2:return this.ownedByPlayer(n).sort.last;default:return null}}},{key:"somePiecesNotHome",value:function(n){return this.ownedByPlayer(n).some(function(r){return!r.home(n)})}},{key:"cannotBearOff",value:function(n,r){var i=this;return this.ownedByPlayer(n).every(function(u){var o=u.distanceFromOffBoard(n);return i.backPointForPlayer(n).number===u.number?r.unused.greaterThanOrEqualTo(o).none():r.unused.equalTo(o).none()})}},{key:"selected",get:function(){return this.points.filter(function(n){return n.selected})[0]}},{key:"deselect",value:function(){return this.points.filter(function(n){return n.selected}).map(function(n){return n.deselect()})}}]),t})(),rn=nn;F.default=rn});var Se=a(G=>{"use strict";function h(t){"@babel/helpers - typeof";return h=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},h(t)}Object.defineProperty(G,"__esModule",{value:!0});G.default=void 0;var un=on(te());function on(t){return t&&t.__esModule?t:{default:t}}function an(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function ke(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,ln(r.key),r)}}function sn(t,e,n){return e&&ke(t.prototype,e),n&&ke(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function ln(t){var e=fn(t,"string");return h(e)==="symbol"?e:String(e)}function fn(t,e){if(h(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(h(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}function cn(t,e){if(typeof e!="function"&&e!==null)throw new TypeError("Super expression must either be null or a function");t.prototype=Object.create(e&&e.prototype,{constructor:{value:t,writable:!0,configurable:!0}}),Object.defineProperty(t,"prototype",{writable:!1}),e&&re(t,e)}function re(t,e){return re=Object.setPrototypeOf?Object.setPrototypeOf.bind():function(r,i){return r.__proto__=i,r},re(t,e)}function yn(t){var e=dn();return function(){var r=H(t),i;if(e){var u=H(this).constructor;i=Reflect.construct(r,arguments,u)}else i=r.apply(this,arguments);return mn(this,i)}}function mn(t,e){if(e&&(h(e)==="object"||typeof e=="function"))return e;if(e!==void 0)throw new TypeError("Derived constructors may only return object or undefined");return hn(t)}function hn(t){if(t===void 0)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return t}function dn(){if(typeof Reflect>"u"||!Reflect.construct||Reflect.construct.sham)return!1;if(typeof Proxy=="function")return!0;try{return Boolean.prototype.valueOf.call(Reflect.construct(Boolean,[],function(){})),!0}catch{return!1}}function H(t){return H=Object.setPrototypeOf?Object.getPrototypeOf.bind():function(n){return n.__proto__||Object.getPrototypeOf(n)},H(t)}var bn=(function(t){cn(n,t);var e=yn(n);function n(r){var i;return an(this,n),i=e.call(this,r),i.constructorName="OffBoard",i.number="off_board",i}return sn(n,[{key:"enemyBlot",value:function(i){return!1}},{key:"hasAllOfPlayersPieces",value:function(i){return this.piecesOwnedByPlayer(i).length==15}}]),n})(un.default),vn=bn;G.default=vn});var U=a(C=>{"use strict";Object.defineProperty(C,"__esModule",{value:!0});C.default=void 0;var w=f();function k(t){"@babel/helpers - typeof";return k=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},k(t)}function pn(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function Oe(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,gn(r.key),r)}}function _n(t,e,n){return e&&Oe(t.prototype,e),n&&Oe(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function gn(t){var e=Pn(t,"string");return k(e)==="symbol"?e:String(e)}function Pn(t,e){if(k(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(k(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var wn=(function(){function t(e){pn(this,t),this.touchedPointNumber=e.touchedPointNumber,this.playerNumber=e.playerNumber,this.match=e.match}return _n(t,[{key:"result",get:function(){return(0,w.exists)(this.match.winner)?{name:"GameOver",message:"Game is over."}:this.match.gameState.playersTurn(this.playerNumber)?this.match.gameState.rollPhase?{name:"RollPhase",message:"Pieces cannot move until the dice are rolled."}:(0,w.exists)(this.match.gameState.selectedPoint)?this._selectedResult:this._unselectedResult:{name:"NotPlayersTurn",message:"It is not your turn."}}},{key:"_selectedResult",get:function(){return this.touchedPointNumber==="off_board"?this._somePiecesAreNotHome?{name:"PiecesNotHome",message:"Cannot bear off while pieces are not home."}:this._diceRollMismatch?{name:"DiceMismatch",message:"That move does not match the die roll."}:this._complete||this._allPiecesOffBoard?{name:"MoveComplete",message:""}:{name:"MoveIncomplete",message:""}:this._diceRollMismatch?{name:"DiceMismatch",message:"That move does not match the die roll."}:this._toBlocked?{name:"OpponentBlock",message:"An opponent is blocking that point."}:this._wrongDirection?{name:"WrongDirection",message:"A piece cannot move backwards."}:this._complete?{name:"MoveComplete",message:""}:{name:"MoveIncomplete",message:""}}},{key:"_unselectedResult",get:function(){return this.touchedPointNumber==="bar"?this._noPiecesOwnedByPlayer?{name:"NoPieces",message:"There are no pieces on the bar."}:this._noDestinations?{name:"Blocked",message:"Those pieces cannot move."}:{name:"MovePossible",message:""}:this._emptyPoint?{name:"EmptyPoint",message:"That point is empty."}:this._ownedByOpponent?{name:"PointOwnershipMismatch",message:"That point is not yours."}:this._barHasPieces?{name:"PiecesOnBar",message:"There are still pieces on the bar."}:this._noDestinations&&(this._somePiecesAreNotHome||this._cannotBearOff)?{name:"Blocked",message:"Those pieces cannot move."}:{name:"MovePossible",message:""}}},{key:"dieNumber",get:function(){return this.match.gameState.dice.unused.findByNumber(this._distance)?this._distance:this.match.gameState.dice.highestUnused()}},{key:"details",get:function(){return{from:this._selectedPoint.number,to:this.touchedPointNumber}}},{key:"_complete",get:function(){return(0,w.exists)(this._selectedPoint)&&(0,w.exists)(this._touchedPoint)&&this._numberOfMoves===this.match.gameState.dice.length}},{key:"_allPiecesOffBoard",get:function(){return this._numberOfMoves===this._numberOfPiecesOnBoard}},{key:"completeMoveList",get:function(){return this.match.moveList.concat([{from:this._selectedPoint.number,to:this.touchedPointNumber}])}},{key:"_selectedPoint",get:function(){return this.match.gameState.selectedPoint}},{key:"_touchedPoint",get:function(){return this.match.gameState.findPoint(this.touchedPointNumber)}},{key:"_to",get:function(){return this.match.gameState.findPoint(this.touchedPointNumber)}},{key:"_noPiecesOwnedByPlayer",get:function(){return this._touchedPoint.noPiecesOwnedByPlayer(this.playerNumber)}},{key:"_emptyPoint",get:function(){return(0,w.exists)(this._touchedPoint)&&this._touchedPoint.empty}},{key:"_ownedByOpponent",get:function(){return this._touchedPoint.ownedByOpponent(this.playerNumber)}},{key:"_barHasPieces",get:function(){var n=this;return this.match.gameState.bar.pieces.some(function(r){return r.playerNumber===n.playerNumber})}},{key:"_noDestinations",get:function(){return this.match.gameState.points.destinations(this._touchedPoint,this.match.gameState.dice,this.playerNumber).none}},{key:"_somePiecesAreNotHome",get:function(){return this.match.gameState.points.somePiecesNotHome(this.playerNumber)}},{key:"_cannotBearOff",get:function(){var n=this.match.gameState.points.backPointForPlayer(this.playerNumber).number,r=this._touchedPoint.distanceFromOffBoard(this.playerNumber);return n===this.touchedPointNumber?this.match.gameState.dice.unused.greaterThanOrEqualTo(r).none():this.match.gameState.dice.unused.equalTo(r).none()}},{key:"_diceRollMismatch",get:function(){var n=this;return this.match.gameState.dice.unused.none(function(r){return n._bearOff?r.number>=n._distance:r.number===n._distance})}},{key:"_bearOff",get:function(){return this.touchedPointNumber==="off_board"}},{key:"_toBlocked",get:function(){return this._touchedPoint.ownedByOpponent(this.playerNumber)&&this._touchedPoint.blocked}},{key:"_wrongDirection",get:function(){var n=this._toInt-this._fromInt;switch(this.playerNumber){case 1:return n<0;case 2:return n>0;default:return!1}}},{key:"_distance",get:function(){return Math.abs(this._toInt-this._fromInt)}},{key:"_fromInt",get:function(){switch(this.playerNumber){case 1:return this._selectedPoint.number==="bar"?0:this._selectedPoint.number;case 2:return this._selectedPoint.number==="bar"?25:this._selectedPoint.number;default:return null}}},{key:"_toInt",get:function(){switch(this.playerNumber){case 1:return this.touchedPointNumber==="off_board"?25:this.touchedPointNumber;case 2:return this.touchedPointNumber==="off_board"?0:this.touchedPointNumber;default:return null}}},{key:"_numberOfMoves",get:function(){return this.match.moveList.length+1}},{key:"_numberOfPiecesOnBoard",get:function(){return 15-this.match.gameState.offBoard.piecesOwnedByPlayer(this.playerNumber).length}}]),t})(),kn=wn;C.default=kn});var Be=a(V=>{"use strict";Object.defineProperty(V,"__esModule",{value:!0});V.default=void 0;var ie=f(),Sn=O(he()),On=O(pe()),Nn=O(we()),Bn=O(Se()),wr=O(U());function O(t){return t&&t.__esModule?t:{default:t}}function S(t){"@babel/helpers - typeof";return S=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},S(t)}function Mn(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function Ne(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,qn(r.key),r)}}function Tn(t,e,n){return e&&Ne(t.prototype,e),n&&Ne(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function qn(t){var e=Rn(t,"string");return S(e)==="symbol"?e:String(e)}function Rn(t,e){if(S(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(S(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var Dn=(function(){function t(e){Mn(this,t),this.currentPlayerNumber=e.current_player_number,this.currentPhase=e.current_phase,this.firstTurn=e.first_turn,this.dice=new Sn.default(e.dice),this.bar=new On.default(e.bar),this.points=new Nn.default(e.points),this.offBoard=new Bn.default(e.off_board)}return Tn(t,[{key:"asJson",get:function(){return{current_player_number:this.currentPlayerNumber,current_phase:this.currentPhase,first_turn:this.firstTurn,dice:this.dice.asJson,bar:this.bar.asJson,points:this.points.asJson,off_board:this.offBoard.asJson}}},{key:"selectedPoint",get:function(){var n=this.points.selected;return n||(this.bar.selected?this.bar:null)}},{key:"findPoint",value:function(n){switch(n){case"bar":return this.bar;case"off_board":return this.offBoard;default:return this.points.findByNumber(n)}}},{key:"noMovesForPlayer",value:function(n){var r=this;return this.bar.hasPiecesOwnedByPlayer(n)?this.points.destinations(this.bar,this.dice,n).none:this.points.ownedByPlayer(n).every(function(i){var u=r.points.destinations(i,r.dice,n).none,o=r.points.somePiecesNotHome(n),l=r.points.cannotBearOff(n,r.dice);return u&&(o||l)})}},{key:"allPiecesOffBoard",get:function(){return this.offBoard.piecesOwnedByPlayer(this.currentPlayerNumber).length===15}},{key:"playersTurn",value:function(n){return this.currentPlayerNumber===n}},{key:"rollPhase",get:function(){return this.currentPhase==="roll"}},{key:"movePhase",get:function(){return this.currentPhase==="move"}},{key:"winner",get:function(){return this.offBoard.hasAllOfPlayersPieces(1)?1:this.offBoard.hasAllOfPlayersPieces(2)?2:null}},{key:"select",value:function(n){return n==="bar"?this.selectBar():this.selectPoint(n)}},{key:"selectBar",value:function(){return this.bar.select()}},{key:"selectPoint",value:function(n){var r=this.findPoint(n);return(0,ie.exists)(r)?r.select():!1}},{key:"deselect",value:function(){var n=this.selectedPoint;return(0,ie.exists)(n)&&n.deselect(),this.bar.deselect(),!0}},{key:"move",value:function(n,r,i){var u=this.findPoint(n),o=this.findPoint(r);if(u!==null&&o!==null){var l=void 0;r!=="off_board"&&o.enemyBlot(i)&&(l=o.pop());var c=u.pop(i);return o.push(c),(0,ie.exists)(l)&&this.bar.push(l),!0}else return!1}},{key:"roll",value:function(){return this.dice.roll(!this.firstTurn),!0}},{key:"useDie",value:function(n){return this.dice.unused.findByNumber(n)?this.dice.use(n):this.dice.use(this.dice.highestUnused())}},{key:"passTurn",value:function(){return this.currentPlayerNumber==1?this.currentPlayerNumber=2:this.currentPlayerNumber=1,!0}},{key:"stepPhase",value:function(){return this.currentPhase=="roll"?this.currentPhase="move":this.currentPhase="roll",!0}},{key:"clearDice",value:function(){return this.dice.clear(),!0}}]),t})(),En=Dn;V.default=En});var Te=a(z=>{"use strict";Object.defineProperty(z,"__esModule",{value:!0});z.default=void 0;var xn=f();function N(t){"@babel/helpers - typeof";return N=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},N(t)}function An(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function Me(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,Jn(r.key),r)}}function Ln(t,e,n){return e&&Me(t.prototype,e),n&&Me(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function Jn(t){var e=jn(t,"string");return N(e)==="symbol"?e:String(e)}function jn(t,e){if(N(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(N(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var In=(function(){function t(e){An(this,t),this.playerNumber=e.playerNumber,this.match=e.match}return Ln(t,[{key:"result",get:function(){return(0,xn.exists)(this.match.winner)?{name:"GameOver",message:"Game is over."}:this.match.gameState.playersTurn(this.playerNumber)?this.match.gameState.movePhase?{name:"MovePhase",message:"Dice have already been rolled."}:{name:"RollValid",message:"Dice have been rolled."}:{name:"NotPlayersTurn",message:"It is not your turn."}}}]),t})(),Kn=In;z.default=Kn});var Re=a($=>{"use strict";Object.defineProperty($,"__esModule",{value:!0});$.default=void 0;var Fn=f();function B(t){"@babel/helpers - typeof";return B=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},B(t)}function Hn(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function qe(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,Cn(r.key),r)}}function Gn(t,e,n){return e&&qe(t.prototype,e),n&&qe(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function Cn(t){var e=Un(t,"string");return B(e)==="symbol"?e:String(e)}function Un(t,e){if(B(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(B(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var Vn=(function(){function t(e){Hn(this,t),this.playerNumber=e.playerNumber,this.match=e.match}return Gn(t,[{key:"result",get:function(){return(0,Fn.exists)(this.match.winner)?{name:"GameOver",message:"Game is over."}:this.match.gameState.playersTurn(this.playerNumber)?this.match.gameState.rollPhase?{name:"RollPhase",message:"Pieces cannot move until the dice are rolled."}:this.match.gameState.noMovesForPlayer(this.playerNumber)?this.match.gameState.dice.unused.length==0?{name:"AllDiceUsed",message:"All dice have been used."}:{name:"PassValid",message:""}:{name:"MovesAvailable",message:"A move can still be made."}:{name:"NotPlayersTurn",message:"It is not your turn."}}}]),t})(),zn=Vn;$.default=zn});var xe=a(Q=>{"use strict";Object.defineProperty(Q,"__esModule",{value:!0});Q.default=void 0;var M=fe(),$n=f(),Wn=W(Be()),Qn=W(U()),Xn=W(Te()),De=W(Re());function W(t){return t&&t.__esModule?t:{default:t}}function T(t){"@babel/helpers - typeof";return T=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(e){return typeof e}:function(e){return e&&typeof Symbol=="function"&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},T(t)}function Yn(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function Ee(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,er(r.key),r)}}function Zn(t,e,n){return e&&Ee(t.prototype,e),n&&Ee(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}function er(t){var e=tr(t,"string");return T(e)==="symbol"?e:String(e)}function tr(t,e){if(T(t)!=="object"||t===null)return t;var n=t[Symbol.toPrimitive];if(n!==void 0){var r=n.call(t,e||"default");if(T(r)!=="object")return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return(e==="string"?String:Number)(t)}var nr=(function(){function t(e){Yn(this,t),this.id=e.id,this.gameState=new Wn.default(e.game_state),this.players=(0,M.buildPlayers)(e.players),this.moveList=(0,$n.exists)(e.move_list)?e.move_list:[],this.lastAction=(0,M.buildLastAction)(e.last_action),this.notification=(0,M.buildNotification)(this,e.notification)}return Zn(t,[{key:"asJson",get:function(){var n=(0,M.asJson)(this),r={move_list:this.moveList};return Object.assign(n,r)}},{key:"winner",get:function(){return(0,M.winner)(this)}},{key:"passable",value:function(n){var r=new De.default({playerNumber:n,match:this}).result;return r.name==="PassValid"}},{key:"touchDice",value:function(n){this._clearLastAction();var r=new Xn.default({playerNumber:n,match:this}),i=r.result;return i.name==="RollValid"?(this.gameState.roll(),this.gameState.stepPhase(),this._addRollToLastAction(),this._notify(i.message),!0):(this._notify(i.message),!1)}},{key:"touchPoint",value:function(n,r){this._clearLastAction();var i=this.gameState.selectedPoint,u=new Qn.default({touchedPointNumber:n,playerNumber:r,match:this}),o=u.result;switch(o.name){case"MoveComplete":return this.gameState.move(i.number,n,r),this.gameState.useDie(u.dieNumber),this.gameState.clearDice(),this.gameState.stepPhase(),this.gameState.passTurn(),this._addMoveToLastAction(u.completeMoveList),this._clearMoveList(),this.gameState.deselect(),!0;break;case"MoveIncomplete":return this.gameState.move(i.number,n,r),this.gameState.useDie(u.dieNumber),this._addMoveToList(u.details),this.gameState.deselect(),this._notify(o.message),!1;break;case"MovePossible":return this.gameState.select(n),this._notify(o.message),!1;break;default:return this.gameState.deselect(),this._notify(o.message),!1}}},{key:"touchPass",value:function(n){var r=new De.default({playerNumber:n,match:this}),i=r.result;return i.name==="PassValid"?(this.gameState.passTurn(),this.gameState.stepPhase(),this.gameState.clearDice(),this._addMoveToLastAction(this.moveList),this._clearMoveList(),!0):(this._notify(i.message),!1)}},{key:"_addMoveToList",value:function(n){this.moveList.push(n)}},{key:"_clearMoveList",value:function(){this.moveList=[]}},{key:"_notify",value:function(n){this.notification=n}},{key:"_addRollToLastAction",value:function(){this.lastAction={kind:"roll",data:{}}}},{key:"_addMoveToLastAction",value:function(n){this.lastAction={kind:"move",data:{moveList:n}}}},{key:"_clearLastAction",value:function(){this.lastAction=null}}]),t})(),rr=nr;Q.default=rr});var Le=a(X=>{"use strict";Object.defineProperty(X,"__esModule",{value:!0});X.default=void 0;var ir=Ae(xe()),ur=Ae(U());function Ae(t){return t&&t.__esModule?t:{default:t}}var or={Match:ir.default,Move:ur.default};X.default=or});var Je=Le();window.JBG=Je.default||Je;})();
+
+</script>
+<script>
+(function () {
+  const { Match, Move } = window.JBG;
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const board = document.getElementById('board');
+  const $ = id => document.getElementById(id);
+
+  // ---------- Layout ----------
+  const L = { leftX: 90, rightX: 570, colW: 70, top: 20, bottom: 620, ptH: 240, barX: 510, barW: 60, trayX: 1010, trayW: 70, cubeX: 40, r: 28 };
+  const COLORS = { felt:'#e9dcc2', frame:'#6b4a33', barFill:'#5c3f2b', ptA:'#b5523b', ptB:'#34495e', p1:'#f7f3e8', p2:'#3a2f2a', hi:'#2f9e5f', sel:'#f2c94c' };
+
+  // Where a point's column sits, and whether it's on top row.
+  function pointGeom(n) {
+    if (n >= 13 && n <= 18) return { x: L.leftX + (n - 13) * L.colW, top: false };
+    if (n >= 19 && n <= 24) return { x: L.rightX + (n - 19) * L.colW, top: false };
+    if (n >= 7 && n <= 12)  return { x: L.leftX + (12 - n) * L.colW, top: true };
+    return { x: L.rightX + (6 - n) * L.colW, top: true };
+  }
+
+  // ---------- Game state ----------
+  let match = null;        // jbackgammon Match
+  let history = [];        // JSON snapshots before each move this turn (for Undo)
+  let reach = new Map();   // target -> path of single-die steps for the selected checker
+  let lastClick = null;    // {target, t} for double-click detection
+  let mode = 'idle';       // 'idle' | 'opening' | 'play' | 'offer' | 'over'
+  let cube = { value: 1, owner: 0 };   // owner 0 = centred
+  let score = { 1: 0, 2: 0 };
+  let opening = null;      // {d1, d2, starter} result of the opening roll
+  let message = '';
+  let pendingResult = null;
+  let vsComputer = false;   // computer plays Black (player 2)
+  let aiTimer = null;       // pending computer action
+  let aiBusy = false;       // computer is animating its moves
+  const isCpu = q => vsComputer && q === 2;
+
+  const other = p => (p === 1 ? 2 : 1);
+  const name = p => $('name' + p).value.trim() || (p === 1 ? 'White' : 'Black');
+
+  function initialPoints() {
+    const pts = [];
+    const setup = { 1: [2, 1], 12: [5, 1], 17: [3, 1], 19: [5, 1], 24: [2, 2], 13: [5, 2], 8: [3, 2], 6: [5, 2] };
+    for (let n = 1; n <= 24; n++) {
+      const pieces = [];
+      if (setup[n]) for (let i = 0; i < setup[n][0]; i++) pieces.push({ player_number: setup[n][1] });
+      pts.push({ number: n, pieces });
+    }
+    return pts;
+  }
+
+  function buildMatch(starter, d1, d2) {
+    return new Match({
+      id: 1,
+      game_state: {
+        current_player_number: starter, current_phase: 'move', first_turn: false,
+        dice: [{ id: 0, number: d1 }, { id: 1, number: d2 }],
+        bar: { pieces: [] }, off_board: { pieces: [] }, points: initialPoints()
+      },
+      players: [{ player_number: 1, name: 'White' }, { player_number: 2, name: 'Black' }]
+    });
+  }
+
+  const gs = () => match.gameState;
+  const cur = () => gs().currentPlayerNumber;
+  const unusedDice = () => gs().dice.dice.filter(d => !d.used).map(d => d.number);
+
+  // ---------- Rules helpers ----------
+  // Engine check plus a stricter bear-off rule: a die larger than needed may only
+  // bear off from the highest occupied point.
+  function legalTarget(m, target) {
+    const p = m.gameState.currentPlayerNumber;
+    const r = new Move({ touchedPointNumber: target, playerNumber: p, match: m }).result.name;
+    if (r !== 'MoveComplete' && r !== 'MoveIncomplete') return false;
+    if (target === 'off_board') {
+      const sel = m.gameState.selectedPoint;
+      const dist = p === 1 ? 25 - sel.number : sel.number;
+      const dice = m.gameState.dice.dice.filter(d => !d.used).map(d => d.number);
+      if (!dice.includes(dist)) {
+        const farther = m.gameState.points.points.some(pt =>
+          pt.pieces.some(pc => pc.playerNumber === p) &&
+          (p === 1 ? pt.number < sel.number : pt.number > sel.number));
+        if (farther) return false;
+      }
+    }
+    return true;
+  }
+
+  function targetsFor(m) {
+    if (!m.gameState.selectedPoint) return [];
+    const out = [];
+    for (let n = 1; n <= 24; n++) if (legalTarget(m, n)) out.push(n);
+    if (legalTarget(m, 'off_board')) out.push('off_board');
+    return out;
+  }
+
+  // Every square the selected checker can reach this turn, using one or more dice.
+  function reachable(m) {
+    const out = new Map();
+    const sel = m.gameState.selectedPoint;
+    if (!sel) return out;
+    const p = m.gameState.currentPlayerNumber;
+    const queue = [{ json: JSON.stringify(m.asJson), from: sel.number, path: [] }];
+    const fresh = (json, from) => { const c = new Match(JSON.parse(json)); c.gameState.deselect(); c.touchPoint(from, p); return c; };
+    while (queue.length) {
+      const { json, from, path } = queue.shift();
+      const c = fresh(json, from);
+      if (!c.gameState.selectedPoint) continue;
+      for (const t of targetsFor(c)) {
+        if (out.has(t)) continue;
+        const np = path.concat([t]);
+        out.set(t, np);
+        if (t === 'off_board') continue;
+        const c2 = fresh(json, from);
+        c2.touchPoint(t, p);
+        if (c2.gameState.currentPlayerNumber === p && c2.gameState.movePhase && !c2.gameState.winner)
+          queue.push({ json: JSON.stringify(c2.asJson), from: t, path: np });
+      }
+    }
+    return out;
+  }
+
+  function hasAnyMove() {
+    if (!gs().movePhase || unusedDice().length === 0) return false;
+    const p = cur();
+    const sources = [];
+    if (gs().bar.pieces.some(pc => pc.playerNumber === p)) sources.push('bar');
+    else gs().points.points.forEach(pt => { if (pt.pieces.some(pc => pc.playerNumber === p)) sources.push(pt.number); });
+    for (const s of sources) {
+      const clone = new Match(JSON.parse(JSON.stringify(match.asJson)));
+      clone.gameState.deselect();
+      clone.touchPoint(s, p);
+      if (clone.gameState.selectedPoint && targetsFor(clone).length) return true;
+    }
+    return false;
+  }
+
+  // Pips left = total distance each player's checkers must travel to bear off.
+  function pipCount(pl) {
+    const state = gs();
+    let total = state.bar.pieces.filter(pc => pc.playerNumber === pl).length * 25;
+    state.points.points.forEach(pt => {
+      const own = pt.pieces.filter(pc => pc.playerNumber === pl).length;
+      total += own * (pl === 1 ? 25 - pt.number : pt.number);
+    });
+    return total;
+  }
+
+  function forcePass() {
+    gs().deselect();
+    gs().passTurn();
+    gs().stepPhase();
+    gs().clearDice();
+    match.moveList = [];
+  }
+
+  // ---------- Actions ----------
+  function newMatchReset() { clearTimeout(aiTimer); aiTimer = null; aiBusy = false; }
+
+  function newMatch() {
+    newMatchReset();
+    score = { 1: 0, 2: 0 };
+    newGame();
+  }
+
+  function newGame() {
+    match = buildMatch(1, 1, 2);
+    gs().currentPhase = 'roll';
+    gs().clearDice();
+    cube = { value: 1, owner: 0 };
+    mode = 'idle';
+    opening = null;
+    message = '';
+    history = [];
+    idleText();
+    $('btnStart').textContent = score[1] + score[2] ? 'Start next game' : 'Start game';
+    $('scIdle').hidden = false; $('scRoll').hidden = true; $('startCard').hidden = false;
+    render();
+  }
+
+  function idleText() {
+    $('scIdleText').textContent = score[1] + score[2] ? `Score: ${name(1)} ${score[1]}, ${name(2)} ${score[2]}`
+      : vsComputer ? 'You play White against the computer.' : 'Two players, one screen.';
+  }
+
+  function setOpponent(cpu) {
+    vsComputer = cpu;
+    document.querySelectorAll('.seg button').forEach(b => {
+      const on = (b.dataset.opp === 'cpu') === cpu;
+      b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+    });
+    const n2 = $('name2');
+    if (cpu && n2.value.trim() === 'Black') n2.value = 'Computer';
+    if (!cpu && n2.value.trim() === 'Computer') n2.value = 'Black';
+    idleText();
+    renderControls();
+  }
+
+  function dieMarkup(n, dark) {
+    const pips = { 1: [[0,0]], 2: [[-1,-1],[1,1]], 3: [[-1,-1],[0,0],[1,1]], 4: [[-1,-1],[1,-1],[-1,1],[1,1]], 5: [[-1,-1],[1,-1],[0,0],[-1,1],[1,1]], 6: [[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]] }[n];
+    return `<rect x="4" y="4" width="92" height="92" rx="16" fill="${dark ? '#3a2f2a' : '#fffdf7'}" stroke="#222" stroke-width="4"/>` +
+      pips.map(([x, y]) => `<circle cx="${50 + x * 26}" cy="${50 + y * 26}" r="9" fill="${dark ? '#fff' : '#222'}"/>`).join('');
+  }
+
+  function rollOpening() {
+    const d1 = 1 + Math.floor(Math.random() * 6);   // White's die
+    const d2 = 1 + Math.floor(Math.random() * 6);   // Black's die
+    const starter = d1 === d2 ? 0 : d1 > d2 ? 1 : 2;
+    opening = { d1, d2, starter };
+    SFX.dice();
+    mode = 'opening';
+    $('scIdle').hidden = true; $('scRoll').hidden = false;
+    $('odWname').textContent = name(1); $('odBname').textContent = name(2);
+    [['odWdie', d1, false], ['odBdie', d2, true]].forEach(([id, n, dark]) => {
+      const svg = $(id); svg.innerHTML = dieMarkup(n, dark);
+      svg.classList.remove('roll'); void svg.getBoundingClientRect(); svg.classList.add('roll');
+    });
+    $('odW').className = starter === 1 ? 'win' : starter === 2 ? 'lose' : '';
+    $('odB').className = starter === 2 ? 'win' : starter === 1 ? 'lose' : '';
+    if (!starter) {
+      $('scWho').textContent = `Tie! Both rolled ${d1}.`;
+      $('btnGo').textContent = 'Roll again';
+    } else {
+      $('scWho').innerHTML = `<span class="bigswatch" style="background:${starter === 1 ? '#f7f3e8' : '#3a2f2a'}"></span>${escapeHtml(name(starter))} goes first!`;
+      $('btnGo').textContent = isCpu(starter) ? 'Continue' : `Start ${name(starter)}\u2019s turn`;
+    }
+    render();
+  }
+
+  function beginPlay() {
+    if (!opening.starter) return rollOpening();
+    const { d1, d2, starter } = opening;
+    match = buildMatch(starter, d1, d2);
+    mode = 'play';
+    $('startCard').hidden = true;
+    message = `${name(starter)} plays the opening ${Math.max(d1, d2)}-${Math.min(d1, d2)}.`;
+    afterRoll();
+  }
+
+  function escapeHtml(t) { return t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+  function roll() {
+    match.touchDice(cur());
+    SFX.dice();
+    message = '';
+    afterRoll();
+  }
+
+  function afterRoll() {
+    history = [];
+    autoSelectBar();
+    render();
+  }
+
+  // A checker on the bar must enter first, so select it for the player.
+  function autoSelectBar() {
+    if (mode !== 'play' || !gs().movePhase || gs().selectedPoint || isCpu(cur())) return;
+    const p = cur();
+    if (!gs().bar.pieces.some(pc => pc.playerNumber === p) || !hasAnyMove()) return;
+    match.touchPoint('bar', p);
+    if (!gs().selectedPoint) return;
+    if (!reachable(match).size) gs().deselect();
+  }
+
+  function clickTarget(target) {
+    if (mode !== 'play' || !gs().movePhase || isCpu(cur()) || aiBusy) return;
+    const p = cur();
+    const now = Date.now();
+    // Second click on the same checker within 400 ms = double-click: auto-move.
+    if (lastClick && lastClick.target === target && now - lastClick.t < 400) {
+      lastClick = null;
+      return autoMove(target);
+    }
+    message = '';
+    const sel = gs().selectedPoint;
+    if (sel) {
+      if (reach.has(target)) return doMoves(reach.get(target));
+      const same = sel === gs().findPoint(target);
+      gs().deselect();
+      if (same) lastClick = { target, t: now };
+      else if (target !== 'off_board') return trySelect(target, now);
+      return render();
+    }
+    trySelect(target, now);
+  }
+
+  function trySelect(target, now) {
+    const p = cur();
+    if (target === 'off_board') return render();
+    match.touchPoint(target, p);
+    if (gs().selectedPoint) {
+      lastClick = { target, t: now };
+      SFX.click();
+      if (!reachable(match).size) { gs().deselect(); message = 'That checker can\u2019t move.'; }
+    } else if (match.notification) {
+      message = match.notification;
+    }
+    render();
+  }
+
+  // Move the checker using the first die if legal, otherwise the next die.
+  function autoMove(src) {
+    const p = cur();
+    gs().deselect();
+    match.touchPoint(src, p);
+    if (!gs().selectedPoint) { message = match.notification || ''; return render(); }
+    const tried = new Set();
+    for (const d of gs().dice.dice) {
+      if (d.used || tried.has(d.number)) continue;
+      tried.add(d.number);
+      const from = src === 'bar' ? (p === 1 ? 0 : 25) : src;
+      const to = p === 1 ? from + d.number : from - d.number;
+      const target = to < 1 || to > 24 ? 'off_board' : to;
+      if (legalTarget(match, target)) return doMoves([target]);
+    }
+    gs().deselect();
+    message = 'That checker can\u2019t move with either die.';
+    render();
+  }
+
+  function doMoves(path) {
+    const p = cur();
+    const bar0 = gs().bar.pieces.length, off0 = gs().offBoard.pieces.length;
+    history.push(JSON.stringify(match.asJson));
+    path.forEach((t, i) => {
+      match.touchPoint(t, p);
+      if (i < path.length - 1) match.touchPoint(t, p);   // select the landing checker for the next step
+    });
+    gs().deselect();
+    lastClick = null;
+    gs().bar.pieces.length > bar0 ? SFX.capture() : gs().offBoard.pieces.length > off0 ? SFX.coin() : SFX.place();
+    message = '';
+    if (gs().winner) return endGame(gs().winner);
+    autoSelectBar();
+    render();
+  }
+
+  function undo() {
+    if (!history.length || mode !== 'play' || aiBusy) return;
+    clearTimeout(aiTimer); aiTimer = null;
+    match = new Match(JSON.parse(history.pop()));
+    SFX.click();
+    gs().deselect();
+    message = '';
+    autoSelectBar();
+    render();
+  }
+
+  function endTurn() {
+    history.push(JSON.stringify(match.asJson));
+    forcePass();
+    message = '';
+    render();
+  }
+
+  function offerDouble() { SFX.check(); mode = 'offer'; history = []; message = ''; render(); }
+  function acceptDouble() {
+    SFX.correct();
+    const taker = other(cur());
+    cube.value *= 2; cube.owner = taker;
+    mode = 'play';
+    message = `${name(taker)} accepts. Cube is now ${cube.value}.`;
+    render();
+  }
+  function declineDouble() {
+    const winner = cur();
+    finish(winner, cube.value, `${name(other(winner))} declined the double.`);
+  }
+
+  function endGame(winner) {
+    const loser = other(winner);
+    const loserOff = gs().offBoard.pieces.filter(pc => pc.playerNumber === loser).length;
+    let mult = 1, kind = 'a single game';
+    if (loserOff === 0) {
+      mult = 2; kind = 'a gammon';
+      const inWinnerHome = gs().points.points.some(pt => pt.home(winner) && pt.pieces.some(pc => pc.playerNumber === loser));
+      const onBar = gs().bar.pieces.some(pc => pc.playerNumber === loser);
+      if (inWinnerHome || onBar) { mult = 3; kind = 'a backgammon'; }
+    }
+    finish(winner, cube.value * mult, `Won ${kind}${cube.value > 1 ? ` with the cube at ${cube.value}` : ''}.`);
+  }
+
+  function finish(winner, pts, why) {
+    clearTimeout(aiTimer); aiTimer = null; aiBusy = false;
+    score[winner] += pts;
+    mode = 'over';
+    pendingResult = { winner, pts, why };
+    isCpu(winner) ? SFX.lose() : SFX.win();
+    render();
+    $('ovTitle').textContent = `${name(winner)} wins ${pts} point${pts > 1 ? 's' : ''}`;
+    $('ovText').textContent = why;
+    $('overlay').hidden = false;
+  }
+
+  // ---------- Computer opponent ----------
+  const mk = json => new Match(JSON.parse(json));
+  let aiSpeed = 1;   // test hook: 0 skips animation delays
+  const sleep = ms => new Promise(r => setTimeout(r, ms * aiSpeed));
+
+  function posKey(m) {
+    const g = m.gameState;
+    return g.points.points.map(pt => pt.pieces.length ? pt.pieces[0].playerNumber + ':' + pt.pieces.length : '').join(',') +
+      '|' + g.bar.pieces.map(pc => pc.playerNumber).sort().join('') + '|' + g.offBoard.pieces.length;
+  }
+
+  function pipsOf(g, pl) {
+    let t = g.bar.pieces.filter(pc => pc.playerNumber === pl).length * 25;
+    g.points.points.forEach(pt => { const n = pt.pieces.filter(pc => pc.playerNumber === pl).length; t += n * (pl === 1 ? 25 - pt.number : pt.number); });
+    return t;
+  }
+
+  // Higher is better for player `me`. Simple hand-tuned heuristic.
+  function evaluate(m, me) {
+    const g = m.gameState, opp = other(me);
+    if (g.winner) return g.winner === me ? 1e6 : -1e6;
+    let score = (pipsOf(g, opp) - pipsOf(g, me)) * 1.0;
+    // distance an opponent checker travels to reach point n (opponent moves toward its own home)
+    const oppPos = [];
+    g.points.points.forEach(pt => pt.pieces.forEach(pc => { if (pc.playerNumber === opp) oppPos.push(pt.number); }));
+    g.bar.pieces.forEach(pc => { if (pc.playerNumber === opp) oppPos.push(opp === 1 ? 0 : 25); });
+    const contact = oppPos.some(op => g.points.points.some(pt => pt.pieces.some(pc => pc.playerNumber === me) && (opp === 1 ? op < pt.number : op > pt.number)));
+    let primeRun = 0;
+    g.points.points.slice().sort((a, b) => a.number - b.number).forEach(pt => {
+      const mine = pt.pieces.filter(pc => pc.playerNumber === me).length;
+      const homeMe = me === 1 ? pt.number >= 19 : pt.number <= 6;
+      if (mine >= 2) {
+        score += homeMe ? 4 : 2.5;
+        primeRun++; if (primeRun >= 3) score += 2 * (primeRun - 2);
+      } else primeRun = 0;
+      if (mine === 1 && contact) {
+        const shooters = oppPos.filter(op => { const d = opp === 1 ? pt.number - op : op - pt.number; return d > 0 && d <= 12; }).length;
+        const direct = oppPos.filter(op => { const d = opp === 1 ? pt.number - op : op - pt.number; return d > 0 && d <= 6; }).length;
+        if (shooters) score -= 3 + direct * 1.5 + (homeMe ? 2 : 0);
+      }
+    });
+    score += g.bar.pieces.filter(pc => pc.playerNumber === opp).length * 7;   // hitting is good
+    score += g.offBoard.pieces.filter(pc => pc.playerNumber === me).length * 1.5;
+    return score;
+  }
+
+  // Try every legal way to play the roll; return the best list of [from, to] steps.
+  function bestPlay() {
+    const me = cur();
+    let level = [{ json: JSON.stringify(match.asJson), moves: [] }];
+    const finals = [];
+    const seen = new Set();
+    for (let depth = 0; depth < 4 && level.length; depth++) {
+      const next = [];
+      for (const node of level) {
+        const m = mk(node.json);
+        if (m.gameState.currentPlayerNumber !== me || !m.gameState.movePhase || m.gameState.winner) { finals.push({ m, moves: node.moves }); continue; }
+        m.gameState.deselect();
+        const g = m.gameState;
+        const srcs = g.bar.pieces.some(pc => pc.playerNumber === me) ? ['bar']
+          : g.points.points.filter(pt => pt.pieces.some(pc => pc.playerNumber === me)).map(pt => pt.number);
+        let kids = 0;
+        for (const src of srcs) {
+          const c = mk(node.json); c.gameState.deselect(); c.touchPoint(src, me);
+          if (!c.gameState.selectedPoint) continue;
+          for (const t of targetsFor(c)) {
+            const c2 = mk(node.json); c2.gameState.deselect(); c2.touchPoint(src, me); c2.touchPoint(t, me);
+            kids++;
+            const key = posKey(c2) + '#' + c2.gameState.dice.dice.filter(d => !d.used).map(d => d.number).join('');
+            if (seen.has(key)) continue;
+            seen.add(key);
+            next.push({ json: JSON.stringify(c2.asJson), moves: node.moves.concat([[src, t]]) });
+          }
+        }
+        if (!kids) finals.push({ m, moves: node.moves });
+      }
+      level = next;
+    }
+    level.forEach(node => finals.push({ m: mk(node.json), moves: node.moves }));
+    if (!finals.length) return [];
+    const most = Math.max(...finals.map(f => f.moves.length));   // must use as many dice as possible
+    let best = null, bestScore = -Infinity;
+    for (const f of finals) {
+      if (f.moves.length !== most) continue;
+      const sc = evaluate(f.m, me) + Math.random() * 0.5;   // tiny jitter so play varies
+      if (sc > bestScore) { bestScore = sc; best = f.moves; }
+    }
+    return best || [];
+  }
+
+  function cpuWantsDouble() {
+    const me = cur(), g = gs();
+    if (!(cube.owner === 0 || cube.owner === me) || cube.value >= 16) return false;
+    const mine = pipsOf(g, me), theirs = pipsOf(g, other(me));
+    return mine < theirs * 0.8 && theirs - mine >= 20;
+  }
+
+  function cpuTakes() {
+    const g = gs(), me = other(cur());          // computer is the taker
+    return pipsOf(g, me) <= pipsOf(g, cur()) * 1.15 + 5;
+  }
+
+  function scheduleComputer() {
+    if (!vsComputer || aiTimer || aiBusy) return;
+    if (mode === 'offer' && isCpu(other(cur()))) aiTimer = setTimeout(cpuAnswerDouble, 1300 * aiSpeed);
+    else if (mode === 'play' && isCpu(cur())) aiTimer = setTimeout(cpuTurn, (gs().rollPhase ? 1200 : 700) * aiSpeed);
+  }
+
+  function cpuAnswerDouble() {
+    aiTimer = null;
+    if (mode !== 'offer') return;
+    if (cpuTakes()) acceptDouble(); else declineDouble();
+  }
+
+  async function cpuTurn() {
+    aiTimer = null;
+    if (mode !== 'play' || !isCpu(cur())) return;
+    aiBusy = true;
+    const p = cur();
+    try {
+      if (gs().rollPhase) {
+        if (cpuWantsDouble()) { aiBusy = false; offerDouble(); return; }
+        match.touchDice(p);
+        SFX.dice();
+        history = [];
+        message = '';
+        render();
+        await sleep(800);
+      }
+      const plan = bestPlay();
+      if (!plan.length) {
+        message = `${name(p)} has no legal move.`;
+        render();
+        await sleep(1500);
+        if (mode !== 'play') return;
+        forcePass();
+        message = '';
+      } else {
+        for (const [src, t] of plan) {
+          if (mode !== 'play') return;
+          gs().deselect();
+          match.touchPoint(src, p);
+          render();
+          await sleep(450);
+          const b0 = gs().bar.pieces.length, o0 = gs().offBoard.pieces.length;
+          match.touchPoint(t, p);
+          gs().deselect();
+          gs().bar.pieces.length > b0 ? SFX.capture() : gs().offBoard.pieces.length > o0 ? SFX.coin() : SFX.place();
+          if (gs().winner) { aiBusy = false; return endGame(gs().winner); }
+          render();
+          await sleep(350);
+        }
+        if (gs().currentPlayerNumber === p && gs().movePhase) forcePass();   // dice left that can't be used
+        message = '';
+      }
+    } finally {
+      aiBusy = false;
+    }
+    history = [];
+    autoSelectBar();
+    render();
+  }
+
+  // ---------- Rendering ----------
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(svgNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || board).appendChild(e);
+    return e;
+  }
+
+  function checker(cx, cy, p, parent) {
+    el('circle', { cx, cy, r: L.r, fill: p === 1 ? COLORS.p1 : COLORS.p2, stroke: p === 1 ? '#8a8070' : '#140f0c', 'stroke-width': 2 }, parent);
+    el('circle', { cx, cy, r: L.r - 8, fill: 'none', stroke: p === 1 ? '#d8d0bf' : '#55473f', 'stroke-width': 1.5 }, parent);
+  }
+
+  function selRing(cx, cy) {
+    el('circle', { cx, cy, r: L.r + 5, fill: 'none', stroke: COLORS.sel, 'stroke-width': 6, 'pointer-events': 'none' });
+    el('circle', { cx, cy, r: L.r + 9, fill: 'none', stroke: '#a07a10', 'stroke-width': 1.5, 'pointer-events': 'none' });
+  }
+
+  function ghost(cx, cy, p, steps, hit) {
+    // On a hit, shrink the marker to sit inside the blot's inner ring (radius L.r - 8).
+    el('circle', { cx, cy, r: hit ? L.r - 11 : L.r - 4, fill: COLORS.hi, 'fill-opacity': 0.45, stroke: '#fff', 'stroke-opacity': 0.8, 'stroke-width': 2, 'stroke-dasharray': steps > 1 ? '6 5' : 'none', 'pointer-events': 'none' });
+    el('circle', { cx, cy, r: 4, fill: '#fff', opacity: 0.8, 'pointer-events': 'none' });
+  }
+
+  function countLabel(cx, cy, n, p) {
+    const t = el('text', { x: cx, y: cy + 6, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: p === 1 ? '#333' : '#fff', 'pointer-events': 'none' });
+    t.textContent = n;
+  }
+
+  function die(x, y, n, size, used, dark) {
+    el('rect', { x, y, width: size, height: size, rx: size * 0.18, fill: dark ? '#3a2f2a' : '#fffdf7', stroke: '#333', 'stroke-width': 2, opacity: used ? 0.35 : 1 });
+    const c = size / 2, o = size * 0.27;
+    const pips = { 1: [[0,0]], 2: [[-1,-1],[1,1]], 3: [[-1,-1],[0,0],[1,1]], 4: [[-1,-1],[1,-1],[-1,1],[1,1]], 5: [[-1,-1],[1,-1],[0,0],[-1,1],[1,1]], 6: [[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]] }[n];
+    pips.forEach(([dx, dy]) => el('circle', { cx: x + c + dx * o, cy: y + c + dy * o, r: size * 0.085, fill: dark ? '#fff' : '#222', opacity: used ? 0.35 : 1 }));
+  }
+
+  function render() {
+    board.innerHTML = '';
+    const state = gs();
+    const p = state.currentPlayerNumber;
+    const selected = state.selectedPoint;
+    reach = mode === 'play' && selected ? reachable(match) : new Map();
+    const targets = [...reach.keys()];
+
+    // Frame + felt
+    el('rect', { x: L.leftX - 15, y: L.top - 10, width: L.trayX - L.leftX + 5, height: L.bottom - L.top + 20, rx: 10, fill: COLORS.frame });
+    el('rect', { x: L.leftX, y: L.top, width: 6 * L.colW, height: L.bottom - L.top, fill: COLORS.felt });
+    el('rect', { x: L.rightX, y: L.top, width: 6 * L.colW, height: L.bottom - L.top, fill: COLORS.felt });
+    el('rect', { x: L.barX, y: L.top, width: L.barW, height: L.bottom - L.top, fill: COLORS.barFill });
+
+    // Points
+    for (let n = 1; n <= 24; n++) {
+      const g = pointGeom(n);
+      const tipY = g.top ? L.top + L.ptH - 20 : L.bottom - L.ptH + 20;
+      const baseY = g.top ? L.top : L.bottom;
+      const fill = n % 2 ? COLORS.ptA : COLORS.ptB;
+      el('polygon', { points: `${g.x},${baseY} ${g.x + L.colW},${baseY} ${g.x + L.colW / 2},${tipY}`, fill, opacity: 0.9 });
+
+      // highlight
+      if (targets.includes(n)) el('polygon', { points: `${g.x},${baseY} ${g.x + L.colW},${baseY} ${g.x + L.colW / 2},${tipY}`, fill: COLORS.hi, opacity: reach.get(n).length === 1 ? 0.35 : 0.25 });
+
+      // checkers
+      const pt = state.points.findByNumber(n);
+      const cnt = pt.pieces.length;
+      if (cnt) {
+        const owner = pt.pieces[0].playerNumber;
+        const step = cnt > 5 ? (L.ptH - 2 * L.r) / (cnt - 1) : 2 * L.r;
+        const shown = cnt;
+        for (let i = 0; i < shown; i++) {
+          const cy = g.top ? L.top + L.r + i * step : L.bottom - L.r - i * step;
+          checker(g.x + L.colW / 2, cy, owner);
+        }
+        if (cnt > 5) {
+          const cy = g.top ? L.top + L.r + (cnt - 1) * step : L.bottom - L.r - (cnt - 1) * step;
+          countLabel(g.x + L.colW / 2, cy, cnt, owner);
+        }
+        if (selected && selected.number === n) {
+          const cy = g.top ? L.top + L.r + (cnt - 1) * step : L.bottom - L.r - (cnt - 1) * step;
+          selRing(g.x + L.colW / 2, cy);
+        }
+      }
+      if (targets.includes(n)) {
+        const own = pt.pieces.length && pt.pieces[0].playerNumber === p ? cnt : 0;
+        const idx = Math.min(own, 4);
+        const hit = cnt === 1 && pt.pieces[0].playerNumber !== p;
+        ghost(g.x + L.colW / 2, g.top ? L.top + L.r + idx * 2 * L.r : L.bottom - L.r - idx * 2 * L.r, p, reach.get(n).length, hit);
+      }
+
+      // hit area
+      const hit = el('rect', { class: 'hit', x: g.x, y: g.top ? L.top : L.bottom - L.ptH - 30, width: L.colW, height: L.ptH + 30, fill: 'transparent' });
+      hit.addEventListener('click', () => clickTarget(n));
+    }
+
+    // Point numbers (from the current player's perspective)
+    for (let n = 1; n <= 24; n++) {
+      const g = pointGeom(n);
+      const label = p === 1 ? 25 - n : n;
+      const t = el('text', { x: g.x + L.colW / 2, y: g.top ? L.top - 16 : L.bottom + 26, 'text-anchor': 'middle', 'font-size': 14, fill: '#8a7a66', 'pointer-events': 'none' });
+      t.textContent = label;
+    }
+
+    // Bar checkers: Black (2) top half, White (1) bottom half
+    const barCx = L.barX + L.barW / 2;
+    [1, 2].forEach(pl => {
+      const pcs = state.bar.pieces.filter(pc => pc.playerNumber === pl).length;
+      for (let i = 0; i < pcs; i++) {
+        const cy = pl === 2 ? 250 - i * 30 : 390 + i * 30;
+        checker(barCx, cy, pl);
+      }
+      if (pcs >= 5) countLabel(barCx, pl === 2 ? 250 - (pcs - 1) * 30 : 390 + (pcs - 1) * 30, pcs, pl);
+    });
+    if (selected && selected === state.bar) {
+      const pcs = state.bar.pieces.filter(pc => pc.playerNumber === p).length;
+      selRing(barCx, p === 2 ? 250 - (pcs - 1) * 30 : 390 + (pcs - 1) * 30);
+    }
+    const barHit = el('rect', { class: 'hit', x: L.barX, y: L.top, width: L.barW, height: L.bottom - L.top, fill: 'transparent' });
+    barHit.addEventListener('click', () => clickTarget('bar'));
+
+    // Bear-off tray: Black top, White bottom
+    el('rect', { x: L.trayX, y: L.top, width: L.trayW, height: L.bottom - L.top, rx: 6, fill: '#4e3626' });
+    el('line', { x1: L.trayX, x2: L.trayX + L.trayW, y1: 320, y2: 320, stroke: COLORS.frame, 'stroke-width': 4 });
+    [1, 2].forEach(pl => {
+      const off = state.offBoard.pieces.filter(pc => pc.playerNumber === pl).length;
+      for (let i = 0; i < off; i++) {
+        const y = pl === 2 ? L.top + 8 + i * 18 : L.bottom - 22 - i * 18;
+        el('rect', { x: L.trayX + 8, y, width: L.trayW - 16, height: 14, rx: 3, fill: pl === 1 ? COLORS.p1 : COLORS.p2, stroke: '#111', 'stroke-width': 1 });
+      }
+    });
+    if (targets.includes('off_board')) {
+      const top = p === 2;
+      el('rect', { x: L.trayX + 2, y: top ? L.top + 2 : 322, width: L.trayW - 4, height: 296, rx: 6, fill: COLORS.hi, opacity: 0.55 });
+    }
+    const trayHit = el('rect', { class: 'hit', x: L.trayX, y: L.top, width: L.trayW, height: L.bottom - L.top, fill: 'transparent' });
+    trayHit.addEventListener('click', () => clickTarget('off_board'));
+
+    // Doubling cube: centred, or on the owner's side (Black top, White bottom)
+    const cubeY = cube.owner === 0 ? 290 : cube.owner === 2 ? 30 : 550;
+    el('rect', { x: L.cubeX - 28, y: cubeY, width: 56, height: 56, rx: 8, fill: '#fff', stroke: '#222', 'stroke-width': 2.5 });
+    const ct = el('text', { x: L.cubeX, y: cubeY + 38, 'text-anchor': 'middle', 'font-size': cube.value >= 10 ? 24 : 28, 'font-weight': 700, fill: '#222' });
+    ct.textContent = cube.owner === 0 ? 64 : cube.value;
+    if (mode === 'offer') {
+      el('rect', { x: L.cubeX - 32, y: cubeY - 4, width: 64, height: 64, rx: 10, fill: 'none', stroke: COLORS.sel, 'stroke-width': 4 });
+    }
+
+    // Dice in the middle of the current player's half
+    const midY = 300;
+    if ((mode === 'play' || mode === 'over') && state.movePhase && state.dice.dice.length) {
+      const ds = state.dice.dice;
+      const size = 50, gap = 12;
+      const w = ds.length * size + (ds.length - 1) * gap;
+      const cx = (p === 1 ? L.rightX : L.leftX) + 3 * L.colW;
+      ds.forEach((d, i) => die(cx - w / 2 + i * (size + gap), midY - 5, d.number, size, d.used, p === 2));
+    }
+
+    renderControls();
+    scheduleComputer();
+  }
+
+  function renderControls() {
+    const state = gs();
+    const p = state.currentPlayerNumber;
+    const show = (id, on) => { $(id).hidden = !on; };
+    const playing = mode === 'play';
+
+    const live = mode === 'play' || mode === 'offer';
+    $('p1box').classList.toggle('active', live && (mode === 'offer' ? p === 2 : p === 1));
+    $('p2box').classList.toggle('active', live && (mode === 'offer' ? p === 1 : p === 2));
+    $('pips1').textContent = pipCount(1);
+    $('pips2').textContent = pipCount(2);
+    $('score1').textContent = score[1];
+    $('score2').textContent = score[2];
+
+    const canDouble = playing && state.rollPhase && (cube.owner === 0 || cube.owner === p) && cube.value < 64;
+    const movesLeft = playing && state.movePhase && hasAnyMove();
+    show('btnRoll', false);
+    show('btnDouble', false);
+    // Turn window where the player's dice go: White right half, Black left half.
+    const tc = $('turnCard');
+    const cpuTurnNow = isCpu(p) && (playing || mode === 'offer');
+    tc.hidden = !(playing && state.rollPhase) || isCpu(p);
+    if (!tc.hidden) {
+      // dice centre in board units: x = 780 (right half) or 300 (left half), y ≈ 325 of the 688-high viewBox
+      tc.style.left = (p === 1 ? 780 : 300) / 1090 * 100 + '%';
+      tc.style.top = (325 + 24) / 688 * 100 + '%';
+      tc.classList.toggle('dark', p === 2);
+      $('tcWho').innerHTML = `<span class="bigswatch" style="background:${p === 1 ? '#f7f3e8' : '#3a2f2a'}"></span>${escapeHtml(name(p))}\u2019s turn`;
+      $('tcDouble').hidden = !canDouble;
+      $('tcDouble').textContent = `Double to ${cube.value * 2}`;
+      $('tcNote').textContent = message;
+    }
+    show('btnAccept', false);
+    show('btnDecline', false);
+    // Double offer bubble: same spot as the doubler's turn window, coloured for the player who must answer.
+    const oc = $('offerCard');
+    oc.hidden = mode !== 'offer';
+    if (!oc.hidden) {
+      const taker = other(p);
+      oc.style.left = (p === 1 ? 780 : 300) / 1090 * 100 + '%';
+      oc.style.top = (325 + 24) / 688 * 100 + '%';
+      oc.classList.toggle('dark', taker === 2);
+      $('ocWho').textContent = `${name(p)} has doubled.`;
+      $('ocQ').textContent = isCpu(taker) ? `${name(taker)} is deciding\u2026` : `${name(taker)}: accept to play for ${cube.value * 2}, or decline and lose ${cube.value}.`;
+      oc.querySelector('.tc-btns').hidden = isCpu(taker);
+    }
+    show('btnUndo', playing);
+    $('btnUndo').disabled = !history.length || aiBusy;
+    show('btnEnd', false);
+    const nm = $('noMoveCard');
+    nm.hidden = !(playing && state.movePhase && !movesLeft) || isCpu(p);
+    if (!nm.hidden) {
+      const onBar = state.bar.pieces.some(pc => pc.playerNumber === p);
+      const anyUsed = state.dice.dice.some(d => d.used);
+      $('nmWhy').textContent = onBar
+        ? `${name(p)}'s ${state.bar.pieces.filter(pc => pc.playerNumber === p).length > 1 ? 'checkers' : 'checker'} on the bar can't enter: every entry point for ${anyUsed ? 'the remaining die' : 'this roll'} is blocked.`
+        : anyUsed ? `${name(p)} can't use the remaining die.` : `None of ${name(p)}'s checkers can move with this roll.`;
+      // just below the dice in the player's half
+      nm.style.left = (p === 1 ? 780 : 300) / 1090 * 100 + '%';
+      nm.style.top = (360 + 24) / 688 * 100 + '%';
+      nm.classList.toggle('dark', p === 2);
+    }
+
+    let s = '';
+    const tag = q => `<span class="tag" style="background:${q === 1 ? '#f7f3e8' : '#3a2f2a'}"></span>`;
+    if (mode === 'idle' || mode === 'opening') s = 'Click <b>Start game</b> to roll for who goes first.';
+    else if (mode === 'offer' && isCpu(other(p))) s = `${tag(p)}<b>${name(p)}</b> offers a double to ${cube.value * 2}. ${name(other(p))} is deciding\u2026`;
+    else if (mode === 'offer') s = `${tag(p)}<b>${name(p)}</b> offers a double to ${cube.value * 2}. <b>${name(other(p))}</b>, accept or decline?`;
+    else if (mode === 'over') s = 'Game over.';
+    else if (cpuTurnNow) s = `${tag(p)}<b>${name(p)}</b> is playing\u2026`;
+    else if (state.rollPhase) s = `${tag(p)}<b>${name(p)}</b> to roll${canDouble ? ' or double' : ''}.`;
+    else if (movesLeft) s = `${tag(p)}<b>${name(p)}</b> to move: ${state.selectedPoint ? 'click a green spot to move there.' : 'click a checker to see its moves, or double-click to move it.'}`;
+    else s = `${tag(p)}<b>${name(p)}</b>: no moves left. Click End turn.`;
+    if (message) s += ` <span class="msg">${message}</span>`;
+    $('status').innerHTML = s;
+  }
+
+  // ---------- Wire up ----------
+  $('btnStart').onclick = rollOpening;
+  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => setOpponent(b.dataset.opp === 'cpu'));
+  $('btnGo').onclick = beginPlay;
+  $('btnRoll').onclick = roll;
+  $('tcRoll').onclick = roll;
+  $('tcDouble').onclick = offerDouble;
+  $('btnDouble').onclick = offerDouble;
+  $('btnAccept').onclick = acceptDouble;
+  $('ocAccept').onclick = acceptDouble;
+  $('ocDecline').onclick = declineDouble;
+  $('btnDecline').onclick = declineDouble;
+  $('btnUndo').onclick = undo;
+  $('btnEnd').onclick = endTurn;
+  $('nmEnd').onclick = endTurn;
+  $('btnNew').onclick = () => { if (confirmNew()) newMatch(); };
+  $('ovNext').onclick = () => { $('overlay').hidden = true; newGame(); };
+  $('name1').oninput = renderControls;
+  $('name2').oninput = renderControls;
+
+  // Inline confirmation instead of a browser dialog
+  let newArmed = false;
+  function confirmNew() {
+    if (score[1] + score[2] === 0 && (mode === 'idle' || mode === 'opening')) return true;
+    if (newArmed) { newArmed = false; $('btnNew').textContent = 'New match'; return true; }
+    newArmed = true; $('btnNew').textContent = 'Click again to reset';
+    setTimeout(() => { newArmed = false; $('btnNew').textContent = 'New match'; }, 3000);
+    return false;
+  }
+
+  $('btnHelp').onclick = () => { $('helpBox').hidden = false; };
+  $('helpClose').onclick = () => { $('helpBox').hidden = true; };
+  $('helpBox').onclick = e => { if (e.target === $('helpBox')) $('helpBox').hidden = true; };
+
+  // ---------- Full screen ----------
+  const root = document.documentElement;
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  if (fsEnabled) {
+    $('btnFull').hidden = false;
+    $('btnFull').onclick = () => {
+      try {
+        if (fsElement()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        else {
+          const p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+          if (p && p.catch) p.catch(() => {});
+        }
+      } catch (e) { /* not allowed here */ }
+    };
+    const onFs = () => {
+      const on = !!fsElement();
+      document.querySelector('.ic-enter').style.display = on ? 'none' : '';
+      document.querySelector('.ic-exit').style.display = on ? '' : 'none';
+      $('btnFull').title = on ? 'Exit full screen' : 'Full screen';
+      $('btnFull').setAttribute('aria-label', $('btnFull').title);
+      fit();
+    };
+    document.addEventListener('fullscreenchange', onFs);
+    document.addEventListener('webkitfullscreenchange', onFs);
+  }
+
+  // ---------- Fit the board to the window (width and height) ----------
+  const stage = document.querySelector('.stage');
+  const wrap = document.querySelector('.wrap');
+  function fit() {
+    if (!document.querySelector('header') || !document.querySelector('.bar')) return;
+    // Wide, short screens (phones sideways): put names and buttons in a column beside the board.
+    const side = window.innerHeight < 520 && window.innerWidth > window.innerHeight * 1.5;
+    document.body.classList.toggle('side', side);
+    const sideW = side ? document.querySelector('header').offsetWidth + 12 : 0;
+    const used = side ? 12 : document.querySelector('header').offsetHeight + document.querySelector('.bar').offsetHeight + 12 + 16 + 2;
+    // Inside an embed (e.g. Google Sites) the frame can be taller than the screen, so also
+    // cap to the screen height minus room for the browser bars and the site's header.
+    const embedded = window.self !== window.top && !fsElement();
+    // Only cap when the frame is clearly taller than the screen can show (e.g. a tall
+    // Google Sites embed box). Apps that size the frame to the screen are left alone.
+    const sh = window.screen && screen.availHeight;
+    const tooTall = embedded && sh && window.innerHeight > sh + 40;
+    const screenH = tooTall ? sh - 300 : Infinity;
+    const viewH = Math.min(window.innerHeight, screenH);
+    const availH = viewH - used;
+    document.documentElement.style.setProperty('--fitH', Math.max(viewH, 400) + 'px');
+    const availW = wrap.clientWidth - 24 - sideW;
+    const w = Math.max(Math.min(240, availW), Math.min(availW, availH * 1090 / 688));
+    // On a phone held upright the board is limited by width: suggest turning it.
+    $('rotateHint').hidden = !(window.innerWidth < 600 && window.innerHeight > window.innerWidth * 1.25);
+    stage.style.width = w + 'px';
+    document.body.classList.toggle('small-board', w < 640);
+  }
+  window.addEventListener('resize', fit);
+  const fitObserver = new ResizeObserver(fit);
+  fitObserver.observe(document.querySelector('.bar'));
+  fitObserver.observe(document.querySelector('header'));
+
+  newMatch();
+  fit();
+  window.__bg = { get match() { return match; }, set match(v) { match = v; }, get mode() { return mode; }, get cube() { return cube; }, get score() { return score; }, clickTarget, autoMove, undo, reachable, get history() { return history; }, roll, rollOpening, beginPlay, setOpponent, bestPlay, get aiBusy() { return aiBusy; }, set aiSpeed(v) { aiSpeed = v; }, hasAnyMove, targetsFor, endTurn, offerDouble, acceptDouble };
+})();
+</script>
+<script src="/jrzhome.js" data-pos="left"></script>
+</body>
+</html>

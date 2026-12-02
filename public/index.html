@@ -4,25 +4,117 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JRZ Games</title>
-<meta name="description" content="Games by James Zacour.">
+<meta name="description" content="Free browser games by James Zacour: puzzles, word games, arcade, cards, dice and strategy.">
 <meta name="theme-color" content="#14111f">
+<link rel="icon" type="image/svg+xml" href="/jrz.svg">
 <style>
-  :root { --bg:#14111f; --fg:#f4f1ff; --muted:#a9a3c4; --a:#7c5cff; --b:#ff5c9a; --c:#ffc83d; }
+  :root {
+    --bg:#14111f; --panel:#1e1930; --panel-hi:#272040; --fg:#f4f1ff; --muted:#a9a3c4;
+    --puzzle:#7c5cff; --arcade:#ff5c9a; --cards:#ffc83d; --strategy:#2ec4a6;
+  }
   * { box-sizing:border-box; }
-  html,body { height:100%; margin:0; }
-  body { display:grid; place-items:center; background:radial-gradient(circle at 30% 20%, #2a2147, var(--bg) 60%);
-         color:var(--fg); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; text-align:center; padding:24px; }
-  h1 { font-size:clamp(2.5rem, 8vw, 5rem); margin:0; letter-spacing:-0.02em;
-       background:linear-gradient(90deg, var(--a), var(--b), var(--c)); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  p { color:var(--muted); margin:.5rem 0 0; font-size:1.15rem; }
-  footer { position:fixed; bottom:16px; left:0; right:0; font-size:.85rem; color:var(--muted); }
+  body { margin:0; background:radial-gradient(circle at 30% 0%, #2a2147, var(--bg) 55%) fixed;
+         color:var(--fg); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color:inherit; }
+  .wrap { max-width:1100px; margin:0 auto; padding:0 20px; }
+
+  header { padding:56px 0 28px; text-align:center; }
+  h1 { font-size:clamp(2.6rem, 8vw, 4.5rem); margin:0; letter-spacing:-0.02em; line-height:1.05;
+       background:linear-gradient(90deg, var(--puzzle), var(--arcade), var(--cards)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .tag { color:var(--muted); margin:.6rem 0 0; font-size:1.1rem; }
+  nav { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:22px; }
+  nav a { text-decoration:none; padding:6px 14px; border-radius:999px; background:var(--panel); font-size:.95rem;
+          border:1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  nav a:hover { background:var(--panel-hi); }
+
+  section { margin:36px 0 8px; scroll-margin-top:16px; }
+  h2 { display:flex; align-items:center; gap:10px; font-size:1.35rem; margin:0 0 14px; }
+  h2::before { content:""; width:12px; height:12px; border-radius:4px; background:var(--c); }
+  h2 small { color:var(--muted); font-weight:400; font-size:.9rem; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:12px; list-style:none; padding:0; margin:0; }
+  .grid a { display:flex; gap:12px; align-items:center; height:100%; padding:14px 16px; border-radius:14px; text-decoration:none;
+            background:var(--panel); border:1px solid transparent; transition:transform .12s, background .12s, border-color .12s; }
+  .grid a:hover, .grid a:focus-visible { transform:translateY(-2px); background:var(--panel-hi); border-color:var(--c); outline:none; }
+  .icon { flex:none; width:44px; height:44px; border-radius:12px; display:grid; place-items:center; font-size:1.45rem;
+          background:color-mix(in srgb, var(--c) 22%, transparent); }
+  .grid b { display:block; font-size:1.02rem; }
+  .grid span.d { display:block; color:var(--muted); font-size:.88rem; line-height:1.35; }
+
+  #puzzles { --c:var(--puzzle); } #arcade { --c:var(--arcade); } #cards { --c:var(--cards); } #strategy { --c:var(--strategy); }
+  nav a[href="#puzzles"] { --c:var(--puzzle); } nav a[href="#arcade"] { --c:var(--arcade); }
+  nav a[href="#cards"] { --c:var(--cards); } nav a[href="#strategy"] { --c:var(--strategy); }
+
+  footer { text-align:center; color:var(--muted); font-size:.85rem; padding:48px 0 32px; }
 </style>
 </head>
 <body>
-  <main>
+<div class="wrap">
+  <header>
     <h1>JRZ Games</h1>
-    <p>Games are on the way. Check back soon.</p>
-  </main>
-  <footer>© 2026 James Zacour</footer>
+    <p class="tag">Free games to play in your browser. No sign-up, no ads.</p>
+    <nav>
+      <a href="#puzzles">Puzzles &amp; Words</a>
+      <a href="#arcade">Arcade</a>
+      <a href="#cards">Cards &amp; Dice</a>
+      <a href="#strategy">Strategy &amp; Board</a>
+    </nav>
+  </header>
+
+  <section id="puzzles">
+    <h2>Puzzles &amp; Words <small>12 games</small></h2>
+    <ul class="grid">
+      <li><a href="/games/five-letters.html"><div class="icon">🔤</div><div><b>Five Letters</b><span class="d">Guess the hidden five-letter word</span></div></a></li>
+      <li><a href="/games/hive.html"><div class="icon">🐝</div><div><b>Hive</b><span class="d">Make words from seven letters</span></div></a></li>
+      <li><a href="/games/petal-power-words.html"><div class="icon">🌸</div><div><b>Petal Power: Words</b><span class="d">A flower-themed word game</span></div></a></li>
+      <li><a href="/games/scattergories.html"><div class="icon">⏱️</div><div><b>Scattergories</b><span class="d">Categories, a letter and a timer</span></div></a></li>
+      <li><a href="/games/science-trivia.html"><div class="icon">🔬</div><div><b>Science Trivia Showdown</b><span class="d">Grade 9 science questions</span></div></a></li>
+      <li><a href="/games/2048.html"><div class="icon">🔢</div><div><b>2048</b><span class="d">Slide and merge the tiles</span></div></a></li>
+      <li><a href="/games/sudoku.html"><div class="icon">🧩</div><div><b>Sudoku</b><span class="d">New puzzles, easy to hard</span></div></a></li>
+      <li><a href="/games/skyscrapers.html"><div class="icon">🏙️</div><div><b>Skyscrapers</b><span class="d">Place towers using the view clues</span></div></a></li>
+      <li><a href="/games/battleships-puzzle.html"><div class="icon">🚢</div><div><b>Battleships Puzzle</b><span class="d">Find the hidden fleet by logic</span></div></a></li>
+      <li><a href="/games/minesweeper.html"><div class="icon">💣</div><div><b>Minesweeper</b><span class="d">Clear the field without a bang</span></div></a></li>
+      <li><a href="/games/pipe-link.html"><div class="icon">🔗</div><div><b>Pipe Link</b><span class="d">Join matching dots to fill the grid</span></div></a></li>
+      <li><a href="/games/gridlock-garage.html"><div class="icon">🚗</div><div><b>Gridlock Garage</b><span class="d">Slide cars to free the way out</span></div></a></li>
+    </ul>
+  </section>
+
+  <section id="arcade">
+    <h2>Arcade <small>4 games</small></h2>
+    <ul class="grid">
+      <li><a href="/games/orbit-raiders.html"><div class="icon">👾</div><div><b>Orbit Raiders</b><span class="d">Hold off the invaders from space</span></div></a></li>
+      <li><a href="/games/reef-runner.html"><div class="icon">🐠</div><div><b>Reef Runner</b><span class="d">A maze chase under the sea</span></div></a></li>
+      <li><a href="/games/warlocks-warren.html"><div class="icon">🧙</div><div><b>Warlock's Warren</b><span class="d">Hunt monsters through the dungeon</span></div></a></li>
+      <li><a href="/games/crown-of-cloud-peak.html"><div class="icon">👑</div><div><b>Crown of Cloud Peak</b><span class="d">A retro quest for the lost crown</span></div></a></li>
+    </ul>
+  </section>
+
+  <section id="cards">
+    <h2>Cards &amp; Dice <small>6 games</small></h2>
+    <ul class="grid">
+      <li><a href="/games/klondike.html"><div class="icon">🃏</div><div><b>Klondike Solitaire</b><span class="d">The classic patience game</span></div></a></li>
+      <li><a href="/games/freecell.html"><div class="icon">🂡</div><div><b>FreeCell</b><span class="d">Solitaire where skill beats luck</span></div></a></li>
+      <li><a href="/games/hearts.html"><div class="icon">♥️</div><div><b>Hearts</b><span class="d">Dodge the hearts and the queen</span></div></a></li>
+      <li><a href="/games/cribbage.html"><div class="icon">♣️</div><div><b>Cribbage</b><span class="d">Fifteen two, fifteen four…</span></div></a></li>
+      <li><a href="/games/trio.html"><div class="icon">🔷</div><div><b>Trio: Find the Set</b><span class="d">Spot three cards that match</span></div></a></li>
+      <li><a href="/games/yahtzee.html"><div class="icon">🎲</div><div><b>Yahtzee</b><span class="d">Roll five dice, fill your scorecard</span></div></a></li>
+    </ul>
+  </section>
+
+  <section id="strategy">
+    <h2>Strategy &amp; Board <small>7 games</small></h2>
+    <ul class="grid">
+      <li><a href="/games/chess.html"><div class="icon">♟️</div><div><b>Chess</b><span class="d">Two players, one board</span></div></a></li>
+      <li><a href="/games/backgammon.html"><div class="icon">🎯</div><div><b>Backgammon</b><span class="d">Race your checkers home</span></div></a></li>
+      <li><a href="/games/go.html"><div class="icon">⚫</div><div><b>Go</b><span class="d">Surround territory with stones</span></div></a></li>
+      <li><a href="/games/gomoku.html"><div class="icon">⚪</div><div><b>Gomoku</b><span class="d">Get five in a row first</span></div></a></li>
+      <li><a href="/games/othello.html"><div class="icon">🔄</div><div><b>Othello</b><span class="d">Flip your opponent's discs</span></div></a></li>
+      <li><a href="/games/connect-4.html"><div class="icon">🔴</div><div><b>Connect 4</b><span class="d">Drop discs, line up four</span></div></a></li>
+      <li><a href="/games/hexhaven-island.html"><div class="icon">🏝️</div><div><b>Hexhaven Island</b><span class="d">Gather, trade and build</span></div></a></li>
+    </ul>
+  </section>
+
+  <footer>© 2026 James Zacour · jrzgames.com</footer>
+</div>
 </body>
 </html>

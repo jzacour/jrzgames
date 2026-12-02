@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect 4</title>
+<style>
+  :root{
+    --blue:#1f4fd1; --blue-dark:#16399a;
+    --red:#e63946; --red-dark:#b52a35;
+    --yellow:#ffc93c; --yellow-dark:#d9a21a;
+    --bg:#f4f6fb; --ink:#1d2433; --muted:#6b7385;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:540px;margin:0 auto;padding:12px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  h1{font-size:1.45rem;margin:0;letter-spacing:.3px}
+  h1 span{color:var(--red)} h1 b{color:var(--yellow-dark)}
+  .controls{display:flex;gap:6px;flex-wrap:wrap}
+  select,button{font:inherit;font-size:.9rem;padding:6px 10px;border-radius:8px;
+    border:1px solid #c9cfdc;background:#fff;color:var(--ink);cursor:pointer}
+  button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  .status{display:flex;align-items:center;justify-content:center;gap:8px;min-height:30px;
+    font-weight:650;font-size:1.05rem;margin:4px 0}
+  .chip{width:18px;height:18px;border-radius:50%;display:inline-block;flex:none;
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+  .chip.p1{background:var(--red)} .chip.p2{background:var(--yellow)}
+  .score{display:flex;justify-content:center;gap:16px;font-size:.88rem;color:var(--muted);margin-bottom:8px}
+  .score strong{color:var(--ink)}
+  .score .item{display:flex;align-items:center;gap:5px}
+
+  .game{width:100%;margin:0 auto;container-type:inline-size}
+  .preview{display:grid;grid-template-columns:repeat(7,1fr);gap:1.6cqw;padding:0 2.4cqw;margin-bottom:4px}
+  .preview div{aspect-ratio:1;border-radius:50%;transform:scale(.8);opacity:0;transition:opacity .12s}
+  .preview div.show{opacity:1}
+  .preview div.p1{background:var(--red)} .preview div.p2{background:var(--yellow)}
+
+  .board{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:1.6cqw;padding:2.4cqw;
+    background:var(--blue);border-radius:14px;overflow:hidden;
+    box-shadow:0 6px 0 var(--blue-dark),0 10px 24px rgba(20,40,110,.25);
+    touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  .cell{position:relative;aspect-ratio:1;border-radius:50%;background:var(--bg);cursor:pointer;
+    box-shadow:inset 0 4px 6px rgba(0,0,0,.22)}
+  .board.locked .cell{cursor:default}
+  .col-hover{background:#e3e8f5}
+  .disc{position:absolute;inset:0;border-radius:50%;z-index:1}
+  .disc.p1{background:radial-gradient(circle at 35% 30%,#ff6b76,var(--red) 55%,var(--red-dark))}
+  .disc.p2{background:radial-gradient(circle at 35% 30%,#ffe08a,var(--yellow) 55%,var(--yellow-dark))}
+  .disc.p1::after,.disc.p2::after{content:"";position:absolute;inset:16%;border-radius:50%;
+    border:3px solid rgba(0,0,0,.12)}
+  .disc.drop{animation:drop var(--dur) cubic-bezier(.45,0,.75,1.1) both}
+  @keyframes drop{from{transform:translateY(var(--from))}to{transform:translateY(0)}}
+  .board.done .disc:not(.win){opacity:.45;transition:opacity .4s}
+  .disc.win{animation:pulse 1s ease-in-out infinite}
+  .disc.win::after{border-color:#fff !important;border-width:4px !important}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(.88)}}
+
+  .hint{text-align:center;font-size:.8rem;color:var(--muted);margin-top:14px}
+  @media (prefers-reduced-motion:reduce){.disc.drop,.disc.win{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span>Connect</span> <b>4</b></h1>
+    <div class="controls">
+      <select id="mode" aria-label="Game mode">
+        <option value="pvp">2 Players</option>
+        <option value="easy">vs Computer: Easy</option>
+        <option value="medium">vs Computer: Medium</option>
+        <option value="hard">vs Computer: Hard</option>
+      </select>
+      <button id="newGame" class="primary">New Game</button>
+    </div>
+  </header>
+
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="score">
+    <div class="item"><span class="chip p1"></span><span id="name1">Red</span>: <strong id="s1">0</strong></div>
+    <div class="item"><span class="chip p2"></span><span id="name2">Yellow</span>: <strong id="s2">0</strong></div>
+    <div class="item">Draws: <strong id="sd">0</strong></div>
+  </div>
+
+  <div class="game" id="game">
+    <div class="preview" id="preview"></div>
+    <div class="board" id="board" role="grid" aria-label="Connect 4 board"></div>
+  </div>
+  <div class="hint" id="hint">Click a column to drop a disc · Keyboard: ← → to aim, Enter to drop, or press 1–7</div>
+</div>
+
+<script>
+(function(){
+  const ROWS = 6, COLS = 7;
+  const ORDER = [3,2,4,1,5,0,6]; // centre-first search order
+  const boardEl = document.getElementById('board');
+  const previewEl = document.getElementById('preview');
+  const statusEl = document.getElementById('status');
+  const modeEl = document.getElementById('mode');
+
+  let board, current, over, busy, starter = 1, aim = 3;
+  const scores = {1:0, 2:0, d:0};
+  const cells = [], previews = [];
+
+  // ---------- Build DOM ----------
+  for (let c = 0; c < COLS; c++) {
+    const p = document.createElement('div');
+    previewEl.appendChild(p); previews.push(p);
+  }
+  for (let r = 0; r < ROWS; r++) {
+    cells.push([]);
+    for (let c = 0; c < COLS; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.col = c;
+      cell.setAttribute('role','gridcell');
+      boardEl.appendChild(cell);
+      cells[r].push(cell);
+    }
+  }
+
+  // ---------- Helpers ----------
+  const vsCPU = () => modeEl.value !== 'pvp';
+  const isCPUTurn = () => vsCPU() && current === 2 && !over;
+  const name = p => vsCPU() ? (p === 1 ? 'You' : 'Computer') : (p === 1 ? 'Red' : 'Yellow');
+  const nextRow = (b, c) => { for (let r = ROWS-1; r >= 0; r--) if (b[r][c] === 0) return r; return -1; };
+  const validCols = b => ORDER.filter(c => b[0][c] === 0);
+
+  function lineAt(b, r, c) {
+    const p = b[r][c];
+    const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+    for (const [dr, dc] of dirs) {
+      const line = [[r,c]];
+      for (const s of [1,-1]) {
+        let rr = r + dr*s, cc = c + dc*s;
+        while (rr >= 0 && rr < ROWS && cc >= 0 && cc < COLS && b[rr][cc] === p) {
+          line.push([rr,cc]); rr += dr*s; cc += dc*s;
+        }
+      }
+      if (line.length >= 4) return line;
+    }
+    return null;
+  }
+
+  function setStatus(html){ statusEl.innerHTML = html; }
+  function chip(p){ return '<span class="chip p'+p+'"></span>'; }
+
+  function updateScore(){
+    document.getElementById('s1').textContent = scores[1];
+    document.getElementById('s2').textContent = scores[2];
+    document.getElementById('sd').textContent = scores.d;
+    document.getElementById('name1').textContent = name(1);
+    document.getElementById('name2').textContent = name(2);
+  }
+
+  function turnStatus(){
+    if (isCPUTurn()) setStatus(chip(2) + 'Computer is thinking…');
+    else setStatus(chip(current) + (vsCPU() ? 'Your turn' : name(current) + "'s turn"));
+  }
+
+  function renderPreview(){
+    previews.forEach((p, c) => {
+      p.className = '';
+      if (!over && !busy && !isCPUTurn() && c === aim && board[0][c] === 0) p.className = 'show p' + current;
+    });
+    cells.forEach(row => row.forEach((cell, c) =>
+      cell.classList.toggle('col-hover', !over && !busy && !isCPUTurn() && c === aim && board[0][c] === 0)));
+    boardEl.classList.toggle('locked', over || busy || isCPUTurn());
+  }
+
+  // ---------- Game flow ----------
+  function newGame(){
+    board = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+    over = false; busy = false; current = starter;
+    starter = 3 - starter; // alternate who starts
+    cells.forEach(row => row.forEach(cell => cell.innerHTML = ''));
+    boardEl.classList.remove('done');
+    updateScore(); turnStatus(); renderPreview();
+    if (isCPUTurn()) cpuMove();
+  }
+
+  function play(c){
+    if (over || busy) return;
+    const r = nextRow(board, c);
+    if (r < 0) return;
+    busy = true;
+    board[r][c] = current;
+
+    const disc = document.createElement('div');
+    disc.className = 'disc drop p' + current;
+    disc.style.setProperty('--from', 'calc(' + (-(r+1)) + ' * 112%)');
+    disc.style.setProperty('--dur', (0.18 + r*0.055) + 's');
+    cells[r][c].appendChild(disc);
+    renderPreview();
+
+    const finish = () => {
+      disc.classList.remove('drop');
+      busy = false;
+      const line = lineAt(board, r, c);
+      if (line) {
+        over = true; scores[current]++;
+        line.forEach(([rr,cc]) => cells[rr][cc].firstChild.classList.add('win'));
+        boardEl.classList.add('done');
+        setStatus(chip(current) + (vsCPU() ? (current === 1 ? 'You win! 🎉' : 'Computer wins!') : name(current) + ' wins! 🎉'));
+      } else if (validCols(board).length === 0) {
+        over = true; scores.d++;
+        setStatus("It's a draw!");
+      } else {
+        current = 3 - current;
+        turnStatus();
+      }
+      updateScore(); renderPreview();
+      if (isCPUTurn()) cpuMove();
+    };
+    let done = false;
+    const once = () => { if (!done) { done = true; finish(); } };
+    disc.addEventListener('animationend', once, {once:true});
+    setTimeout(once, 900); // fallback if animations are disabled
+  }
+
+  // ---------- Computer player ----------
+  function scoreWindow(a,b,c,d,p){
+    const o = 3 - p; let pc = 0, oc = 0;
+    for (const v of [a,b,c,d]) { if (v === p) pc++; else if (v === o) oc++; }
+    if (pc && oc) return 0;
+    if (pc === 3) return 50; if (pc === 2) return 10;
+    if (oc === 3) return -60; if (oc === 2) return -8;
+    return 0;
+  }
+  function evaluate(b, p){
+    let s = 0;
+    for (let r = 0; r < ROWS; r++) { if (b[r][3] === p) s += 6; else if (b[r][3]) s -= 6; }
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      if (c + 3 < COLS) s += scoreWindow(b[r][c],b[r][c+1],b[r][c+2],b[r][c+3],p);
+      if (r + 3 < ROWS) s += scoreWindow(b[r][c],b[r+1][c],b[r+2][c],b[r+3][c],p);
+      if (r + 3 < ROWS && c + 3 < COLS) s += scoreWindow(b[r][c],b[r+1][c+1],b[r+2][c+2],b[r+3][c+3],p);
+      if (r + 3 < ROWS && c - 3 >= 0) s += scoreWindow(b[r][c],b[r+1][c-1],b[r+2][c-2],b[r+3][c-3],p);
+    }
+    return s;
+  }
+  function negamax(b, depth, alpha, beta, p){
+    const cols = validCols(b);
+    if (!cols.length) return 0;
+    if (depth === 0) return evaluate(b, p);
+    let best = -Infinity;
+    for (const c of cols) {
+      const r = nextRow(b, c); b[r][c] = p;
+      const v = lineAt(b, r, c) ? 1e6 + depth : -negamax(b, depth-1, -beta, -alpha, 3-p);
+      b[r][c] = 0;
+      if (v > best) best = v;
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+  function searchMove(b, p, depth){
+    let bestV = -Infinity, best = [];
+    for (const c of validCols(b)) {
+      const r = nextRow(b, c); b[r][c] = p;
+      const v = lineAt(b, r, c) ? 1e6 + depth : -negamax(b, depth-1, -Infinity, Infinity, 3-p);
+      b[r][c] = 0;
+      if (v > bestV) { bestV = v; best = [c]; } else if (v === bestV) best.push(c);
+    }
+    return best[Math.floor(Math.random() * best.length)];
+  }
+  function winningCol(b, p){
+    for (const c of validCols(b)) {
+      const r = nextRow(b, c); b[r][c] = p;
+      const w = lineAt(b, r, c); b[r][c] = 0;
+      if (w) return c;
+    }
+    return -1;
+  }
+  function easyMove(b){
+    const win = winningCol(b, 2);
+    if (win >= 0 && Math.random() < 0.8) return win;
+    const block = winningCol(b, 1);
+    if (block >= 0 && Math.random() < 0.6) return block;
+    const cols = validCols(b);
+    const weighted = cols.flatMap(c => Array(4 - Math.abs(3 - c)).fill(c));
+    return weighted[Math.floor(Math.random() * weighted.length)];
+  }
+
+  function cpuMove(){
+    busy = true; renderPreview();
+    const start = Date.now();
+    setTimeout(() => {
+      const copy = board.map(row => row.slice());
+      const lvl = modeEl.value;
+      const c = lvl === 'easy' ? easyMove(copy) : searchMove(copy, 2, lvl === 'medium' ? 3 : 7);
+      const wait = Math.max(0, 450 - (Date.now() - start));
+      setTimeout(() => { busy = false; play(c); }, wait);
+    }, 30);
+  }
+
+  // ---------- Input ----------
+  boardEl.addEventListener('mousemove', e => {
+    const cell = e.target.closest('.cell'); if (!cell) return;
+    const c = +cell.dataset.col; if (c !== aim) { aim = c; renderPreview(); }
+  });
+  boardEl.addEventListener('click', e => {
+    const cell = e.target.closest('.cell'); if (!cell || isCPUTurn()) return;
+    aim = +cell.dataset.col; play(aim);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target === modeEl) return;
+    if (e.key === 'ArrowLeft')  { aim = (aim + COLS - 1) % COLS; renderPreview(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { aim = (aim + 1) % COLS; renderPreview(); e.preventDefault(); }
+    else if ((e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') && e.target.tagName !== 'BUTTON') {
+      if (!isCPUTurn()) play(aim); e.preventDefault();
+    }
+    else if (/^[1-7]$/.test(e.key)) { aim = +e.key - 1; if (!isCPUTurn()) play(aim); }
+  });
+  document.getElementById('newGame').addEventListener('click', newGame);
+  modeEl.addEventListener('change', () => { scores[1] = scores[2] = scores.d = 0; starter = 1; newGame(); });
+
+  // ---------- Fit board inside the embed frame's height ----------
+  const gameEl = document.getElementById('game');
+  const hintEl = document.getElementById('hint');
+  function fit(){
+    gameEl.style.width = '100%';
+    const w = gameEl.offsetWidth;
+    if (!w) return;
+    const ratio = (gameEl.offsetHeight + 12) / w;          // height per px of width (incl. board shadow)
+    const top = gameEl.getBoundingClientRect().top + window.scrollY;
+    const below = hintEl.offsetHeight + 26;                // hint + bottom padding
+    const avail = window.innerHeight - top - below;
+    const target = Math.max(220, Math.min(w, avail / ratio));
+    gameEl.style.width = target + 'px';
+  }
+  window.addEventListener('resize', fit);
+
+  newGame();
+  fit();
+})();
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, tactile, a game night on the kitchen table
+   IDEA: a walnut tile tray with glazed ceramic tiles, like a board game box
+   PICTURE: the board itself, large, at the top under a modest header
+   COLOUR and TYPE: indigo table, walnut tray, warm glazes rising to gold; Baloo 2 numerals + Nunito
+   LAYOUT: one centred column: title + scores, controls, board, help line */
+:root{color-scheme:light dark;--bg:light-dark(#26335f,#111830);--bg2:light-dark(#34457d,#1b2547);--ink:#f6f1e7;--mute:light-dark(#c3cbe4,#8f9abd);--acc:#ffc94a;--w1:#8a5c3b;--w2:#5c3a24;--cell:rgba(38,20,8,.5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%) fixed,var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:520px;margin:0 auto;padding:clamp(18px,4vw,40px) 16px 32px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:800 clamp(44px,12vw,64px)/1 "Baloo 2",system-ui,sans-serif;margin:0;color:var(--acc);text-shadow:0 3px 0 #b07a12,0 8px 18px rgba(0,0,0,.35)}
+.scores{display:flex;gap:8px}
+.sc{position:relative;background:rgba(255,255,255,.1);border-radius:12px;padding:6px 14px;text-align:center;min-width:84px}
+.sc span{display:block;font-size:13px;color:var(--mute)}
+.sc strong{font:800 24px/1.1 "Baloo 2",sans-serif;font-variant-numeric:tabular-nums}
+.plus{position:absolute;left:0;right:0;top:4px;font:800 18px "Baloo 2",sans-serif;color:var(--acc);animation:up .7s ease-out forwards;pointer-events:none}
+@keyframes up{to{transform:translateY(-36px);opacity:0}}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 14px;flex-wrap:wrap}
+.bar p{margin:0;color:var(--mute);font-size:15px}
+.btns{display:flex;gap:8px}
+button{font:700 16px Nunito,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;background:var(--acc);color:#3b2a06;box-shadow:0 3px 0 #b07a12}
+button.ghost{background:rgba(255,255,255,.12);color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #b07a12}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tray{position:relative;padding:10px;border-radius:22px;background:linear-gradient(160deg,var(--w1),var(--w2));box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 -4px 0 rgba(0,0,0,.25),0 18px 40px rgba(0,0,0,.45)}
+#board{position:relative;aspect-ratio:1;container-type:inline-size;border-radius:14px;background:rgba(0,0,0,.18);touch-action:none;user-select:none;outline:none}
+.cell,.tile{position:absolute;top:0;left:0;width:21.25cqi;height:21.25cqi;transform:translate(calc(3cqi + var(--c)*24.25cqi),calc(3cqi + var(--r)*24.25cqi))}
+.cell{background:var(--cell);border-radius:2.2cqi;box-shadow:inset 0 .6cqi 1cqi rgba(0,0,0,.35)}
+.tile{transition:transform .11s ease-out;z-index:2}
+.tile.dead{z-index:1}
+.tile b{display:grid;place-items:center;width:100%;height:100%;border-radius:2.2cqi;font:800 10.5cqi/1 "Baloo 2",sans-serif;background:var(--t);color:var(--f,#fff);box-shadow:inset 0 -1cqi 0 rgba(0,0,0,.18),inset 0 .5cqi 0 rgba(255,255,255,.45),0 .8cqi 1.4cqi rgba(0,0,0,.3)}
+.d3 b{font-size:9cqi}.d4 b{font-size:7.4cqi}.d5 b{font-size:6cqi}
+.new{animation:appear .16s ease-out .02s backwards}
+.pop{animation:pop .16s ease-out}
+@keyframes appear{from{transform:scale(0)}}
+@keyframes pop{50%{transform:scale(1.14)}}
+.v2{--t:#f4ebd8;--f:#5a4630}.v4{--t:#eedcb3;--f:#5a4630}.v8{--t:#f6ad6f}.v16{--t:#f38d57}.v32{--t:#ef6f55}.v64{--t:#e2483f}
+.v128{--t:#f4d26a;--f:#5a3d05}.v256{--t:#f1c84b;--f:#5a3d05}.v512{--t:#ebba2c;--f:#4a3204}.v1024{--t:#3fb5a6}.v2048{--t:#ffcc33;--f:#4a3204}
+.v2048 b{box-shadow:0 0 4cqi rgba(255,204,51,.8),inset 0 -1cqi 0 rgba(0,0,0,.18),inset 0 .5cqi 0 rgba(255,255,255,.6)}
+.vbig{--t:#2b2140}
+.ov{position:absolute;inset:10px;border-radius:14px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(20,26,50,.78);backdrop-filter:blur(3px);z-index:5;padding:16px;animation:fade .3s ease-out}
+.ov.on{display:flex}
+.ov h2{font:800 clamp(30px,8vw,44px)/1.05 "Baloo 2",sans-serif;margin:0;color:var(--acc)}
+.ov p{margin:0;color:var(--ink)}
+@keyframes fade{from{opacity:0}}
+.help{margin:18px 0 0;color:var(--mute);font-size:14px;text-align:center}
+kbd{font:700 13px Nunito,sans-serif;background:rgba(255,255,255,.12);border-radius:6px;padding:1px 6px}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}.new,.pop,.plus,.ov{animation:none}}
+</style></head><body>
+<div class="wrap">
+  <header>
+    <h1>2048</h1>
+    <div class="scores">
+      <div class="sc" id="scBox"><span>Score</span><strong id="score">0</strong></div>
+      <div class="sc"><span>Best</span><strong id="best">0</strong></div>
+    </div>
+  </header>
+  <div class="bar">
+    <p>Join matching tiles to reach 2048.</p>
+    <div class="btns"><button class="ghost" id="undo" disabled>Undo</button><button id="new">New game</button></div>
+  </div>
+  <div class="tray">
+    <div id="board" tabindex="0" aria-label="2048 game board"></div>
+    <div class="ov" id="ov" role="dialog" aria-live="polite"><h2 id="ovT"></h2><p id="ovP"></p><div class="btns" id="ovB"></div></div>
+  </div>
+  <p class="help">Use <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd>, or swipe on the board. <kbd>U</kbd> undoes a move.</p>
+</div>
+<script>
+{
+const N=4,$=id=>document.getElementById(id);
+const bd=$('board'),ov=$('ov'),els=new Map();
+let tiles=[],score=0,best=0,uid=0,won=false,keep=false,hist=[],busy=false;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+for(let i=0;i<N*N;i++){const d=document.createElement('div');d.className='cell';d.style.setProperty('--r',i/N|0);d.style.setProperty('--c',i%N);bd.appendChild(d)}
+
+const live=()=>tiles.filter(t=>!t.dead);
+function empties(){const occ=new Set(live().map(t=>t.r*N+t.c)),e=[];for(let i=0;i<N*N;i++)if(!occ.has(i))e.push(i);return e}
+function spawn(){const e=empties();if(!e.length)return;const i=e[Math.random()*e.length|0];tiles.push({id:++uid,v:Math.random()<.9?2:4,r:i/N|0,c:i%N,isNew:true})}
+function cls(v){return 'tile '+(v>2048?'vbig':'v'+v)+' d'+String(v).length}
+
+function render(){
+  const seen=new Set();
+  for(const t of tiles){
+    seen.add(t.id);
+    let el=els.get(t.id);
+    if(!el){el=document.createElement('div');el.appendChild(document.createElement('b'));bd.appendChild(el);els.set(t.id,el);if(t.isNew)el.firstChild.className='new'}
+    el.className=cls(t.v)+(t.dead?' dead':'');
+    el.style.setProperty('--r',t.r);el.style.setProperty('--c',t.c);
+    if(t.pop){const b=document.createElement('b');b.className='pop';el.replaceChild(b,el.firstChild)}
+    el.firstChild.textContent=t.v;
+    t.isNew=t.pop=false;
+  }
+  for(const [k,el] of els)if(!seen.has(k)){el.remove();els.delete(k)}
+  $('score').textContent=score;$('best').textContent=best;
+  $('undo').disabled=!hist.length;
+}
+
+function cellAt(dir,i,j){return dir===3?[i,j]:dir===1?[i,N-1-j]:dir===0?[j,i]:[N-1-j,i]}
+const snap=()=>({t:live().map(({v,r,c})=>({v,r,c})),score,won,keep});
+
+function move(dir){
+  if(busy||ov.classList.contains('on'))return;
+  const grid={};for(const t of tiles)grid[t.r*N+t.c]=t;
+  const before=snap();let moved=false,gain=0;
+  for(let i=0;i<N;i++){
+    const line=[];
+    for(let j=0;j<N;j++){const [r,c]=cellAt(dir,i,j),t=grid[r*N+c];if(t)line.push(t)}
+    const out=[];
+    for(const t of line){const last=out[out.length-1];if(last&&!last.m&&last.v===t.v){t.dead=true;t.into=last;last.m=true;gain+=last.v*2}else out.push(t)}
+    out.forEach((t,j)=>{const [r,c]=cellAt(dir,i,j);if(t.r!==r||t.c!==c){moved=true;t.r=r;t.c=c}});
+    for(const t of line)if(t.dead){t.r=t.into.r;t.c=t.into.c;moved=true}
+  }
+  if(!moved)return;
+  hist.push(before);if(hist.length>50)hist.shift();
+  busy=true;render();
+  setTimeout(()=>{
+    tiles=live();
+    for(const t of tiles)if(t.m){t.v*=2;t.m=false;t.pop=true}
+    if(gain){score+=gain;floatPlus(gain);if(score>best){best=score;store.set('best2048',best)}}
+    spawn();render();save();busy=false;check();
+  },matchMedia('(prefers-reduced-motion:reduce)').matches?0:115);
+}
+
+function floatPlus(g){const s=document.createElement('div');s.className='plus';s.textContent='+'+g;$('scBox').appendChild(s);setTimeout(()=>s.remove(),750)}
+
+function canMove(){
+  if(empties().length)return true;
+  const g={};for(const t of tiles)g[t.r*N+t.c]=t.v;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const v=g[r*N+c];if((c<N-1&&g[r*N+c+1]===v)||(r<N-1&&g[(r+1)*N+c]===v))return true}
+  return false;
+}
+
+function show(title,text,buttons){
+  $('ovT').textContent=title;$('ovP').textContent=text;
+  const b=$('ovB');b.innerHTML='';
+  for(const [label,fn,ghost] of buttons){const x=document.createElement('button');x.textContent=label;if(ghost)x.className='ghost';x.onclick=()=>{ov.classList.remove('on');fn();bd.focus()};b.appendChild(x)}
+  ov.classList.add('on');b.lastChild.focus();
+}
+
+function check(){
+  if(!won&&!keep&&tiles.some(t=>t.v>=2048)){won=true;save();show('You made 2048!','Score '+score+'. Keep going for a bigger tile?',[['New game',newGame,true],['Keep going',()=>{keep=true;save()}]]);return}
+  if(!canMove())show('No moves left','Final score '+score+'.',[['Undo',undo,true],['Try again',newGame]]);
+}
+
+function load(s){
+  for(const el of els.values())el.remove();els.clear();
+  tiles=s.t.map(o=>({...o,id:++uid}));score=s.score;won=s.won;keep=s.keep;
+}
+function undo(){if(busy||!hist.length)return;ov.classList.remove('on');load(hist.pop());render();save()}
+function newGame(){ov.classList.remove('on');load({t:[],score:0,won:false,keep:false});hist=[];spawn();spawn();render();save()}
+function save(){store.set('game2048',JSON.stringify(snap()))}
+
+$('new').onclick=()=>{newGame();bd.focus()};
+$('undo').onclick=()=>{undo();bd.focus()};
+
+const keys={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3,w:0,d:1,s:2,a:3,W:0,D:1,S:2,A:3};
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key in keys){if(e.target.tagName==='BUTTON'&&!e.key.startsWith('Arrow'))return;e.preventDefault();move(keys[e.key])}
+  else if(e.key==='u'||e.key==='U')undo();
+});
+
+let sx=null,sy=0;
+bd.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+bd.addEventListener('pointerup',e=>{
+  if(sx===null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+  move(Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0));
+});
+bd.addEventListener('pointercancel',()=>{sx=null});
+
+best=+store.get('best2048')||0;
+let saved=null;try{saved=JSON.parse(store.get('game2048'))}catch(e){}
+if(saved&&Array.isArray(saved.t)&&saved.t.length){load(saved);render();check()}else newGame();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body></html>

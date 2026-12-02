@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five Letters</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a crisp, friendly classroom word game
+   IDEA: a wooden letter-tile rack on a felt game table
+   PICTURE: the 6x5 board of chunky tiles, front and centre
+   COLOUR and TYPE: deep felt teal ground, ivory tiles, classic green/gold/slate feedback; Archivo heavy
+   LAYOUT: modest title bar, board, keyboard; dialogs over the table */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1ea,#10191a);--felt:light-dark(#1f5f5b,#163f3d);--ink:light-dark(#18201f,#eef2ef);
+--tile:light-dark(#fffdf7,#22302f);--tileEdge:light-dark(#d9d2c0,#0b1312);--empty:light-dark(#2a6d68,#1c4c49);
+--hit:#3a9a5b;--near:#d6a72c;--miss:light-dark(#6b7472,#3d4746);--key:light-dark(#e6e1d4,#2c3a39);--muted:light-dark(#5c6563,#9aa6a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+header{display:flex;align-items:center;gap:12px;padding:12px max(4vw,14px);max-width:620px;margin:0 auto}
+h1{font-size:32px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em;flex:1}
+h1 span{display:inline-grid;place-items:center;width:1.1em;height:1.1em;background:var(--hit);color:#fff;border-radius:6px;margin-right:4px;font-size:.8em;vertical-align:.08em}
+.ib{height:44px;min-width:44px;padding:0 12px;border:0;border-radius:10px;background:var(--key);color:var(--ink);font:700 14px Archivo,sans-serif;cursor:pointer}
+.ib:focus-visible,.k:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--near);outline-offset:2px}
+main{max-width:620px;margin:0 auto;padding:0 max(3vw,10px) 20px}
+.table{background:var(--felt);border-radius:22px;padding:clamp(16px,4vw,28px);box-shadow:inset 0 2px 0 rgba(255,255,255,.08),inset 0 -6px 18px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.18);position:relative}
+#board{display:grid;grid-template-rows:repeat(6,1fr);gap:8px;width:min(100%,350px);margin:0 auto}
+.row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.row.shake{animation:shake .4s}
+.t{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(24px,7vw,34px);font-weight:800;text-transform:uppercase;border-radius:8px;background:var(--empty);color:#fff;box-shadow:inset 0 3px 6px rgba(0,0,0,.25);user-select:none}
+.t.f{background:var(--tile);color:var(--ink);box-shadow:0 4px 0 var(--tileEdge),inset 0 1px 0 rgba(255,255,255,.6);animation:pop .1s}
+.t.hit,.t.near,.t.miss{color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+.t.hit{background:var(--hit)}.t.near{background:var(--near)}.t.miss{background:var(--miss)}
+.t.flip{animation:flip .5s ease both}
+.t.win{animation:jump .5s ease both}
+#kb{margin-top:16px;display:grid;gap:7px}
+.kr{display:flex;gap:6px;justify-content:center}
+.k{flex:1 1 0;max-width:46px;height:56px;border:0;border-radius:8px;background:var(--key);color:var(--ink);font:700 16px Archivo,sans-serif;text-transform:uppercase;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.18);touch-action:manipulation}
+.k:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.k.w{flex-grow:1.6;max-width:72px;font-size:13px}
+.k.hit{background:var(--hit);color:#fff}.k.near{background:var(--near);color:#fff}.k.miss{background:var(--miss);color:#fff;opacity:.85}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;z-index:5}
+#toast.on{opacity:1}
+.note{color:var(--muted);font-size:13px;text-align:center;margin:14px 0 0}
+dialog{border:0;border-radius:18px;padding:24px;width:min(92vw,420px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font-size:24px;line-height:1.1;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;gap:6px;margin-bottom:16px}
+.stats b{display:block;font-size:28px;line-height:1.1}.stats small{font-size:13px;color:var(--muted)}
+.dist{display:grid;gap:4px;margin-bottom:18px}
+.bar{display:flex;align-items:center;gap:8px;font-size:14px}
+.bar i{font-style:normal;background:var(--miss);color:#fff;padding:2px 8px;border-radius:4px;text-align:right;min-width:24px;font-weight:700}
+.bar i.cur{background:var(--hit)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{flex:1;height:46px;border:0;border-radius:10px;font:700 15px Archivo,sans-serif;cursor:pointer;background:var(--hit);color:#fff}
+.btn.alt{background:var(--key);color:var(--ink)}
+.help p{margin:0 0 10px}.help .row{width:200px;margin:6px 0 12px}.help .t{font-size:20px}
+label{font-weight:700;display:block;margin-bottom:6px}
+input[type=text]{width:100%;height:48px;font:700 20px Archivo,sans-serif;text-transform:uppercase;letter-spacing:.2em;padding:0 12px;border-radius:10px;border:2px solid var(--key);background:var(--tile);color:var(--ink)}
+.out{margin:12px 0;padding:10px;border-radius:10px;background:var(--key);font-size:13px;overflow-wrap:anywhere;display:none}
+.reveal{font-size:15px;margin:0 0 14px}.reveal b{letter-spacing:.12em;text-transform:uppercase}
+@keyframes pop{50%{transform:scale(1.08)}}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@keyframes jump{40%{transform:translateY(-14px)}}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@media(max-width:400px){.k{height:52px;font-size:14px}.kr{gap:4px}h1{font-size:26px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>5</span>Five Letters</h1>
+  <button class="ib" id="bHelp" aria-label="How to play">?</button>
+  <button class="ib" id="bStats">Stats</button>
+  <button class="ib" id="bMake">Make one</button>
+</header>
+<main>
+  <div class="table">
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="board" aria-label="Game board"></div>
+  </div>
+  <div id="kb"></div>
+  <p class="note" id="mode">Guess the hidden five-letter word in six tries.</p>
+</main>
+
+<dialog id="dHelp" class="help">
+  <h2>How to play</h2>
+  <p>Guess the word in 6 tries. Each guess must be 5 letters. Press Enter to submit.</p>
+  <div class="row"><div class="t hit">C</div><div class="t f">R</div><div class="t f">A</div><div class="t f">N</div><div class="t f">E</div></div>
+  <p><b>Green</b>: right letter, right spot.</p>
+  <div class="row"><div class="t f">P</div><div class="t near">L</div><div class="t f">A</div><div class="t f">N</div><div class="t f">T</div></div>
+  <p><b>Gold</b>: the letter is in the word, but somewhere else.</p>
+  <div class="row"><div class="t f">S</div><div class="t f">H</div><div class="t miss">O</div><div class="t f">U</div><div class="t f">T</div></div>
+  <p><b>Grey</b>: the letter isn't in the word.</p>
+  <div class="acts"><button class="btn" data-close>Let's play</button></div>
+</dialog>
+
+<dialog id="dEnd">
+  <h2 id="endTitle">Nice!</h2>
+  <p class="reveal" id="endWord"></p>
+  <div class="stats" id="stats"></div>
+  <div class="dist" id="dist"></div>
+  <div class="acts">
+    <button class="btn alt" id="bShare">Copy result</button>
+    <button class="btn" id="bNew">New word</button>
+  </div>
+</dialog>
+
+<dialog id="dMake">
+  <h2>Make a puzzle</h2>
+  <p>Pick any 5-letter word. You'll get a link that hides it, ready to share with a class or a friend.</p>
+  <label for="mWord">Secret word</label>
+  <input type="text" id="mWord" maxlength="5" autocomplete="off" spellcheck="false">
+  <div class="out" id="mOut"></div>
+  <div class="acts">
+    <button class="btn alt" data-close>Close</button>
+    <button class="btn" id="bLink">Copy link</button>
+  </div>
+</dialog>
+
+<script>
+{
+const WORDS="about above actor acute adapt admit adopt adult after again agent agree ahead alarm album alert alike alive allow alone along alter amber angle angry apple apply arena argue arise array arrow aside asset audio avoid award aware bacon badge basic beach beard begin being below bench berry birth black blade blame blank blast blend bless blind block bloom board boast bonus boost booth brain brave bread break brick bride brief bring broad brown brush build bunch burst cabin cable camel candy canoe cargo carry catch cause chain chair chalk charm chart chase cheap check cheek chess chest chief child chill choir civic claim class clean clear clerk click cliff climb clock close cloud coach coast coral couch count court cover crack craft crane crash cream crisp crowd crown crust curve cycle daily dance delta dense depth diary digit dizzy doubt dough draft drama dream dress drift drink drive eager eagle early earth eight elbow elect empty enjoy enter entry equal error event exact exist extra fable faint fairy faith false fancy feast fence fever field fifth fifty fight final flame flash fleet float flock flood floor flour fluid focus force forge forth forum found frame fresh front frost fruit funny gauge ghost giant given glass globe glory glove grace grade grain grand grant grape graph grass great green greet grill group grove guard guess guest guide habit happy heart heavy hedge honey honor horse hotel house human humor ideal image index inner input issue ivory jelly jewel joint judge juice jumbo kayak knife knock label large laser laugh layer learn lemon level light limit linen logic loose lucky lunch magic major maple march match mayor medal melon mercy merit metal meter minor model money month moral motor mount mouse mouth movie music nerve never night noble noise north novel nurse ocean offer often olive onion opera orbit order other otter outer owner paint panel paper party pasta patch peace peach pearl penny phase phone photo piano pilot pitch pixel pizza place plain plane plant plate plaza point polar porch pound power press price pride prime print prism prize proof proud prove pulse punch pupil queen quest quick quiet quilt quote radar radio raise rally ranch range rapid ratio reach ready realm relax reply ridge rifle right rival river roast robin robot rocky round route royal ruler rural salad sauce scale scarf scene scope score scout seven shade shake shape share shark sharp sheep shelf shell shift shine shirt shock shore short shout sight skill slice slope small smart smile smoke snack snake solar solid solve sound south space spare spark speak speed spell spend spice spine spoon sport spray squad stack staff stage stair stamp stand stare start state steam steel stick still stock stone storm story stove strip study style sugar suite sunny super swamp sweet swift sword table taste teach theme thick thing think three tiger title toast today topic total touch tower track trade trail train treat trend trial tribe trick truck trust truth tulip twist uncle under unity upper urban usage usual valid value vapor video vigor visit vital vivid vocal voice waste watch water whale wheat wheel while white whole woman world worry worth would write yacht young youth zebra".split(" ");
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const enc=w=>"puzzle-"+[...w].reverse().map(c=>String.fromCharCode((c.charCodeAt(0)-97+11)%26+97)).join("");
+const dec=h=>{const m=/^puzzle-([a-z]{5})$/.exec(h);return m?[...m[1]].reverse().map(c=>String.fromCharCode((c.charCodeAt(0)-97+15)%26+97)).join(""):null};
+let answer,row,col,grid,over,custom,keyState;
+const board=$("board"),kb=$("kb");
+board.innerHTML=Array.from({length:6},()=>`<div class="row">${'<div class="t"></div>'.repeat(5)}</div>`).join("");
+const rows=[...board.children];
+const KEYS=["qwertyuiop","asdfghjkl","+zxcvbnm-"];
+kb.innerHTML=KEYS.map(r=>`<div class="kr">${[...r].map(c=>c==="+"?'<button class="k w" data-k="Enter">Enter</button>':c==="-"?'<button class="k w" data-k="Backspace" aria-label="Delete">⌫</button>':`<button class="k" data-k="${c}">${c}</button>`).join("")}</div>`).join("");
+function toast(msg,ms=1400){const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),ms)}
+function start(){
+  custom=dec(location.hash.slice(1));
+  answer=custom||WORDS[Math.floor(Math.random()*WORDS.length)];
+  row=0;col=0;over=false;keyState={};grid=Array.from({length:6},()=>Array(5).fill(""));
+  rows.forEach(r=>[...r.children].forEach(t=>{t.className="t";t.textContent=""}));
+  kb.querySelectorAll(".k").forEach(k=>k.classList.remove("hit","near","miss"));
+  $("mode").textContent=custom?"Custom puzzle: someone picked this word for you.":"Guess the hidden five-letter word in six tries.";
+}
+function paint(){const tiles=rows[row].children;for(let i=0;i<5;i++){tiles[i].textContent=grid[row][i];tiles[i].className="t"+(grid[row][i]?" f":"")}}
+function score(g){
+  const res=Array(5).fill("miss"),pool={};
+  for(let i=0;i<5;i++){if(g[i]===answer[i])res[i]="hit";else pool[answer[i]]=(pool[answer[i]]||0)+1}
+  for(let i=0;i<5;i++){if(res[i]!=="hit"&&pool[g[i]]){res[i]="near";pool[g[i]]--}}
+  return res;
+}
+const rank={miss:1,near:2,hit:3};
+function submit(){
+  if(col<5){shake();toast("Not enough letters");return}
+  const g=grid[row].join(""),res=score(g),tiles=rows[row].children;over=true;
+  res.forEach((r,i)=>setTimeout(()=>{tiles[i].classList.add("flip");setTimeout(()=>{tiles[i].classList.remove("f");tiles[i].classList.add(r)},250)},i*280));
+  setTimeout(()=>{
+    res.forEach((r,i)=>{const c=g[i];if(!keyState[c]||rank[r]>rank[keyState[c]]){keyState[c]=r;const k=kb.querySelector(`[data-k="${c}"]`);k.classList.remove("hit","near","miss");k.classList.add(r)}});
+    const won=g===answer;
+    if(won){[...tiles].forEach((t,i)=>setTimeout(()=>{t.classList.remove("flip");t.classList.add("win")},i*90));toast(["Genius!","Magnificent!","Impressive!","Splendid!","Great!","Phew!"][row],1800);finish(true)}
+    else if(row===5){toast(answer.toUpperCase(),2500);finish(false)}
+    else{row++;col=0;over=false}
+  },5*280+250);
+}
+function shake(){const r=rows[row];r.classList.remove("shake");void r.offsetWidth;r.classList.add("shake")}
+function finish(won){
+  const s=store.get("fl-stats",{played:0,wins:0,streak:0,best:0,dist:[0,0,0,0,0,0]});
+  s.played++;if(won){s.wins++;s.streak++;s.best=Math.max(s.best,s.streak);s.dist[row]++}else s.streak=0;
+  store.set("fl-stats",s);
+  setTimeout(()=>showEnd(won,s),won?1300:2000);
+}
+function renderStats(s,cur){
+  $("stats").innerHTML=[[s.played,"Played"],[s.played?Math.round(s.wins/s.played*100):0,"Win %"],[s.streak,"Streak"],[s.best,"Best"]].map(([v,l])=>`<div><b>${v}</b><small>${l}</small></div>`).join("");
+  const mx=Math.max(1,...s.dist);
+  $("dist").innerHTML=s.dist.map((n,i)=>`<div class="bar">${i+1}<i class="${i===cur?"cur":""}" style="width:${Math.max(8,n/mx*100)}%">${n}</i></div>`).join("");
+}
+function showEnd(won,s){
+  $("endTitle").textContent=won?"You got it!":"So close";
+  $("endWord").innerHTML=won?`Solved in ${row+1} ${row?"guesses":"guess"}.`:`The word was <b></b>.`;
+  if(!won)$("endWord").querySelector("b").textContent=answer;
+  renderStats(s,won?row:-1);$("bShare").hidden=false;$("bNew").hidden=false;$("dEnd").showModal();
+}
+function key(k){
+  if(over)return;
+  if(k==="Enter")submit();
+  else if(k==="Backspace"){if(col>0){col--;grid[row][col]="";paint()}}
+  else if(/^[a-z]$/i.test(k)&&col<5){grid[row][col]=k.toLowerCase();col++;paint()}
+}
+document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;if(e.key==="Enter"||e.key==="Backspace"||/^[a-z]$/i.test(e.key)){e.preventDefault();key(e.key)}});
+kb.addEventListener("click",e=>{const b=e.target.closest(".k");if(b){key(b.dataset.k);b.blur()}});
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest("dialog").close()));
+$("bHelp").onclick=()=>$("dHelp").showModal();
+$("bStats").onclick=()=>{$("endTitle").textContent="Statistics";$("endWord").textContent="";renderStats(store.get("fl-stats",{played:0,wins:0,streak:0,best:0,dist:[0,0,0,0,0,0]}),-1);$("bShare").hidden=true;$("bNew").hidden=false;$("dEnd").showModal()};
+$("bNew").onclick=()=>{$("dEnd").close();if(custom){history.replaceState(null,"",location.pathname+location.search)}start()};
+async function copy(txt,okMsg){try{await navigator.clipboard.writeText(txt);toast(okMsg)}catch(e){toast("Couldn't copy here, select and copy instead",2200);return false}return true}
+$("bShare").onclick=()=>{
+  const lines=rows.slice(0,row+1).map(r=>[...r.children].map(t=>t.classList.contains("hit")?"🟩":t.classList.contains("near")?"🟨":"⬜").join("")).join("\n");
+  const won=grid[row].join("")===answer;
+  copy(`Five Letters ${won?row+1:"X"}/6\n\n${lines}`,"Result copied");
+};
+$("bMake").onclick=()=>{$("mWord").value="";$("mOut").style.display="none";$("dMake").showModal();$("mWord").focus()};
+$("mWord").addEventListener("input",e=>{e.target.value=e.target.value.replace(/[^a-z]/gi,"")});
+$("bLink").onclick=async()=>{
+  const w=$("mWord").value.toLowerCase();
+  if(w.length!==5){toast("Enter exactly 5 letters");return}
+  const url=location.href.split("#")[0]+"#"+enc(w);
+  const o=$("mOut");o.textContent=url;o.style.display="block";
+  await copy(url,"Puzzle link copied");
+};
+window.addEventListener("hashchange",start);
+start();
+if(!store.get("fl-seen",false)){store.set("fl-seen",true);$("dHelp").showModal()}
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

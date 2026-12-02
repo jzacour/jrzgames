@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hearts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly card room at night, unhurried, tactile
+   IDEA: the green baize card table itself
+   PICTURE: the felt with four seats, the trick in the middle, your fanned hand
+   COLOUR and TYPE: felt green dominant, ivory cards, card-red accent; Playfair for pips/titles, Inter for UI
+   LAYOUT: score strip, table, hand, action bar; stacks naturally on a phone */
+:root{color-scheme:light dark;--felt:light-dark(#11633f,#0b4a2f);--felt2:light-dark(#1a7a50,#126040);--rim:light-dark(#0a3f28,#062a1b);--ink:#f4f1e8;--card:#fbf8f0;--red:#c8102e;--blk:#1b1b1f;--gold:#f2c14e;--cw:clamp(46px,12.5vw,74px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 40%,var(--felt2),var(--felt) 60%,var(--rim));color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:12px max(3vw,10px) 20px;display:flex;flex-direction:column;gap:10px;min-height:100vh}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font:900 clamp(30px,6vw,44px)/1.05 'Playfair Display',serif;margin:0;letter-spacing:.01em}
+h1 span{color:var(--red);text-shadow:0 1px 0 #fff3}
+.info{font-size:14px;opacity:.85;flex:1}
+.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--gold);color:#2a1c00;cursor:pointer;box-shadow:0 3px 0 #a37d1f}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px #fff6}
+.btn:focus-visible,.card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.chip{background:#0004;border-radius:10px;padding:6px 8px;text-align:center;font-size:13px;border:1.5px solid transparent}
+.chip.turn{border-color:var(--gold)}
+.chip small{display:block;opacity:.85;font-variant-numeric:tabular-nums}
+.hp{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:2.6em;margin:3px 0 2px;padding:2px 10px;border-radius:99px;background:var(--card);color:var(--red);font:900 clamp(20px,5vw,26px)/1.1 'Playfair Display',serif;font-variant-numeric:tabular-nums;box-shadow:0 2px 6px #0005}
+.hp.zero{background:#ffffff1f;color:var(--ink);opacity:.7}
+.hp.moon{background:var(--gold);color:#2a1c00}
+.hp.bump{animation:bump .6s ease-out}
+@keyframes bump{30%{transform:scale(1.35)}}
+.seat .hp{font-size:18px;margin:0}
+#table{position:relative;flex:1;min-height:clamp(300px,52vh,440px);border-radius:24px;background:#0002;box-shadow:inset 0 0 0 2px #ffffff14,inset 0 10px 40px #0005}
+.seat{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;text-align:center}
+.seat .nm{font-weight:700;padding:2px 10px;border-radius:99px;background:#0005}
+.seat.turn .nm{background:var(--gold);color:#2a1c00}
+.backs{display:flex}
+.back{width:calc(var(--cw)*.42);height:calc(var(--cw)*.6);border-radius:4px;background:repeating-linear-gradient(45deg,#8e0f24 0 3px,#b3142e 3px 6px);border:2px solid var(--card);margin-left:calc(var(--cw)*-.3);box-shadow:0 1px 2px #0006}
+.back:first-child{margin-left:0}
+.s1{left:8px;top:50%;transform:translateY(-50%)}.s2{top:10px;left:50%;transform:translateX(-50%)}.s3{right:8px;top:50%;transform:translateY(-50%)}
+.s1 .backs,.s3 .backs{flex-direction:column}.s1 .back,.s3 .back{margin:calc(var(--cw)*-.45) 0 0;width:calc(var(--cw)*.6);height:calc(var(--cw)*.42)}
+.s1 .back:first-child,.s3 .back:first-child{margin-top:0}
+#trick{position:absolute;left:50%;top:50%;width:calc(var(--cw)*3.2);height:calc(var(--cw)*3.4);transform:translate(-50%,-50%)}
+#trick .card{position:absolute;cursor:default}
+.t0{left:50%;bottom:0;transform:translateX(-50%)}.t2{left:50%;top:0;transform:translateX(-50%)}
+.t1{left:0;top:50%;transform:translateY(-50%) rotate(-8deg)}.t3{right:0;top:50%;transform:translateY(-50%) rotate(8deg)}
+#trick .win{box-shadow:0 0 0 3px var(--gold),0 6px 14px #0007}
+#msg{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:14px;font-weight:600;padding:0 70px;text-wrap:balance}
+.card{position:relative;width:var(--cw);height:calc(var(--cw)*1.4);flex:none;border-radius:7px;border:0;padding:0;background:var(--card);color:var(--blk);box-shadow:0 2px 0 #0002,0 4px 10px #0005;font-family:'Playfair Display',serif;cursor:pointer;transition:transform .15s,opacity .15s,filter .15s}
+.card.red{color:var(--red)}
+.card .tl{position:absolute;left:5px;top:3px;font-weight:700;font-size:calc(var(--cw)*.25);line-height:1;text-align:center}
+.card .tl i{display:block;font-style:normal;font-size:.85em}
+.card .pip{position:absolute;right:6px;bottom:2px;font-size:calc(var(--cw)*.52);line-height:1}
+.card.q36 .pip{color:var(--blk);text-shadow:0 0 0 #000}
+#trick .card{animation:drop .25s ease-out}
+@keyframes drop{from{opacity:0;scale:.8}}
+#hand{display:flex;justify-content:center;padding:18px 0 4px;min-height:calc(var(--cw)*1.4 + 24px)}
+#hand .card+.card{margin-left:var(--ov,4px)}
+#hand .card.sel{transform:translateY(-16px);box-shadow:0 0 0 3px var(--gold),0 8px 16px #0006}
+#hand .card.no{filter:brightness(.6) saturate(.5);cursor:not-allowed}
+#hand.mine .card.ok:hover{transform:translateY(-10px)}
+#hand .card.recv{box-shadow:0 0 0 3px #7fd8ff,0 4px 10px #0005}
+#bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;min-height:44px}
+#panel{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:16px;z-index:5}
+#panel.on{display:grid}
+.box{background:var(--card);color:var(--blk);border-radius:18px;padding:22px;width:min(420px,100%);box-shadow:0 20px 60px #000a}
+.box h2{font:900 30px/1.1 'Playfair Display',serif;margin:0 0 6px}
+.box p{margin:0 0 12px}
+table{width:100%;border-collapse:collapse;margin-bottom:16px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 4px;border-bottom:1px solid #0002;text-align:right}td:first-child,th:first-child{text-align:left}
+tr.best td{font-weight:700;color:var(--red)}
+details{font-size:14px;background:#0003;border-radius:12px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details ul{margin:6px 0 4px;padding-left:20px}
+@media(max-width:600px){#msg{padding:0 56px;font-size:13px}.seat{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Hearts <span>♥</span></h1>
+    <div class="info" id="info"></div>
+    <button class="btn ghost" id="newg">New game</button>
+  </header>
+  <div id="scores"></div>
+  <div id="table">
+    <div class="seat s1" id="seat1"></div>
+    <div class="seat s2" id="seat2"></div>
+    <div class="seat s3" id="seat3"></div>
+    <div id="trick"></div>
+    <div id="msg"></div>
+  </div>
+  <div id="hand"></div>
+  <div id="bar"></div>
+  <details>
+    <summary>How to play</summary>
+    <ul>
+      <li>Avoid points: each ♥ is 1 point, the Q♠ is 13. Lowest score when someone reaches 100 wins.</li>
+      <li>Before each hand, pass 3 cards: left, right, across, then no pass (repeats).</li>
+      <li>Whoever holds the 2♣ leads it. You must follow suit if you can.</li>
+      <li>No points may be played on the first trick (unless you have nothing else).</li>
+      <li>Hearts can't be led until one has been played (unless you have only hearts).</li>
+      <li>Shoot the moon: take all 13 hearts and the Q♠ and everyone else gets 26.</li>
+    </ul>
+  </details>
+</div>
+<div id="panel"><div class="box" id="box"></div></div>
+<script>
+{
+const SU=['♣','♦','♠','♥'],NM=['You','Ada','Ben','Cleo'],DIRN=['left','right','across','hold'],DIRS=[1,3,2,0];
+const suit=c=>Math.floor(c/13),rank=c=>c%13+2,QS=36;
+const pts=c=>suit(c)===3?1:c===QS?13:0;
+const rl=r=>({11:'J',12:'Q',13:'K',14:'A'})[r]||String(r);
+const byR=(a,b)=>rank(a)-rank(b);
+const sortH=h=>h.sort((a,b)=>a-b);
+const $=id=>document.getElementById(id);
+let G,sel=new Set(),recv=new Set(),timer=null,prevPts=[0,0,0,0];
+
+function newGame(){clearTimeout(timer);G={scores:[0,0,0,0],round:0};newRound()}
+function newRound(){
+  const d=[...Array(52).keys()];
+  for(let i=51;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
+  Object.assign(G,{hands:[0,1,2,3].map(p=>sortH(d.slice(p*13,p*13+13))),pts:[0,0,0,0],trick:[],broken:false,tricks:0,qPlayed:false,last:null});
+  G.dir=DIRS[G.round%4];sel.clear();recv.clear();$('panel').className='';
+  if(G.dir){G.phase='pass';msg(`Pick 3 cards to pass ${DIRN[G.round%4]} to ${NM[G.dir]}.`)}else{msg('No passing this hand.');startPlay()}
+  render();
+}
+function aiPass(p){
+  const h=G.hands[p],ns=h.filter(c=>suit(c)===2).length;
+  const sc=c=>c===QS&&ns<5?100:suit(c)===2&&rank(c)>12&&ns<5?80:rank(c)+(suit(c)===3?6:0)+(suit(c)===2&&rank(c)<12?-6:0);
+  return [...h].sort((a,b)=>sc(b)-sc(a)).slice(0,3);
+}
+function doPass(){
+  const out=[[...sel],aiPass(1),aiPass(2),aiPass(3)];
+  out.forEach((cs,p)=>{G.hands[p]=G.hands[p].filter(c=>!cs.includes(c))});
+  out.forEach((cs,p)=>{const t=(p+G.dir)%4;G.hands[t].push(...cs);sortH(G.hands[t]);if(t===0)cs.forEach(c=>recv.add(c))});
+  sel.clear();msg(`You received ${[...recv].map(lbl).join(', ')} from ${NM[(4-G.dir)%4]}.`);startPlay();
+}
+function startPlay(){G.phase='play';G.turn=G.hands.findIndex(h=>h.includes(0));G.leader=G.turn;step()}
+function step(){
+  render();
+  if(G.phase!=='play')return;
+  if(G.turn!==0)timer=setTimeout(()=>play(G.turn,aiChoose(G.turn)),600);
+  else if(!G.trick.length&&G.tricks===0)msg('You have the 2♣ — lead it.');
+  else if(!recv.size)msg('Your turn.');
+}
+function legal(p){
+  const h=G.hands[p],t=G.trick;
+  if(!t.length){
+    if(G.tricks===0)return h.filter(c=>c===0);
+    if(!G.broken){const nh=h.filter(c=>suit(c)!==3);if(nh.length)return nh}
+    return h;
+  }
+  const f=h.filter(c=>suit(c)===suit(t[0].c));if(f.length)return f;
+  if(G.tricks===0){const s=h.filter(c=>!pts(c));if(s.length)return s}
+  return h;
+}
+function winning(){const led=suit(G.trick[0].c);return G.trick.filter(x=>suit(x.c)===led).reduce((a,b)=>rank(b.c)>rank(a.c)?b:a)}
+function aiChoose(p){
+  const L=legal(p);if(L.length===1)return L[0];
+  const t=G.trick,nonQ=L.filter(c=>c!==QS),safe=nonQ.length?nonQ:L;
+  if(!t.length){
+    let c=L.filter(c=>!(suit(c)===2&&rank(c)>=12&&!G.qPlayed));if(!c.length)c=L;
+    const cnt=s=>G.hands[p].filter(x=>suit(x)===s).length;
+    return c.sort((a,b)=>byR(a,b)||cnt(suit(a))-cnt(suit(b)))[0];
+  }
+  const led=suit(t[0].c),w=winning().c,tp=t.reduce((s,x)=>s+pts(x.c),0);
+  if(suit(L[0])===led){
+    if(led===2&&L.includes(QS)&&rank(w)>12)return QS;
+    const under=L.filter(c=>rank(c)<rank(w)).sort(byR);
+    if(t.length===3&&tp===0)return [...safe].sort(byR).pop();
+    if(under.length)return under.pop();
+    return [...safe].sort(byR)[t.length===3?safe.length-1:0];
+  }
+  if(L.includes(QS))return QS;
+  if(!G.qPlayed){const hs=L.filter(c=>suit(c)===2&&rank(c)>12);if(hs.length)return hs.sort(byR).pop()}
+  const hearts=L.filter(c=>suit(c)===3);if(hearts.length)return hearts.sort(byR).pop();
+  return [...L].sort(byR).pop();
+}
+function play(p,c){
+  G.hands[p]=G.hands[p].filter(x=>x!==c);G.trick.push({p,c});
+  if(suit(c)===3&&!G.broken){G.broken=true;if(p!==0)msg(`${NM[p]} broke hearts!`)}
+  if(c===QS)G.qPlayed=true;
+  if(G.trick.length===4){G.phase='collect';render();timer=setTimeout(endTrick,1100);return}
+  G.turn=(p+1)%4;step();
+}
+function endTrick(){
+  const w=winning().p,tp=G.trick.reduce((s,x)=>s+pts(x.c),0);
+  G.pts[w]+=tp;G.tricks++;G.last=G.trick;G.trick=[];G.turn=w;
+  msg(tp?`${w?NM[w]+' takes':'You take'} ${tp} point${tp>1?'s':''}.`:`${w?NM[w]+' wins':'You win'} the trick.`);
+  if(G.tricks===13)return endRound();
+  G.phase='play';step();
+}
+function endRound(){
+  const moon=G.pts.indexOf(26);let add=[...G.pts];
+  if(moon>=0)add=add.map((_,i)=>i===moon?0:26);
+  G.scores=G.scores.map((s,i)=>s+add[i]);G.round++;
+  const over=Math.max(...G.scores)>=100;G.phase=over?'over':'end';render();
+  const lo=Math.min(...G.scores),best=G.scores.map((s,i)=>s===lo?i:-1).filter(i=>i>=0);
+  const head=over?(best.includes(0)?'You win!':`${best.map(i=>NM[i]).join(' & ')} win${best.length>1?'':'s'}`):`End of hand ${G.round}`;
+  const note=moon>=0?`${moon?NM[moon]+' shot':'You shot'} the moon! Everyone else takes 26.`:over?'Someone reached 100 — lowest score wins.':'Points this hand and running totals:';
+  $('box').innerHTML=`<h2>${head}</h2><p>${note}</p><table><tr><th>Player</th><th>Hand</th><th>Total</th></tr>${NM.map((n,i)=>`<tr class="${best.includes(i)?'best':''}"><td>${n}</td><td>+${add[i]}</td><td>${G.scores[i]}</td></tr>`).join('')}</table><button class="btn" id="nx" style="width:100%">${over?'Play again':'Next hand'}</button>`;
+  $('panel').className='on';$('nx').onclick=over?newGame:newRound;$('nx').focus();
+}
+function lbl(c){return rl(rank(c))+SU[suit(c)]}
+function cardHTML(c,cls=''){
+  return `<button class="card ${suit(c)%2?'red':''} ${cls}" data-c="${c}" aria-label="${lbl(c)}"><span class="tl">${rl(rank(c))}<i>${SU[suit(c)]}</i></span><span class="pip">${SU[suit(c)]}</span></button>`;
+}
+function msg(t){$('msg').textContent=t}
+function render(){
+  const turn=G.phase==='play'?G.turn:-1;
+  $('info').textContent=`Hand ${G.round+1} · pass ${DIRN[G.round%4]}${G.broken?' · hearts broken':''}`;
+  const bump=G.pts.map((v,i)=>v>(prevPts[i]??0));prevPts=[...G.pts];
+  const hp=i=>`<span class="hp ${G.pts[i]?'':'zero'} ${G.pts[i]===26?'moon':''} ${bump[i]?'bump':''}" title="Points taken this hand">♥ ${G.pts[i]}</span>`;
+  $('scores').innerHTML=NM.map((n,i)=>`<div class="chip ${turn===i?'turn':''}">${n}<br>${hp(i)}<small>Total ${G.scores[i]}</small></div>`).join('');
+  for(const p of [1,2,3]){
+    const n=G.hands[p].length;
+    $('seat'+p).className=`seat s${p} ${turn===p?'turn':''}`;
+    $('seat'+p).innerHTML=`<span class="nm">${NM[p]}</span><div class="backs">${'<div class="back"></div>'.repeat(Math.min(n,13))}</div><span>${n} card${n===1?'':'s'}</span>${hp(p).replace('bump','')}`;
+  }
+  const wp=G.trick.length===4?winning().p:-1;
+  $('trick').innerHTML=G.trick.map(x=>cardHTML(x.c,`t${x.p} ${x.p===wp?'win':''}`).replace('<button','<div').replace('</button>','</div>')).join('');
+  const mine=G.phase==='play'&&G.turn===0,L=mine?legal(0):[];
+  const hand=$('hand');hand.className=mine||G.phase==='pass'?'mine':'';
+  hand.innerHTML=G.hands[0].map(c=>{
+    let k='';if(G.phase==='pass')k=(sel.has(c)?'sel ':'')+'ok';else if(mine)k=L.includes(c)?'ok':'no';
+    if(recv.has(c))k+=' recv';return cardHTML(c,k);
+  }).join('');
+  fit();
+  const bar=$('bar');
+  if(G.phase==='pass'){bar.innerHTML=`<button class="btn" id="pb" ${sel.size===3?'':'disabled'}>Pass ${sel.size}/3 ${DIRN[G.round%4]}</button>`;$('pb').onclick=doPass}
+  else bar.innerHTML='';
+}
+function fit(){
+  const h=$('hand'),c=h.querySelector('.card');if(!c)return;
+  const n=h.children.length,cw=c.offsetWidth,W=h.clientWidth-4;
+  const stepW=n>1?Math.min(cw+6,(W-cw)/(n-1)):cw;h.style.setProperty('--ov',(stepW-cw)+'px');
+}
+$('hand').addEventListener('click',e=>{
+  const b=e.target.closest('.card');if(!b)return;const c=+b.dataset.c;
+  if(G.phase==='pass'){if(sel.has(c))sel.delete(c);else if(sel.size<3)sel.add(c);render();return}
+  if(G.phase!=='play'||G.turn!==0)return;
+  if(!legal(0).includes(c)){
+    msg(G.trick.length?`You must follow ${SU[suit(G.trick[0].c)]} if you can.`:G.tricks===0?'You must lead the 2♣.':'Hearts aren’t broken yet.');
+    return;
+  }
+  recv.clear();play(0,c);
+});
+$('newg').onclick=newGame;
+const ro=new ResizeObserver(fit);ro.observe($('hand'));
+newGame();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

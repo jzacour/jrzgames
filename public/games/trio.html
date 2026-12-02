@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trio: Find the Set</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, classroom-friendly, quick to read
+   IDEA: a card table under a lamp — a plum felt mat with crisp white playing cards
+   PICTURE: the board of cards itself, large, right under the title
+   COLOUR and TYPE: plum felt, white cards, red/blue/gold symbols; Fredoka titles + Nunito body
+   LAYOUT: title + stats bar, board, controls, then found sets and rules */
+:root{color-scheme:light dark;
+--bg:light-dark(#3a2350,#1c1128);--felt:light-dark(#4b2d66,#2a1a3b);--ink:#fff;--muted:light-dark(#dccdea,#b9a6cc);
+--card:#fff;--cardink:#2a1a3b;--sel:#ffcf3f;--good:#3fd18b;--bad:#ff5a5a;
+--c0:#e2363f;--c1:#1d6fd6;--c2:#e09a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,12px)}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:16px}
+h1{font:700 clamp(32px,5vw,48px)/1.05 Fredoka,sans-serif;margin:0;text-wrap:balance}
+h1 small{display:block;font:600 16px/1.4 Nunito,sans-serif;color:var(--muted);margin-top:6px}
+h2{font:600 22px/1.2 Fredoka,sans-serif;margin:0 0 10px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:rgba(255,255,255,.1);border-radius:12px;padding:6px 14px;text-align:center;min-width:76px}
+.stat b{display:block;font:600 24px/1.1 Fredoka,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:13px;color:var(--muted)}
+.table{background:var(--felt);border-radius:22px;padding:clamp(10px,2vw,22px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),inset 0 -40px 80px rgba(0,0,0,.25),0 20px 40px rgba(0,0,0,.25)}
+#board{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:clamp(8px,1.6vw,16px)}
+.card{appearance:none;border:0;background:var(--card);border-radius:14px;aspect-ratio:3/2;padding:6% 4%;cursor:pointer;
+display:flex;align-items:center;justify-content:center;gap:5%;box-shadow:0 4px 0 #d8cfe2,0 8px 16px rgba(0,0,0,.25);
+transition:transform .15s,box-shadow .15s;outline:none;position:relative}
+.card svg{height:78%;width:auto;max-width:30%;flex:none;overflow:visible}
+.card:hover{transform:translateY(-2px)}
+.card:focus-visible{box-shadow:0 0 0 4px #fff,0 0 0 7px var(--c1)}
+.card.sel{background:#fff4c2;transform:translateY(-6px) scale(1.05);z-index:1;box-shadow:0 0 0 6px var(--sel),0 0 0 10px rgba(255,207,63,.35),0 14px 26px rgba(0,0,0,.45)}
+.card.sel::after{content:"✓";position:absolute;top:-12px;right:-12px;width:34px;height:34px;border-radius:50%;background:var(--sel);color:#2a1a3b;font:700 20px/34px Fredoka,sans-serif;text-align:center;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+#board:has(.sel) .card:not(.sel){opacity:.72}
+#board:has(.sel) .card:not(.sel):hover{opacity:1}
+.card.hint{box-shadow:0 0 0 4px var(--good),0 8px 16px rgba(0,0,0,.25)}
+.card.good{animation:pop .45s ease-out;box-shadow:0 0 0 4px var(--good)}
+.card.bad{animation:shake .4s;box-shadow:0 0 0 4px var(--bad)}
+.card.new{animation:none}
+@keyframes pop{50%{transform:scale(1.08)}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes deal{0%{transform:translateY(-60px) scale(.5) rotate(-10deg);opacity:0}65%{transform:translateY(6px) scale(1.06) rotate(1deg);opacity:1;box-shadow:0 0 0 6px var(--good),0 8px 16px rgba(0,0,0,.25)}100%{box-shadow:0 4px 0 #d8cfe2,0 8px 16px rgba(0,0,0,.25)}}
+.card.new{animation:deal .55s cubic-bezier(.2,.8,.3,1.2) both}
+#board.nosets .card{animation:nudge .5s}
+@keyframes nudge{30%{transform:scale(.96)}60%{transform:scale(1.01)}}
+#msg.info{color:var(--sel);font-size:20px}
+.goal{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin-bottom:12px}
+.goal .mode{margin:0}
+.goal input{width:76px;font:600 18px Fredoka,sans-serif;min-height:44px;border-radius:10px;border:0;padding:0 10px;text-align:center}
+.goal input:focus-visible{outline:3px solid var(--sel)}
+.goal input:disabled{opacity:.45}
+@media(prefers-reduced-motion:reduce){.card,.card.good,.card.bad,.card.new{animation:none;transition:none}}
+#msg{min-height:56px;margin:14px 2px 0;font-weight:600;font-size:17px;color:var(--muted)}
+#msg .warn{display:flex;flex-wrap:wrap;align-items:center;gap:10px}#msg .warn span{color:var(--sel)}
+#msg.good{color:var(--good)}#msg.bad{color:#ff9a9a}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+button.b{font:600 16px Fredoka,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
+button.b:hover{background:rgba(255,255,255,.22)}
+button.b:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+button.b.primary{background:var(--sel);color:#2a1a3b}
+
+.mode{display:inline-flex;background:rgba(255,255,255,.1);border-radius:12px;padding:4px;gap:4px;margin-bottom:14px}
+.mode button{font:600 16px Fredoka,sans-serif;min-height:40px;padding:0 16px;border:0;border-radius:9px;background:none;color:var(--muted);cursor:pointer}
+.mode button[aria-pressed=true]{background:#fff;color:#2a1a3b}
+.mode button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+body.simple #board{max-width:760px;margin:0 auto}
+body.simple .classic-only{display:none}
+body.race .practice-only{display:none}body:not(.race) .race-only{display:none}
+.bar{display:flex;flex-wrap:wrap;gap:4px 14px}
+.table{position:relative}
+#ready{position:absolute;inset:0;z-index:2;border-radius:22px;background:var(--felt);display:none;place-items:center;text-align:center;padding:20px;overflow:auto}
+body.race.waiting #ready{display:grid}
+#ready p{color:var(--muted);margin:0 0 12px}
+#count{font:700 clamp(80px,14vw,140px)/1 Fredoka,sans-serif;color:var(--sel)}
+.bests{list-style:none;padding:0;margin:0 auto 16px;max-width:280px;text-align:left}
+.bests li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.12);font-variant-numeric:tabular-nums}
+.bests li b{font-family:Fredoka,sans-serif;font-weight:600}
+.bests li.me{color:var(--sel)}
+#pen{color:#ff9a9a}
+#overTxt{color:var(--muted)}#overTxt p{margin:0 0 12px}
+label.opt{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--muted);font-weight:600;cursor:pointer}
+label.opt input{width:20px;height:20px;accent-color:var(--sel)}
+.lower{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;margin-top:32px}
+#found{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;padding-right:4px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:330px}
+.trio .card{cursor:default;box-shadow:none;border-radius:8px;padding:5% 4%}
+.trio .card:hover{transform:none}
+.empty{color:var(--muted)}
+.rules{color:var(--muted)}.rules p{margin:0 0 10px}.rules b{color:#fff}
+.rules ul{margin:0 0 10px;padding-left:20px}
+.overlay{position:fixed;inset:0;background:rgba(20,10,30,.7);display:none;place-items:center;padding:16px;z-index:5}
+.overlay.on{display:grid}
+.dlg{background:var(--felt);border-radius:20px;padding:28px;max-width:420px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.dlg p{color:var(--muted)}
+@media(max-width:700px){.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#board{--cols:3!important}.card{border-radius:10px}.stat{min-width:64px;padding:4px 10px}.stat b{font-size:20px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<div class="wrap">
+  <header>
+    <h1>Trio<small>Find three cards where every feature is all the same or all different.</small></h1>
+    <div class="stats">
+      <div class="stat"><b id="sScore">0</b><span>Sets</span></div>
+      <div class="stat"><b id="sDeck">81</b><span>In deck</span></div>
+      <div class="stat"><b id="sTime">0:00</b><span>Time<span id="pen"></span></span></div>
+    </div>
+  </header>
+
+  <div class="bar">
+  <div class="mode" role="group" aria-label="Deck">
+    <button id="mSimple" aria-pressed="false">Simple: 3 features</button>
+    <button id="mClassic" aria-pressed="true">Classic: 4 features</button>
+  </div>
+  <div class="mode" role="group" aria-label="Play style">
+    <button id="pPractice" aria-pressed="true">Practice</button>
+    <button id="pRace" aria-pressed="false">Timed race</button>
+  </div>
+  </div>
+  <div class="table"><div id="board" role="group" aria-label="Cards on the table"></div>
+    <div id="ready"><div id="readyIn"></div></div></div>
+  <div id="msg" aria-live="polite">Pick three cards.</div>
+
+  <div class="controls">
+    <button class="b practice-only" id="bAdd">No set? Deal 3 more</button>
+    <button class="b" id="bHint">Hint<span class="race-only"> (+15 s)</span></button>
+    <button class="b practice-only" id="bCount">How many sets?</button>
+    <button class="b primary" id="bNew">New game</button>
+    <label class="opt practice-only"><input type="checkbox" id="oAuto" checked> Auto-deal when there's no set</label>
+  </div>
+
+  <div class="lower">
+    <section>
+      <h2>Sets you've found</h2>
+      <div id="found"><p class="empty">None yet. Your sets will show up here.</p></div>
+    </section>
+    <section class="rules">
+      <h2 style="color:#fff">How to play</h2>
+      <p>Every card has four features (three in Simple mode), and each feature comes in three versions:</p>
+      <ul>
+        <li><b>Number:</b> one, two or three symbols</li>
+        <li><b>Shape:</b> circle, triangle or square</li>
+        <li><b>Colour:</b> red, blue or gold</li>
+        <li class="classic-only"><b>Fill:</b> solid, striped or empty</li>
+      </ul>
+      <p>A <b>set</b> is three cards where, for <b>each</b> feature on its own, the cards are either all the same or all different. If two cards match on a feature and the third doesn't, it's not a set.</p>
+      <p><b>Simple</b> drops the fill, so every symbol is solid: 27 cards, 9 on the table. <b>Classic</b> uses all 81 cards with 12 on the table. Any two cards have exactly one card that completes a set with them. Keyboard: Tab to a card, then Space or Enter to select.</p>
+      <p><b>Timed race</b> clears the whole deck against the clock. New cards are dealt automatically whenever there's no set. Race through the <b>full deck</b>, or race to a <b>number of sets</b> (10 by default); in a sets race the used cards are reshuffled back in if the deck runs out. A wrong guess adds 5 seconds and a hint adds 15. Your five best times for each deck and race length are saved in this browser.</p>
+    </section>
+  </div>
+</div>
+
+<div class="overlay" id="over"><div class="dlg">
+  <h2 style="font-size:32px">Deck cleared!</h2>
+  <div id="overTxt"></div>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="b primary" id="bAgain">Play again</button><button class="b" id="bDone">No thanks</button></div>
+</div></div>
+
+<script>
+{
+const COLORS=['var(--c0)','var(--c1)','var(--c2)'],CNAMES=['red','blue','gold'];
+const SHAPES=['circle','triangle','square'],FILLS=['solid','striped','empty'],NUMS=['one','two','three'];
+const FEAT=[['Number',NUMS],['Shape',SHAPES],['Colour',CNAMES],['Fill',FILLS]];
+const $=id=>document.getElementById(id);
+// stripe patterns, one per colour
+$('defs').innerHTML=COLORS.map((c,i)=>`<pattern id="st${i}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="2.4" fill="${c}"/></pattern>`).join('');
+
+let simple=false,BASE=12,deck=[],board=[],sel=[],found=[],t0=0,timer=null,busy=false,hinted=0,race=false,pen=0,misses=0,running=false;
+const PEN_MISS=5,PEN_HINT=15;
+let goalMode='full',goalN=10,pausedAt=0;
+try{goalMode=localStorage.getItem('trio-goal')||'full';goalN=+localStorage.getItem('trio-goalN')||10}catch(e){}
+const goal=()=>race&&goalMode==='sets'?goalN:0;
+const allCards=()=>{const d=[];for(let n=0;n<3;n++)for(let s=0;s<3;s++)for(let c=0;c<3;c++)for(let f=0;f<(simple?1:3);f++)d.push([n,s,c,f]);return d};
+const key=c=>c.join('');
+function refill(keepOnTable){
+  const used=new Set([...keepOnTable,...deck].map(key));
+  const add=allCards().filter(c=>!used.has(key(c)));
+  if(add.length){deck=shuffle(add.concat(deck));return true}
+  return false;
+}
+function canDeal(){if(deck.length)return true;if(goal()){refill(board);if(deck.length){say('Deck empty: used cards reshuffled back in.','info');return true}}return false}
+
+const shapeSvg=(card)=>{
+  const [n,s,c,f]=card,col=COLORS[c];
+  const fill=f===0?col:f===1?`url(#st${c})`:'none';
+  const a=`fill="${fill}" stroke="${col}" stroke-width="5" stroke-linejoin="round"`;
+  const g=s===0?`<ellipse cx="25" cy="40" rx="20" ry="20" ${a}/>`:
+          s===1?`<path d="M25 14 L46 64 L4 64 Z" ${a}/>`:
+                `<rect x="6" y="21" width="38" height="38" rx="3" ${a}/>`;
+  return `<svg viewBox="0 0 50 80" aria-hidden="true">${g}</svg>`;
+};
+const cardHTML=(card,i)=>`<button class="card" data-i="${i}" aria-pressed="false" aria-label="${label(card)}">${shapeSvg(card).repeat(card[0]+1)}</button>`;
+const label=c=>`${NUMS[c[0]]} ${simple?'':FILLS[c[3]]+' '}${CNAMES[c[2]]} ${SHAPES[c[1]]}${c[0]?'s':''}`;
+
+const isSet=(a,b,c)=>[0,1,2,3].every(k=>(a[k]+b[k]+c[k])%3===0);
+function allSets(cards){
+  const out=[];
+  for(let i=0;i<cards.length;i++)for(let j=i+1;j<cards.length;j++)for(let k=j+1;k<cards.length;k++)
+    if(cards[i]&&cards[j]&&cards[k]&&isSet(cards[i],cards[j],cards[k]))out.push([i,j,k]);
+  return out;
+}
+function why(a,b,c){
+  for(const k of [0,1,2,3]){
+    if((a[k]+b[k]+c[k])%3){
+      const vals=[a[k],b[k],c[k]].map(v=>FEAT[k][1][v]);
+      const dup=vals.find((v,i)=>vals.indexOf(v)!==i);
+      const odd=vals.find(v=>v!==dup);
+      return `${FEAT[k][0]}: two are ${dup} but one is ${odd}. It must be all the same or all different.`;
+    }
+  }
+}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function newGame(){
+  deck=allCards();pausedAt=0;
+  shuffle(deck);BASE=simple?9:12;board=deck.splice(0,BASE);sel=[];found=[];hinted=0;busy=false;
+  pen=0;misses=0;clearInterval(timer);clearInterval(cdTimer);$('over').classList.remove('on');
+  if(race){
+    running=false;busy=true;document.body.classList.add('waiting');t0=Date.now();
+    render();renderFound();autoDeal(true);showReady();tick();say('Press Start when you are ready.');
+  }else{
+    document.body.classList.remove('waiting');running=true;
+    t0=Date.now();timer=setInterval(tick,1000);tick();
+    render(board.map((_,i)=>i));renderFound();say('Pick three cards.');autoDeal();
+  }
+}
+const elapsed=()=>(running?((pausedAt||Date.now())-t0)/1000:0)+pen;
+const fmt=(x,tenths)=>{const s=Math.floor(x);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`+(tenths?'.'+Math.floor((x-s)*10):'')};
+function tick(){$('sTime').textContent=fmt(race?(running?elapsed():0):(Date.now()-t0)/1000,race);$('pen').textContent=race&&pen?` (+${pen} s)`:''}
+let cdTimer=null;
+const bestKey=()=>'trio-best-'+(simple?'simple':'classic')+(goal()?'-sets'+goal():'');
+function getBests(){try{return JSON.parse(localStorage.getItem(bestKey())||'[]')}catch(e){return[]}}
+function bestsHTML(list,mark){
+  if(!list.length)return '<p>No times yet. Set the first one!</p>';
+  return '<ol class="bests">'+list.map((b,i)=>`<li class="${i===mark?'me':''}"><span>${i+1}. ${new Date(b.d).toLocaleDateString()}</span><b>${fmt(b.t,true)}</b></li>`).join('')+'</ol>';
+}
+function showReady(){
+  const full=goalMode==='full';
+  $('readyIn').innerHTML=`<h2 style="font-size:30px">Timed race: ${simple?'Simple':'Classic'}</h2>
+  <div class="goal"><div class="mode" role="group" aria-label="Race length">
+    <button id="gFull" aria-pressed="${full}">Full deck</button><button id="gSets" aria-pressed="${!full}">Race to sets</button></div>
+    <input type="number" id="gN" min="3" max="99" value="${goalN}" aria-label="Number of sets" ${full?'disabled':''}></div>
+  <p id="gDesc"></p>
+  <h2 style="font-size:18px">Your best times</h2><div id="bestBox"></div>
+  <button class="b primary" id="bStart">Start</button>`;
+  const upd=()=>{
+    $('gDesc').textContent=(goalMode==='full'?`Clear all ${simple?27:81} cards as fast as you can.`:`Find ${goalN} sets as fast as you can.`)+` Wrong guess +${PEN_MISS} s, hint +${PEN_HINT} s.`;
+    $('bestBox').innerHTML=bestsHTML(getBests(),-1);$('sScore').textContent=found.length+(goal()?'/'+goal():'');
+  };
+  const store=()=>{try{localStorage.setItem('trio-goal',goalMode);localStorage.setItem('trio-goalN',goalN)}catch(e){}};
+  $('gFull').onclick=()=>{goalMode='full';store();showReady()};
+  $('gSets').onclick=()=>{goalMode='sets';store();showReady();$('gN').focus()};
+  $('gN').oninput=()=>{const v=Math.round(+$('gN').value);if(v>=3&&v<=99){goalN=v;store();upd()}};
+  upd();$('bStart').onclick=countdown;if(full)$('bStart').focus({preventScroll:true});
+}
+function countdown(){
+  let n=3;$('readyIn').innerHTML=`<div id="count">${n}</div>`;
+  cdTimer=setInterval(()=>{n--;if(n>0){$('count').textContent=n}else{clearInterval(cdTimer);go()}},700);
+}
+function go(){
+  document.body.classList.remove('waiting');running=true;busy=false;t0=Date.now();
+  timer=setInterval(tick,100);render(board.map((_,i)=>i));say('Go!');
+}
+function say(t,cls=''){const m=$('msg');m.textContent=t;m.className=cls}
+
+function render(newIdx=[]){
+  const B=$('board');
+  B.style.setProperty('--cols',Math.ceil(board.length/3));
+  B.innerHTML=board.map(cardHTML).join('');
+  newIdx.forEach((i,k)=>{const c=B.children[i];if(c){c.classList.add('new');c.style.animationDelay=k*(newIdx.length>3?40:120)+'ms'}});
+  sel=sel.filter(i=>i<board.length);sel.forEach(i=>{B.children[i].classList.add('sel');B.children[i].setAttribute('aria-pressed','true')});
+  $('sDeck').textContent=deck.length;$('sScore').textContent=found.length+(goal()?'/'+goal():'');
+}
+function renderFound(){
+  $('found').innerHTML=found.length?found.slice().reverse().map(t=>`<div class="trio">${t.map(c=>cardHTML(c,-1).replace('<button','<div').replace('</button>','</div>')).join('')}</div>`).join(''):'<p class="empty">None yet. Your sets will show up here.</p>';
+}
+
+$('board').addEventListener('click',e=>{
+  const el=e.target.closest('.card');if(!el||busy)return;
+  const i=+el.dataset.i;
+  clearHints();
+  if(sel.includes(i)){sel=sel.filter(x=>x!==i);el.classList.remove('sel');el.setAttribute('aria-pressed','false');return}
+  sel.push(i);el.classList.add('sel');el.setAttribute('aria-pressed','true');
+  if(sel.length===3)check();
+});
+function check(){
+  const [a,b,c]=sel.map(i=>board[i]),els=sel.map(i=>$('board').children[i]);
+  busy=true;
+  if(isSet(a,b,c)){
+    els.forEach(e=>e.classList.add('good'));
+    found.push([a,b,c]);say(`Set! ${found.length} found.`,'good');
+    setTimeout(()=>{const done=sel;sel=[];replace(done);busy=false;renderFound();if(goal()&&found.length>=goal()){endCheck();return}autoDeal(false,endCheck)},450);
+  }else{
+    els.forEach(e=>e.classList.add('bad'));
+    if(race){pen+=PEN_MISS;misses++;tick()}
+    say((race?`Not a set (+${PEN_MISS} s). `:'Not a set. ')+why(a,b,c),'bad');
+    setTimeout(()=>{sel=[];busy=false;render()},650);
+  }
+}
+function replace(idx){
+  const newIdx=[];
+  if(goal()&&board.length<=BASE&&deck.length<idx.length){refill(board.filter((_,i)=>!idx.includes(i)));if(deck.length)say('Deck empty: used cards reshuffled back in.','info')}
+  if(board.length>BASE||!deck.length){
+    board=board.filter((_,i)=>!idx.includes(i));
+  }else{
+    idx.forEach(i=>{board[i]=deck.pop();newIdx.push(i)});
+  }
+  render(newIdx);
+}
+function dealThree(){
+  if(!canDeal()){say('The deck is empty.');return false}
+  const start=board.length;board.push(...deck.splice(-3));render([start,start+1,start+2]);return true;
+}
+function autoDeal(instant,done){
+  const fin=()=>{done&&done()};
+  if((!$('oAuto').checked&&!race)||allSets(board).length||!canDeal())return fin();
+  if(instant){while(!allSets(board).length&&canDeal())dealThree();return fin()}
+  busy=true;say('No sets – adding cards','info');
+  if(race&&running)pausedAt=Date.now();
+  const B=$('board');B.classList.add('nosets');
+  setTimeout(()=>{
+    B.classList.remove('nosets');
+    if(pausedAt){t0+=Date.now()-pausedAt;pausedAt=0}
+    dealThree();
+    setTimeout(()=>{busy=false;if(allSets(board).length){say('Cards added. Find a set!');fin()}else autoDeal(false,done)},500);
+  },900);
+}
+function endCheck(){
+  const g=goal();
+  if(g?found.length>=g:(!deck.length&&!allSets(board).length)){
+    clearInterval(timer);
+    if(race){
+      const t=elapsed();running=false;pen=0;$('sTime').textContent=fmt(t,true);
+      const list=getBests();list.push({t,d:Date.now()});list.sort((a,b)=>a.t-b.t);
+      const top=list.slice(0,5),mark=top.findIndex(b=>b===list.find(x=>x.t===t));
+      try{localStorage.setItem(bestKey(),JSON.stringify(top))}catch(e){}
+      $('over').querySelector('h2').textContent=mark===0?'New personal best!':g?'Race complete!':'Deck cleared!';
+      $('overTxt').innerHTML=`<p>${g?'Race to '+g+' sets':'Full deck'}: <b style="color:#fff">${fmt(t,true)}</b> (${found.length} sets, ${misses} wrong guess${misses===1?'':'es'}, ${hinted} hint${hinted===1?'':'s'}).</p><p>${mark<0?'Not in your top five this time.':'Your best times:'}</p>${bestsHTML(top,mark)}`;
+      $('over').classList.add('on');$('bAgain').focus();return;
+    }
+    $('over').querySelector('h2').textContent='Deck cleared!';
+    $('overTxt').textContent=`You found ${found.length} sets in ${$('sTime').textContent}, with ${hinted} hint${hinted===1?'':'s'}. ${board.length?board.length+' cards left with no set among them.':'You cleared every card!'}`;
+    $('over').classList.add('on');
+  }
+}
+function clearHints(){document.querySelectorAll('.card.hint').forEach(e=>e.classList.remove('hint'))}
+
+$('bAdd').addEventListener('click',()=>{
+  if(busy)return;clearHints();
+  const n=allSets(board).length;
+  if(n){
+    if(!deck.length){say('Keep looking: there is still at least one set on the table.','bad');return}
+    $('msg').className='';
+    $('msg').innerHTML='<div class="warn"><span>Are you sure? There is at least one set on the table.</span><button class="b" id="wKeep">Keep looking</button><button class="b" id="wDeal">Deal 3 anyway</button></div>';
+    $('wKeep').onclick=()=>say('Good luck! Every feature: all the same or all different.');
+    $('wDeal').onclick=()=>{if(busy)return;if(dealThree())say('Dealt 3 more cards.')};
+    return;
+  }
+  if(!deck.length){endCheck();return}
+  if(dealThree())say('Good call: there was no set. Dealt 3 more.');
+});
+$('bHint').addEventListener('click',()=>{
+  const s=allSets(board);clearHints();
+  if(!s.length){say('There is no set on the table. Deal 3 more.');return}
+  if(race&&!running)return;
+  hinted++;if(race){pen+=PEN_HINT;tick()}
+  const pick=s[Math.random()*s.length|0];
+  sel.forEach(i=>{const e=$('board').children[i];e.classList.remove('sel');e.setAttribute('aria-pressed','false')});sel=[];
+  $('board').children[pick[0]].classList.add('hint');
+  say((race?`+${PEN_HINT} s. `:'')+'This card is part of a set. Can you find the other two?');
+});
+$('bCount').addEventListener('click',()=>{const n=allSets(board).length;say(n?`There ${n===1?'is 1 set':'are '+n+' sets'} on the table.`:'There are no sets on the table.')});
+$('bNew').addEventListener('click',newGame);
+$('bAgain').addEventListener('click',newGame);
+$('bDone').addEventListener('click',()=>{
+  $('over').classList.remove('on');busy=true;clearHints();
+  say('Game over. Press New game whenever you want to play again.');
+  $('bNew').focus({preventScroll:true});
+});
+$('oAuto').addEventListener('change',()=>{try{localStorage.setItem('trio-auto',$('oAuto').checked?'1':'0')}catch(e){}if(!busy)autoDeal()});
+try{$('oAuto').checked=localStorage.getItem('trio-auto')!=='0'}catch(e){}
+function setMode(m){
+  simple=m;document.body.classList.toggle('simple',m);
+  $('mSimple').setAttribute('aria-pressed',m);$('mClassic').setAttribute('aria-pressed',!m);
+  try{localStorage.setItem('trio-mode',m?'simple':'classic')}catch(e){}
+  newGame();
+}
+function setRace(r){
+  race=r;document.body.classList.toggle('race',r);
+  $('pRace').setAttribute('aria-pressed',r);$('pPractice').setAttribute('aria-pressed',!r);
+  newGame();
+}
+$('pPractice').addEventListener('click',()=>{if(race)setRace(false)});
+$('pRace').addEventListener('click',()=>{if(!race)setRace(true)});
+$('mSimple').addEventListener('click',()=>{if(!simple)setMode(true)});
+$('mClassic').addEventListener('click',()=>{if(simple)setMode(false)});
+try{if(localStorage.getItem('trio-mode')==='simple'){simple=true;document.body.classList.add('simple');$('mSimple').setAttribute('aria-pressed','true');$('mClassic').setAttribute('aria-pressed','false')}}catch(e){}
+newGame();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

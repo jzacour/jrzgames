@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Battleships Puzzle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, focused puzzle — pencil-and-paper logic, no fuss
+   IDEA: a naval plotting sheet laid on a deep-water chart table
+   PICTURE: the board itself, large, with stencilled hull pieces and drawn waves
+   COLOUR and TYPE: deep sea teal field, paper-white sheet, ink hulls, signal red for trouble; stencil titles + Barlow
+   LAYOUT: title, then board left and controls right; stacks to title, board, controls on narrow screens */
+:root{color-scheme:light dark;
+  --bg:light-dark(#0f5a6e,#061b22);--on:#eef8f9;--muted:light-dark(#b7dbe3,#8db4bd);
+  --card:light-dark(#e4f0f2,#0a232b);--paper:light-dark(#fbfdfd,#0f2e37);--line:light-dark(#cfe2e6,#1c4351);
+  --water:light-dark(#d3ecf2,#133a46);--wave:light-dark(#6fb0c0,#4f8f9f);
+  --ship:light-dark(#10262d,#e8f4f5);--given:light-dark(#11809a,#72d3e6);--num:light-dark(#10262d,#e8f4f5);
+  --red:#ff5b3d;--deep:#082f3a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip;
+  background-image:radial-gradient(120% 80% at 80% 0%,rgba(255,255,255,.08),transparent 60%)}
+.wrap{max-width:1140px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,14px) 48px}
+h1{font:800 clamp(36px,6vw,52px)/1.05 "Big Shoulders Stencil Display",Impact,sans-serif;margin:0;letter-spacing:.01em}
+.lede{margin:6px 0 22px;color:var(--muted);max-width:62ch}
+h2{font:700 15px/1.2 Barlow,sans-serif;margin:0 0 8px;color:var(--muted)}
+.game{display:grid;gap:clamp(18px,3vw,36px);grid-template-columns:minmax(0,620px) minmax(0,1fr);align-items:start}
+@media(max-width:880px){.game{grid-template-columns:minmax(0,1fr)}.boardcard{max-width:620px;width:100%;margin:0 auto}}
+.boardcard{position:relative;background:var(--card);border-radius:16px;padding:clamp(8px,2vw,18px);
+  box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 24px 50px -18px rgba(0,0,0,.55)}
+.board{display:grid;gap:3px;grid-template-columns:repeat(var(--n1),minmax(0,1fr));touch-action:none;user-select:none;-webkit-user-select:none}
+.cell{aspect-ratio:1;background:var(--paper);border-radius:4px;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;position:relative;overflow:hidden}
+.cell svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cell.w{background:var(--water);box-shadow:none}
+.cell.g{cursor:default}
+.cell.g::after{content:"";position:absolute;inset:3px;border-radius:3px;box-shadow:inset 0 0 0 2px var(--given);opacity:.55}
+.cell.err{box-shadow:inset 0 0 0 3px var(--red)}
+@media(hover:hover){.cell:not(.g):hover{box-shadow:inset 0 0 0 2px var(--given)}}
+.lab{display:grid;place-items:center;font:700 clamp(13px,2.7vw,21px)/1 Barlow,sans-serif;color:var(--num);border-radius:6px;cursor:pointer;aspect-ratio:1;transition:opacity .2s}
+.lab:hover{background:rgba(17,128,154,.12)}
+.lab.done{opacity:.3}.lab.over{color:var(--red);opacity:1}
+.corner{aspect-ratio:1}
+.status{min-height:24px;margin-top:10px;font-size:15px;color:light-dark(#3b5b63,#9fc3cb);text-align:center}
+.status.bad{color:var(--red);font-weight:600}.status.good{color:var(--given);font-weight:600}
+.side{display:grid;gap:22px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:12px;background:rgba(0,0,0,.18)}
+button{font:600 15px/1 Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;cursor:pointer;color:var(--on);
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2)}
+button:hover{background:rgba(255,255,255,.18)}
+button:focus-visible,.lab:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.seg button{border:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--on);color:var(--deep)}
+button.primary{background:var(--on);color:var(--deep);border-color:var(--on)}
+button.primary:hover{background:#fff}
+button:disabled{opacity:.4;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stats div{background:rgba(0,0,0,.16);border-radius:12px;padding:10px 14px}
+.stats .k{display:block;font-size:13px;color:var(--muted)}
+.stats b{font:800 30px/1.1 "Big Shoulders Stencil Display",Impact,sans-serif;white-space:nowrap}
+.fleet{display:flex;flex-wrap:wrap;gap:8px 16px}
+.ship{display:inline-flex;gap:2px;align-items:center}
+.ship i{width:18px;height:18px;border:2px solid var(--muted);border-radius:3px;transition:background .2s}
+.ship i:first-child{border-radius:9px 3px 3px 9px}.ship i:last-child{border-radius:3px 9px 9px 3px}.ship i:only-child{border-radius:50%}
+.ship.found i{background:var(--on);border-color:var(--on)}
+.ship.over i{border-color:var(--red);background:var(--red)}
+.note{font-size:14px;color:var(--muted);margin:6px 0 0}
+.rules{margin-top:34px;max-width:760px;background:rgba(0,0,0,.16);border-radius:14px;padding:4px 18px}
+.rules summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.rules ul{margin:0 0 14px;padding-left:20px;color:var(--muted)}.rules li{margin:4px 0}.rules b{color:var(--on)}
+.win{position:absolute;inset:0;border-radius:16px;display:grid;place-items:center;text-align:center;padding:20px;
+  background:rgba(6,30,38,.86);color:#eef8f9;animation:fade .5s ease}
+.win[hidden]{display:none}
+.win h3{font:800 clamp(40px,8vw,64px)/1 "Big Shoulders Stencil Display",Impact,sans-serif;margin:0 0 8px}
+.win p{margin:0 0 18px;color:#b7dbe3}
+.loading{position:absolute;inset:0;display:grid;place-items:center;border-radius:16px;background:var(--card);color:light-dark(#3b5b63,#9fc3cb);font-weight:600}
+.loading[hidden]{display:none}
+@keyframes fade{from{opacity:0;transform:scale(.97)}}
+@media(prefers-reduced-motion:reduce){.win{animation:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Battleships</h1>
+    <p class="lede">A fleet is hidden on the grid. The numbers tell you how many ship pieces sit in each row and column. Ships never touch, not even at the corners.</p>
+  </header>
+  <section class="game">
+    <div class="boardcard">
+      <div id="board" class="board" aria-label="Puzzle board"></div>
+      <div id="status" class="status" aria-live="polite">Tap a number to fill the rest of that line with water.</div>
+      <div id="loading" class="loading">Charting the waters…</div>
+      <div id="win" class="win" hidden>
+        <div><h3>Fleet found</h3><p id="winText"></p><button class="primary" id="again">Next puzzle</button></div>
+      </div>
+    </div>
+    <aside class="side">
+      <div><h2>Grid size</h2>
+        <div class="seg" id="sizes">
+          <button data-n="6">6 × 6</button><button data-n="8">8 × 8</button><button data-n="10">10 × 10</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div><span class="k">Time</span><b id="time">0:00</b></div>
+        <div><span class="k">Best</span><b id="best">–</b></div>
+        <div><span class="k">Hints used</span><b id="hintsUsed">0</b></div>
+      </div>
+      <div><h2>Fleet to find</h2><div class="fleet" id="fleet"></div>
+        <p class="note">A ship fills in once you've marked it whole, with water or the edge at both ends.</p></div>
+      <div><h2>A tap places</h2>
+        <div class="seg" id="modes">
+          <button data-m="cycle">Cycle</button><button data-m="water">Water</button><button data-m="ship">Ship</button>
+        </div>
+        <p class="note">Cycle goes blank → water → ship. Drag to paint several squares. Right-click marks water.</p>
+      </div>
+      <div class="btns">
+        <button id="undo">Undo</button><button id="check">Check</button><button id="hint">Hint</button><button id="clear">Clear</button>
+        <button id="new" class="primary">New puzzle</button>
+      </div>
+    </aside>
+  </section>
+  <details class="rules">
+    <summary>How to play</summary>
+    <ul>
+      <li>Every square is either <b>water</b> or part of a <b>ship</b>.</li>
+      <li>The number beside a row or above a column is how many ship pieces are in that line. It fades when you've placed exactly that many and turns red if you go over.</li>
+      <li>Ships are straight lines, across or down. No two ships touch, even diagonally.</li>
+      <li>Outlined squares are given clues. A round piece is a one-square submarine, a rounded end is the end of a ship, and a square piece is a middle section.</li>
+      <li>Each puzzle has exactly one solution, so you can reason your way through without guessing.</li>
+    </ul>
+  </details>
+</main>
+<script>
+{
+/*LOGIC*/
+const rnd=n=>Math.floor(Math.random()*n);
+const seg=(L,t,v)=>L===1?'S':t===0?(v?'T':'L'):t===L-1?(v?'B':'R'):'M';
+const cellsOf=(N,v,r,c,L)=>{const a=[];for(let t=0;t<L;t++)a.push(v?(r+t)*N+c:r*N+c+t);return a};
+function halo(N,block,v,r,c,L,d){
+  const r1=v?r+L:r+1,c1=v?c+1:c+L;
+  for(let rr=r-1;rr<=r1;rr++)for(let cc=c-1;cc<=c1;cc++)if(rr>=0&&cc>=0&&rr<N&&cc<N)block[rr*N+cc]+=d;
+}
+function genFleet(N,ships){
+  for(let tries=0;tries<2000;tries++){
+    const block=new Int16Array(N*N),shape=Array(N*N).fill('');let ok=true;
+    for(const L of ships){
+      const opts=[];
+      for(let v=0;v<(L===1?1:2);v++)for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+        if(v?r+L>N:c+L>N)continue;
+        if(cellsOf(N,v,r,c,L).every(i=>!block[i]))opts.push([v,r,c]);
+      }
+      if(!opts.length){ok=false;break}
+      const [v,r,c]=opts[rnd(opts.length)];
+      cellsOf(N,v,r,c,L).forEach((i,t)=>shape[i]=seg(L,t,v));
+      halo(N,block,v,r,c,L,1);
+    }
+    if(ok)return shape;
+  }
+  return null;
+}
+function solve(N,ships,hints,rowT,colT,limit){
+  const NN=N*N,block=new Int16Array(NN),occ=new Int8Array(NN);
+  const rowNeed=rowT.slice(),colNeed=colT.slice(),shipHints=[];
+  hints.forEach((h,i)=>{if(h&&h!=='W')shipHints.push(i)});
+  const sols=[];let nodes=0,aborted=false;
+  const open=i=>!block[i]&&hints[i]!=='W';
+  function feasible(){
+    for(let r=0;r<N;r++)if(rowNeed[r]>0){let n=0;for(let c=0;c<N;c++)if(open(r*N+c))n++;if(n<rowNeed[r])return false}
+    for(let c=0;c<N;c++)if(colNeed[c]>0){let n=0;for(let r=0;r<N;r++)if(open(r*N+c))n++;if(n<colNeed[c])return false}
+    for(const i of shipHints)if(!occ[i]&&block[i])return false;
+    return true;
+  }
+  function rec(k,start){
+    if(++nodes>limit){aborted=true;return true}
+    if(k===ships.length){
+      for(const i of shipHints)if(!occ[i])return false;
+      sols.push(Int8Array.from(occ));return sols.length>=2;
+    }
+    const L=ships[k],s0=(k>0&&ships[k-1]===L)?start:0,maxP=L===1?NN:2*NN;
+    for(let p=s0;p<maxP;p++){
+      const v=p>=NN?1:0,q=p%NN,r=(q/N)|0,c=q%N;
+      if(v?r+L>N:c+L>N)continue;
+      if(v?colNeed[c]<L:rowNeed[r]<L)continue;
+      let ok=true;
+      for(let t=0;t<L&&ok;t++){
+        const i=v?(r+t)*N+c:r*N+c+t;
+        if(block[i]||hints[i]==='W'||(v?rowNeed[r+t]<1:colNeed[c+t]<1))ok=false;
+        else if(hints[i]&&hints[i]!==seg(L,t,v))ok=false;
+      }
+      if(!ok)continue;
+      const r1=v?r+L:r+1,c1=v?c+1:c+L;
+      for(let rr=r-1;rr<=r1&&ok;rr++)for(let cc=c-1;cc<=c1;cc++){
+        if(rr<0||cc<0||rr>=N||cc>=N)continue;
+        const inShip=v?(cc===c&&rr>=r&&rr<r+L):(rr===r&&cc>=c&&cc<c+L);
+        const h=hints[rr*N+cc];if(!inShip&&h&&h!=='W'){ok=false;break}
+      }
+      if(!ok)continue;
+      const cs=cellsOf(N,v,r,c,L);
+      halo(N,block,v,r,c,L,1);
+      for(const i of cs){occ[i]=1;rowNeed[(i/N)|0]--;colNeed[i%N]--}
+      const stop=feasible()&&rec(k+1,p+1);
+      halo(N,block,v,r,c,L,-1);
+      for(const i of cs){occ[i]=0;rowNeed[(i/N)|0]++;colNeed[i%N]++}
+      if(stop)return true;
+    }
+    return false;
+  }
+  rec(0,0);
+  return {sols,aborted};
+}
+function makePuzzle(N,ships){
+  const sol=genFleet(N,ships);
+  const rowT=Array(N).fill(0),colT=Array(N).fill(0);
+  sol.forEach((s,i)=>{if(s){rowT[(i/N)|0]++;colT[i%N]++}});
+  const hints=Array(N*N).fill('');
+  const shipCells=sol.map((s,i)=>s?i:-1).filter(i=>i>=0);
+  const first=shipCells[rnd(shipCells.length)];hints[first]=sol[first];
+  for(let it=0;it<60;it++){
+    const res=solve(N,ships,hints,rowT,colT,150000);
+    if(!res.aborted&&res.sols.length===1)break;
+    let pick;
+    if(res.sols.length>=2){
+      const [a,b]=res.sols,diff=[];
+      for(let i=0;i<N*N;i++)if(a[i]!==b[i]&&!hints[i])diff.push(i);
+      pick=diff[rnd(diff.length)];
+    }else{
+      const cand=shipCells.filter(i=>!hints[i]);
+      pick=cand.length?cand[rnd(cand.length)]:rnd(N*N);
+    }
+    hints[pick]=sol[pick]||'W';
+  }
+  return {sol,hints,rowT,colT};
+}
+/*END*/
+
+const $=s=>document.querySelector(s);
+const FLEETS={6:[3,2,2,1,1,1],8:[4,3,2,2,1,1,1],10:[4,3,3,2,2,2,1,1,1,1]};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let N=+(store.get('bs-size'))||8,ships,sol,hints,rowT,colT,p,undoStack=[],mode=store.get('bs-mode')||'cycle';
+let t0=0,elapsed=0,timerId=null,done=true,hintsUsed=0,stroke=null;
+const board=$('#board'),statusEl=$('#status');
+if(!FLEETS[N])N=8;
+
+const eff=i=>hints[i]?(hints[i]==='W'?1:2):p[i];
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function setStatus(msg,cls=''){statusEl.textContent=msg;statusEl.className='status '+cls}
+
+const F=g=>g?'var(--given)':'var(--ship)';
+const SHAPES={
+  S:f=>`<circle cx="50" cy="50" r="34" fill="${f}"/>`,
+  Q:f=>`<rect x="16" y="16" width="68" height="68" rx="12" fill="${f}"/>`,
+  M:f=>`<rect x="15" y="15" width="70" height="70" rx="3" fill="${f}"/>`,
+  Mh:f=>`<rect x="-4" y="16" width="108" height="68" fill="${f}"/>`,
+  Mv:f=>`<rect x="16" y="-4" width="68" height="108" fill="${f}"/>`,
+  L:f=>`<path d="M104 16H50A34 34 0 0 0 50 84H104Z" fill="${f}"/>`,
+  R:f=>`<path d="M-4 16H50A34 34 0 0 1 50 84H-4Z" fill="${f}"/>`,
+  T:f=>`<path d="M16 104V50A34 34 0 0 1 84 50V104Z" fill="${f}"/>`,
+  B:f=>`<path d="M16 -4V50A34 34 0 0 0 84 50V-4Z" fill="${f}"/>`
+};
+const svg=inner=>`<svg viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;
+const waterSvg=g=>svg(`<path d="M20 44q7.5-8 15 0t15 0 15 0 15 0M20 62q7.5-8 15 0t15 0 15 0 15 0" fill="none" stroke="${g?'var(--given)':'var(--wave)'}" stroke-width="5" stroke-linecap="round"/>`);
+
+function dispShape(i){
+  const r=(i/N)|0,c=i%N;
+  const st=(rr,cc)=>rr<0||cc<0||rr>=N||cc>=N?'E':eff(rr*N+cc)===2?'S':eff(rr*N+cc)===1?'W':'U';
+  const l=st(r,c-1),rt=st(r,c+1),u=st(r-1,c),d=st(r+1,c);
+  const S=x=>x==='S',X=x=>x==='W'||x==='E';
+  const h=S(l)||S(rt),v=S(u)||S(d);
+  if(h&&v)return 'Q';
+  if(h){if(S(l)&&S(rt))return 'Mh';if(S(rt))return X(l)?'L':'Mh';return X(rt)?'R':'Mh'}
+  if(v){if(S(u)&&S(d))return 'Mv';if(S(d))return X(u)?'T':'Mv';return X(d)?'B':'Mv'}
+  return X(l)&&X(rt)&&X(u)&&X(d)?'S':'Q';
+}
+
+function buildBoard(){
+  board.style.setProperty('--n1',N+1);
+  let h='<div class="corner"></div>';
+  for(let c=0;c<N;c++)h+=`<div class="lab" tabindex="0" role="button" data-col="${c}" aria-label="Column ${c+1} needs ${colT[c]}">${colT[c]}</div>`;
+  for(let r=0;r<N;r++){
+    h+=`<div class="lab" tabindex="0" role="button" data-row="${r}" aria-label="Row ${r+1} needs ${rowT[r]}">${rowT[r]}</div>`;
+    for(let c=0;c<N;c++)h+=`<div class="cell" data-i="${r*N+c}"></div>`;
+  }
+  board.innerHTML=h;
+}
+
+function components(){
+  const seen=new Uint8Array(N*N),found={};let overAny=false;
+  for(let i=0;i<N*N;i++){
+    if(seen[i]||eff(i)!==2)continue;
+    const comp=[],q=[i];seen[i]=1;
+    while(q.length){const j=q.pop();comp.push(j);const r=(j/N)|0,c=j%N;
+      for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=N||cc>=N)continue;const k=rr*N+cc;if(!seen[k]&&eff(k)===2){seen[k]=1;q.push(k)}}}
+    const rows=new Set(comp.map(j=>(j/N)|0)),cols=new Set(comp.map(j=>j%N));
+    if(rows.size>1&&cols.size>1)continue;
+    const closed=(rr,cc)=>rr<0||cc<0||rr>=N||cc>=N||eff(rr*N+cc)===1;
+    const mn=Math.min(...comp),mx=Math.max(...comp),r0=(mn/N)|0,c0=mn%N,r1=(mx/N)|0,c1=mx%N;
+    let ok;
+    if(comp.length===1)ok=closed(r0-1,c0)&&closed(r0+1,c0)&&closed(r0,c0-1)&&closed(r0,c0+1);
+    else if(rows.size===1)ok=closed(r0,c0-1)&&closed(r0,c1+1);
+    else ok=closed(r0-1,c0)&&closed(r1+1,c0);
+    if(ok)found[comp.length]=(found[comp.length]||0)+1;
+  }
+  return found;
+}
+
+function renderFleet(){
+  const found=components(),need={};
+  ships.forEach(L=>need[L]=(need[L]||0)+1);
+  let h='';
+  for(const L of [...new Set(ships)]){
+    const f=found[L]||0;
+    for(let k=0;k<need[L];k++)h+=`<span class="ship ${f>need[L]?'over':k<f?'found':''}" title="Ship of ${L}">${'<i></i>'.repeat(L)}</span>`;
+  }
+  const tooLong=Object.keys(found).some(L=>!need[L]);
+  $('#fleet').innerHTML=h;
+  return tooLong;
+}
+
+function update(){
+  board.querySelectorAll('.cell').forEach(el=>{
+    const i=+el.dataset.i,e=eff(i),g=!!hints[i];
+    el.className='cell'+(e===1?' w':'')+(g?' g':'')+(el.classList.contains('err')?' err':'');
+    el.innerHTML=e===2?svg(SHAPES[g?hints[i]:dispShape(i)](F(g))):e===1?waterSvg(g):'';
+  });
+  board.querySelectorAll('.lab').forEach(el=>{
+    const isRow=el.dataset.row!==undefined,k=+(isRow?el.dataset.row:el.dataset.col);let n=0;
+    for(let t=0;t<N;t++)if(eff(isRow?k*N+t:t*N+k)===2)n++;
+    const target=isRow?rowT[k]:colT[k];
+    el.className='lab'+(n===target?' done':n>target?' over':'');
+  });
+  renderFleet();
+  $('#undo').disabled=!undoStack.length||done;
+  if(!done)checkWin();
+}
+
+function checkWin(){
+  for(let i=0;i<N*N;i++)if((sol[i]!=='')!==(eff(i)===2))return;
+  done=true;clearInterval(timerId);
+  for(let i=0;i<N*N;i++)if(!p[i]&&!hints[i])p[i]=1;
+  update();
+  const key='bs-best-'+N,prev=+store.get(key)||0;let line=`Solved in ${fmt(elapsed)}`;
+  if(hintsUsed)line+=` with ${hintsUsed} hint${hintsUsed>1?'s':''}.`;
+  else if(!prev||elapsed<prev){store.set(key,elapsed);line+=prev?' — a new best time!':' — your first clean solve at this size.';showBest()}
+  else line+='.';
+  $('#winText').textContent=line;$('#win').hidden=false;setStatus('Fleet found.','good');
+}
+function showBest(){const b=+store.get('bs-best-'+N);$('#best').textContent=b?fmt(b):'–'}
+
+function newPuzzle(){
+  done=true;clearInterval(timerId);$('#win').hidden=true;$('#loading').hidden=false;
+  setTimeout(()=>{
+    ships=FLEETS[N];
+    ({sol,hints,rowT,colT}=makePuzzle(N,ships));
+    p=new Int8Array(N*N);undoStack=[];hintsUsed=0;elapsed=0;done=false;
+    $('#hintsUsed').textContent='0';$('#time').textContent='0:00';showBest();
+    buildBoard();update();$('#loading').hidden=true;
+    setStatus('Tap a number to fill the rest of that line with water.');
+    t0=Date.now();timerId=setInterval(()=>{elapsed=Math.floor((Date.now()-t0)/1000);$('#time').textContent=fmt(elapsed)},500);
+  },30);
+}
+
+function apply(i){
+  if(hints[i]||stroke.touched.has(i))return;
+  stroke.touched.add(i);
+  if(p[i]===stroke.target)return;
+  stroke.changes.push([i,p[i]]);p[i]=stroke.target;update();
+}
+board.addEventListener('pointerdown',e=>{
+  const cell=e.target.closest('.cell');
+  if(!cell||done)return;
+  e.preventDefault();
+  const i=+cell.dataset.i;if(hints[i])return;
+  const m=e.button===2?'water':mode,cur=p[i];
+  const target=m==='cycle'?(cur+1)%3:m==='water'?(cur===1?0:1):(cur===2?0:2);
+  stroke={target,changes:[],touched:new Set()};
+  try{board.setPointerCapture(e.pointerId)}catch(err){}
+  apply(i);
+});
+board.addEventListener('pointermove',e=>{
+  if(!stroke)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const cell=el&&el.closest?el.closest('.cell'):null;
+  if(cell&&board.contains(cell))apply(+cell.dataset.i);
+});
+const endStroke=()=>{if(stroke&&stroke.changes.length){undoStack.push(stroke.changes);update()}stroke=null};
+board.addEventListener('pointerup',endStroke);board.addEventListener('pointercancel',endStroke);
+board.addEventListener('contextmenu',e=>e.preventDefault());
+
+function fillLine(el){
+  if(done)return;
+  const isRow=el.dataset.row!==undefined,k=+(isRow?el.dataset.row:el.dataset.col),ch=[];
+  for(let t=0;t<N;t++){const i=isRow?k*N+t:t*N+k;if(!hints[i]&&p[i]===0){ch.push([i,0]);p[i]=1}}
+  if(ch.length){undoStack.push(ch);update()}
+}
+board.addEventListener('click',e=>{const l=e.target.closest('.lab');if(l)fillLine(l)});
+board.addEventListener('keydown',e=>{const l=e.target.closest('.lab');if(l&&(e.key==='Enter'||e.key===' ')){e.preventDefault();fillLine(l)}});
+
+$('#undo').onclick=()=>{const ch=undoStack.pop();if(!ch||done)return;for(let k=ch.length-1;k>=0;k--)p[ch[k][0]]=ch[k][1];update()};
+$('#clear').onclick=()=>{if(done)return;const ch=[];p.forEach((v,i)=>{if(v){ch.push([i,v]);p[i]=0}});if(ch.length){undoStack.push(ch);update();setStatus('Board cleared. Undo brings it back.')}};
+$('#check').onclick=()=>{
+  if(done)return;let bad=0;
+  board.querySelectorAll('.cell').forEach(el=>{const i=+el.dataset.i;
+    if((p[i]===2&&!sol[i])||(p[i]===1&&sol[i])){bad++;el.classList.add('err');setTimeout(()=>el.classList.remove('err'),2500)}});
+  bad?setStatus(`${bad} square${bad>1?'s are':' is'} marked wrong.`,'bad'):setStatus('No mistakes so far — keep going.','good');
+};
+$('#hint').onclick=()=>{
+  if(done)return;
+  const wrong=[],empty=[];
+  for(let i=0;i<N*N;i++){if(hints[i])continue;const right=sol[i]?2:1;if(p[i]&&p[i]!==right)wrong.push(i);else if(!p[i])(sol[i]?empty.unshift(i):empty.push(i))}
+  const shipEmpty=empty.filter(i=>sol[i]);
+  const pool=wrong.length?wrong:shipEmpty.length?shipEmpty:empty;
+  if(!pool.length)return;
+  const i=pool[rnd(pool.length)];hints[i]=sol[i]||'W';p[i]=0;hintsUsed++;$('#hintsUsed').textContent=hintsUsed;
+  setStatus(wrong.length?'Fixed one wrong square for you.':'One more square revealed.');update();
+};
+$('#new').onclick=newPuzzle;$('#again').onclick=newPuzzle;
+
+function syncSegs(){
+  document.querySelectorAll('#sizes button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===N));
+  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+}
+$('#sizes').onclick=e=>{const b=e.target.closest('button');if(!b)return;N=+b.dataset.n;store.set('bs-size',N);syncSegs();newPuzzle()};
+$('#modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;store.set('bs-mode',mode);syncSegs()};
+syncSegs();newPuzzle();
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>
