@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flower Power Puzzle</title>
+<style>
+/* VOICE: a crisp digital page from a puzzle magazine — quiet, precise, playful only in the petals.
+   IDEA: the printed Flower Power diagram, ink on cream paper, with a pencil-tint on the word you're working.
+   PICTURE: the flower grid itself, large, at the top.
+   COLOUR and TYPE: cream paper, near-black ink, pastel lilac selection, soft rose petals, soft red errors; system sans throughout.
+   LAYOUT: flower left, two clue columns right; stacks to flower, controls, clues under 900px. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#FAF8F5,#1b1a18);--paper:light-dark(#ffffff,#24221f);--ink:light-dark(#1d1b19,#ece8e1);
+  --muted:light-dark(#6d675f,#a39c92);--line:light-dark(#1d1b19,#d9d3c9);--faint:light-dark(#e7e1d7,#3a3631);
+  --petal:light-dark(#f6dfe3,#4a2f36);--petal-ink:light-dark(#8a3047,#f3c2cd);
+  --sel:light-dark(#fff27a,#6e5a00);--cur:light-dark(#ffcc00,#a88400);--trace:light-dark(#d99a00,#ffd84d);
+  --cross:light-dark(#f3efe6,#2e2b27);--bad:light-dark(#fbd9d6,#5b2a28);--bad-ink:light-dark(#b3261e,#ffb4ab);
+  --rev:light-dark(#2f62b8,#9cc0ff);--guide:light-dark(#d4c48f,#6b5d2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:18px max(4vw,16px) 6px;max-width:1300px;margin:0 auto}
+h1{font-size:clamp(26px,3.4vw,36px);line-height:1.05;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:14px}
+.sub b{color:var(--ink)}
+.pick{font-weight:700;color:var(--ink)}
+#pzSel{font:700 15px inherit;font-family:inherit;min-height:36px;padding:2px 6px;border:1.5px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);cursor:pointer}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 28px;padding:8px max(4vw,16px) 32px;max-width:1300px;margin:0 auto;align-items:start}
+.board{position:relative;overflow:hidden;background:var(--paper);border:2px solid var(--line);border-radius:6px;padding:12px}
+.banner{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 10px;border-bottom:1.5px solid var(--line);margin-bottom:6px}
+.pill{flex:none;font-weight:800;font-size:13px;padding:6px 10px;border-radius:999px;background:var(--cur);color:var(--ink);border:1.5px solid var(--line);cursor:pointer;min-height:36px}
+.banner .num{font-weight:800;font-size:20px;flex:none}
+.banner .txt{font-size:17px;line-height:1.3}
+#flower{display:block;width:100%;height:auto;max-height:78vh;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#flower .cell{fill:var(--paper);stroke:var(--line);stroke-width:1.4;cursor:pointer}
+#flower .cell.cross{fill:var(--cross)}
+#flower .cell.sel{fill:var(--sel)}
+#flower .cell.bad{fill:var(--bad)}
+#flower .cell.cur{fill:var(--cur)}
+#flower .guide{fill:none;stroke:var(--guide);stroke-width:1;opacity:.35;pointer-events:none}
+#flower .trace{fill:none;stroke:var(--trace);stroke-width:3;stroke-linecap:round;opacity:.55;pointer-events:none}
+#flower .ltr{font-weight:700;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#flower .ltr.bad{fill:var(--bad-ink)}
+#flower .ltr.rev{fill:var(--rev)}
+#flower .petal{fill:var(--petal);stroke:var(--line);stroke-width:1.4;cursor:pointer}
+#flower .petal.on{fill:var(--cur)}
+#flower .pn{font-weight:800;font-size:20px;fill:var(--petal-ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#flower .petal.on+.pn{fill:var(--ink)}
+#flower .hub{fill:var(--petal);stroke:var(--line);stroke-width:1.4}
+#flower .hubt{font-size:13px;font-weight:700;fill:var(--petal-ink);text-anchor:middle;dominant-baseline:central}
+#flower .arrow{fill:var(--trace)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button.t{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 14px;border-radius:6px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button.t:hover{background:var(--sel)}
+button.t.warn{background:var(--bad)}
+button.t:disabled{opacity:.4;cursor:default;background:var(--paper)}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.win-card{position:absolute;left:50%;top:50%;z-index:4;width:min(88%,360px);transform:translate(-50%,-50%) scale(.6);opacity:0;background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:22px 20px 18px;text-align:center;box-shadow:0 18px 50px rgba(30,20,40,.28);transition:transform .5s cubic-bezier(.2,1.6,.4,1),opacity .3s;pointer-events:none}
+.win-card.show{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto}
+.win-card .big{font-size:clamp(34px,6vw,46px);font-weight:850;line-height:1.05;margin:4px 0 6px;color:var(--petal-ink)}
+.win-card .stat{display:flex;justify-content:center;gap:22px;margin:10px 0 16px}
+.win-card .stat div{font-size:13px;color:var(--muted)}.win-card .stat b{display:block;font-size:24px;color:var(--ink)}
+.win-card .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.win-card svg{width:64px;height:64px;display:block;margin:0 auto}
+#flower.bloom .cell{animation:bloom 1.6s ease-in-out both;animation-delay:var(--dl)}
+#flower.bloom .petal{animation:petalPop .9s ease-out both;animation-delay:var(--dl)}
+@keyframes bloom{0%{fill:var(--paper)}35%{fill:var(--cur)}70%{fill:var(--petal)}100%{fill:var(--sel)}}
+@keyframes petalPop{0%{transform:scale(1)}45%{transform:scale(1.07);fill:var(--cur)}100%{transform:scale(1)}}
+#flower.bloom .petal{transform-origin:0 0;transform-box:view-box}
+#flower.solved .cell{fill:var(--sel)}
+button:focus-visible,li:focus-visible{outline:3px solid var(--trace);outline-offset:2px}
+#msg{min-height:24px;margin-top:8px;font-size:15px;color:var(--muted)}
+#msg.win{color:var(--ink);font-weight:700;font-size:17px}
+.clues{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.col{background:var(--paper);border:2px solid var(--line);border-radius:6px;display:flex;flex-direction:column;max-height:calc(78vh + 120px)}
+.col h2{margin:0;font-size:17px;padding:10px 12px;border-bottom:1.5px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.col h2 span{font-size:20px;color:var(--trace)}
+.col ol{list-style:none;margin:0;padding:4px 0;overflow-y:auto}
+.col li{display:flex;gap:10px;padding:7px 12px;cursor:pointer;font-size:15.5px;line-height:1.35;border-left:4px solid transparent;font-weight:650;color:var(--ink)}
+.col li b{font-weight:850}
+.col li b{flex:none;width:1.6em;text-align:right}
+.col li:hover{background:var(--cross)}
+.col li.cross{border-left-color:var(--guide);background:var(--cross)}
+.col li.on{background:var(--sel);border-left-color:var(--trace)}
+.col li.done{font-weight:400;color:var(--muted)}.col li.done b{font-weight:500}
+.col li.done span{text-decoration:line-through;text-decoration-color:var(--muted);text-decoration-thickness:1px}
+.help{grid-column:1/-1;color:var(--muted);font-size:14px;margin:0}
+#flower .ltr.uns{fill:var(--muted);font-style:italic;font-weight:500}
+.col li .cb{display:flex;flex-direction:column;gap:2px}
+.nt{font-style:italic;font-weight:500;font-size:14px;color:var(--petal-ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.nt:empty{display:none}.nt::before{content:"✎ "}
+.col li.uns b::after{content:"?";color:var(--petal-ink);font-weight:800;margin-left:1px}
+.banner .bt{display:flex;flex-direction:column;gap:2px}
+#notePop{position:fixed;z-index:10;width:min(320px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 14px 40px rgba(30,20,40,.25);display:none}
+#notePop.show{display:block}
+#notePop h3{margin:0 0 2px;font-size:15px}#notePop .cl{font-size:14px;color:var(--muted);margin-bottom:8px}
+#notePop textarea{width:100%;min-height:70px;font:16px/1.4 inherit;font-family:inherit;padding:8px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical}
+#notePop label{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0 10px;cursor:pointer;min-height:32px}
+#notePop input[type=checkbox]{width:18px;height:18px;accent-color:var(--trace)}
+#notePop .row{display:flex;gap:8px;flex-wrap:wrap}#notePop .row .t{min-height:40px}
+#ki{position:fixed;left:-200px;top:0;width:10px;height:10px;opacity:0;font-size:16px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.col{max-height:360px}}
+@media(max-width:520px){.clues{grid-template-columns:minmax(0,1fr)}.board{padding:6px}.banner .txt{font-size:15px}}
+@media(prefers-reduced-motion:reduce){#flower.bloom .cell,#flower.bloom .petal{animation:none}.win-card{transition:opacity .2s}}
+@media(prefers-reduced-motion:no-preference){#flower .cell,#flower .petal{transition:fill .15s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Flower Power</h1>
+  <span class="sub"><label class="pick">Puzzle <select id="pzSel" aria-label="Choose puzzle"></select> <span id="pzName"></span></label> · <span id="timer">0:00</span> · Every rim number starts two 5-letter words that spiral to the center.</span>
+</header>
+<main>
+  <section>
+    <div class="board">
+      <div class="banner">
+        <button class="pill" id="dirBtn" title="Switch direction (Space)">CW ↻</button>
+        <span class="num" id="bNum">1</span>
+        <span class="bt"><span class="txt" id="bTxt"></span><em class="nt" id="bNote"></em></span>
+      </div>
+      <svg id="flower" viewBox="-358 -358 716 716" aria-label="Flower puzzle grid"></svg>
+      <canvas id="fx"></canvas>
+      <div class="win-card" id="winCard" role="dialog" aria-label="Puzzle solved">
+        <svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="var(--petal)" stroke="var(--line)" stroke-width="2"><ellipse cx="0" cy="-24" rx="12" ry="22"/><ellipse cx="0" cy="-24" rx="12" ry="22" transform="rotate(60)"/><ellipse cx="0" cy="-24" rx="12" ry="22" transform="rotate(120)"/><ellipse cx="0" cy="-24" rx="12" ry="22" transform="rotate(180)"/><ellipse cx="0" cy="-24" rx="12" ry="22" transform="rotate(240)"/><ellipse cx="0" cy="-24" rx="12" ry="22" transform="rotate(300)"/></g><circle r="13" fill="var(--cur)" stroke="var(--line)" stroke-width="2"/></svg>
+        <div class="big">In full bloom!</div>
+        <div id="winLine">Every petal is filled.</div>
+        <div class="stat"><div><b id="wTime">0:00</b>time</div><div><b id="wRev">0</b>revealed</div><div><b>32</b>words</div></div>
+        <div class="row"><button class="t" id="wNext">Next puzzle</button><button class="t" id="wClose">Admire the flower</button></div>
+      </div>
+    </div>
+    <div class="tools">
+      <button class="t" id="undoBtn" title="Undo (Ctrl/⌘+Z)" disabled>↶ Undo</button>
+      <button class="t" id="checkBtn">Check Puzzle</button>
+      <button class="t" id="revBtn">Reveal Letter</button>
+      <button class="t" id="clearBtn">Clear Grid</button>
+      <button class="t" id="newBtn">New Puzzle</button>
+    </div>
+    <div id="msg" role="status"></div>
+  </section>
+  <section class="clues">
+    <div class="col"><h2>Clockwise <span>↻</span></h2><ol id="cwList"></ol></div>
+    <div class="col"><h2>Counter-Clockwise <span>↺</span></h2><ol id="ccwList"></ol></div>
+    <p class="help">Click a clue or a cell and type. Click a rim number (or click the same cell again) to swap between its clockwise and counter-clockwise words. Choosing a clue puts you on its first empty square. Right-click (or long-press) a square or clue to add a note or mark a word as unsure. Space swaps direction, Ctrl/⌘+Z undoes, Tab / Enter jumps to the next clue, arrows step along the curve, Backspace steps back.</p>
+  </section>
+</main>
+<div id="notePop" role="dialog" aria-label="Word note">
+  <h3 id="npTitle">Note</h3><div class="cl" id="npClue"></div>
+  <textarea id="npText" placeholder="Your guesses, e.g. SHEET? SHEAF?"></textarea>
+  <label><input type="checkbox" id="npUns"> Not sure: show this word's letters in grey</label>
+  <div class="row"><button class="t" id="npSave">Save</button><button class="t" id="npDel">Delete note</button><button class="t" id="npClose">Cancel</button></div>
+</div>
+<input id="ki" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-hidden="true">
+<script>
+{
+const PUZZLES=[
+ {cw:[["cheap", "Like a friend who never picks up the tab"], ["moody", "Temperamental"], ["steer", "What you do with the wheel"], ["froth", "What a barista whips up on a latte"], ["sweep", "Clean victory in a playoff series?"], ["abuse", "Misuse"], ["steed", "Black Beauty, for one"], ["aorta", "Heart's main highway?"], ["sheet", "White as a ___"], ["patty", "Peppermint ___"], ["crepe", "___ paper (party streamer)"], ["husky", "Sled dog breed"], ["clerk", "Who rings you up at the corner store"], ["baste", "Moisten, as a turkey"], ["briar", "Br'er Rabbit's ___ patch"], ["purse", "Where a pickpocket goes shopping?"]],
+  ccw:[["crept", "The years ___ by"], ["musky", "Earthy-scented"], ["shire", "Hobbit homeland, with \"the\""], ["forty", "___ winks"], ["steak", "Cut you might order rare?"], ["arose", "What you did when the alarm went off"], ["swear", "What a witness does on the stand"], ["abode", "Humble ___"], ["steep", "Like a hill, or an outrageous price?"], ["pouty", "How a toddler looks when told \"no\""], ["cheer", "___ squad"], ["harsh", "Severe"], ["creep", "What traffic does at rush hour"], ["butte", "Flat-topped hill in a Western"], ["bleed", "Run, like colours in the wash?"], ["pasta", "Penne or rigatoni"]]},
+ {cw:[["gusto", "How you dig into a favourite meal, with \"with\""], ["cameo", "Hitchcock's brief film moment, famously"], ["laugh", "___ out loud"], ["might", "___ makes right"], ["month", "May, for one?"], ["tacit", "Like an understanding that goes without saying"], ["birth", "Day one?"], ["laser", "Light saber?"], ["boots", "Puss in ___"], ["moved", "How a tearjerker leaves you"], ["fried", "Like your brain after exam week"], ["poker", "___ face"], ["basis", "Foundation"], ["cater", "What a company does for a wedding"], ["facts", "Just the ___"], ["biker", "Cyclist"]],
+  ccw:[["gases", "Neon and argon"], ["cited", "What your essay's sources must be"], ["lucid", "Clear-headed"], ["maker", "Mattel or Hasbro, to a toy"], ["masts", "Bluenose features"], ["timer", "What you set so the cookies don't burn"], ["bouts", "Fights on the card?"], ["lager", "Pilsner, technically?"], ["bingo", "Game where \"B-9\" gets called"], ["macho", "Like someone who won't ask for directions"], ["forth", "Back and ___"], ["posit", "Assume"], ["broth", "Too many cooks spoil the ___"], ["covet", "Envy"], ["faith", "Leap of ___"], ["baker", "One who's always kneading dough?"]]},
+ {cw:[["gauge","Fuel ___ (dashboard dial)"],["pinky","It's raised while sipping fancy tea"],["pansy","Flower that's always thinking? (from French pensée)"],["cache","Hidden stash"],["cinch","\"It's a ___!\" (no sweat)"],["musty","Like Grandma's attic, smell-wise"],["dirge","Tune that's a real downer?"],["misty","Play ___ for Me (Eastwood thriller)"],["reuse","Reduce, ___, recycle"],["faint","What some do at the sight of blood"],["moose","Bullwinkle, for one"],["tenor","Pavarotti's range"],["chose","Picked"],["delay","Bad news on a departures board"],["torso","Trunk in a sculpture gallery?"],["piggy","Bank with a slot in its back?"]],
+  ccw:[["goose","Your ___ is cooked"],["pilot","One who's always up in the air?"],["parse","Break down, as a sentence"],["cigar","Close, but no ___"],["cause","Rebel Without a ___"],["mangy","Like a stray dog's coat, maybe"],["dingo","Australian wild dog"],["mucky","Swampy"],["rinse","Lather, ___, repeat"],["fishy","Like a suspicious story"],["mercy","What a cry of \"Uncle!\" begs for"],["taste","It can be \"acquired\""],["cough","___ drop"],["deity","Zeus or Thor"],["those","Not these"],["penny","One saved is one earned?"]]}
+];
+const CL={"abode":"Humble ___ (modest home)","abuse":"Misuse","acorn":"Mighty oaks from little ___s grow","acted":"Took the stage","acute":"Kind of angle under 90 degrees","adage":"\"Haste makes waste,\" e.g.","adobe":"Sun-dried brick","adore":"Love to pieces","aegis":"Protection","ahead":"Full speed ___!","aided":"Gave a hand","aimed":"Took a shot at","alarm":"Something you might hit \"snooze\" on","alert":"Red ___ (emergency status)","algae":"Pond scum, scientifically","alias":"Spy's other name?","alien":"E.T., for one","alike":"Peas in a pod, so to speak","alive":"___ and kicking","alley":"Bowling ___","aloft":"Up in the air","alone":"Home ___ (1990 holiday film)","aloof":"Standoffish","alter":"What a tailor does to your pants?","anger":"___ management","angry":"How you feel when someone cuts in line","aorta":"Heart's main highway?","apart":"Worlds ___","arena":"Where the home team plays","argon":"Noble gas in light bulbs","argue":"What siblings do over the front seat","arise":"Get up","armed":"___ to the teeth","armor":"Knight's shiny suit","aroma":"What makes a bakery irresistible from the sidewalk","arose":"Got out of bed","array":"Impressive display","atone":"Make amends","awake":"Wide ___","awful":"How cafeteria mystery meat might taste","badge":"Scout's sash decoration","badly":"How you want something you really, really want","bagel":"It might be topped with lox and schmear","baker":"One who's always kneading something?","balmy":"Like a warm spring evening","bands":"Rubber or rock groups?","barge":"___ in (enter rudely)","baron":"Red ___ (Snoopy's foe)","based":"Built (on)","bases":"Things you touch to score?","basin":"Bathroom sink","basis":"Foundation","baste":"Spoon juices over, as a turkey","batch":"Cookie sheet's worth","bathe":"Get into hot water on purpose?","baton":"Stick shift in a relay?","batty":"Off one's rocker","beach":"Where a sandcastle goes up","beads":"What you might string into a bracelet","beams":"Smiles like a lighthouse?","beans":"Spill the ___","beard":"Lumberjack's chin feature","beast":"Beauty's date?","beech":"Smooth-barked tree","beets":"They turn your hands purple when you peel them","began":"Got started","beige":"Colour of many a rental apartment wall","being":"Human ___","belly":"What a full meal fills","bench":"Seat for the second string?","beret":"French painter's cap","berth":"Playoff spot, or a ship's bed?","beset":"Plagued","bible":"Must-read for any fan?","biker":"One who might wear a helmet and Lycra to work","binge":"Watch a whole season in one weekend","bingo":"Game where \"B-9\" might be called","birch":"Tree with peeling white bark","birds":"Tweeters?","birth":"Day one?","bites":"Mosquito souvenirs?","blade":"Skate's sharp edge?","blame":"Point the finger","bland":"Like food that needs salt","blank":"Draw a ___ (forget)","blare":"What a car horn does at 2 a.m.","blast":"We had a ___! (great time)","bleak":"Like a grey November day","bleed":"Run, as colours in the wash","blend":"What a smoothie maker does","bless":"What you say after a sneeze","blind":"Window covering with slats","blink":"Do it and you'll miss it","bliss":"Ignorance is ___","block":"Writer's ___","blond":"Hair shade that's often \"dirty\" or \"platinum\"","blues":"Genre of B.B. King","blunt":"Straight to the point, or dull-edged","blush":"Turn rosy in the cheeks","board":"Get on, as a plane","boast":"What a show-off does at every chance","boats":"What a cottage dock is built for","boils":"Gets steamed, like a kettle?","bolts":"Runs off like lightning?","bonds":"James and others?","boned":"Like a fish ready for filleting","bones":"A skeleton is made of them","boost":"Leg up","booth":"Diner seating with a table","boots":"Kicks out?","bored":"Like a student with nothing to do","borne":"Carried, as a cost","bossy":"Like a know-it-all older sibling","bough":"Limb that's not on a body?","bound":"Duty-___","bouts":"Title ___ (boxing)","bowed":"Took a curtain call","boxer":"Dog or fighter?","brace":"Get ready for impact?","braid":"Pigtail style","brake":"Pedal you hit at a red light","brand":"Name ___","brash":"Bold and pushy","brass":"Bigwigs, or the trumpet section?","brave":"What you tell a kid to be before a needle","bravo":"Shout at the end of an opera","bread":"Dough, after baking... or money?","break":"Recess, in a workday","breed":"Labrador or poodle, e.g.","briar":"Thorny shrub","bribe":"Payment under the table","bride":"One with a train to catch?","brine":"Pickle juice","briny":"Salty, like the sea","brisk":"Like a fall morning walk","broad":"In ___ daylight","broke":"Flat ___ (without money)","brood":"Sulk and stew","broom":"What you grab when the dustpan comes out","broth":"Too many cooks spoil it","brunt":"Bear the ___ of (take the worst of)","brush":"Painter's tool, or a close call with fame","brute":"Thug","buddy":"Who you're paired with on a field trip","budge":"Move an inch","buggy":"Like software that crashes a lot","bugle":"Instrument that's a real wake-up call?","build":"Lego set instruction","bully":"Anti-___ week at school","bunch":"Grapes come in one","bunny":"Easter ___","burns":"Feel the ___ (gym slogan)","burnt":"Like forgotten toast","burst":"Pop, as a balloon","bushy":"Like a squirrel's tail","butte":"Mesa's little sibling?","buyer":"One at the auction with a paddle","cabin":"Log ___","cache":"Hidden stash","cadet":"Military school student","cagey":"Not one to show their cards?","cairn":"Trail-marking stone pile","camel":"Ship of the desert?","cameo":"Brief star appearance","canny":"Like a shrewd card player","canoe":"Craft that's paddled, not sold?","canon":"Official body of works, as in Star Wars ___","caper":"Heist movie plot","carat":"Diamond weight unit","cards":"Jokers, or a deck?","cargo":"Load of goods, or pants with pockets?","carol":"Seasonal number?","carry":"Cash and ___","carts":"Shopping ___","carve":"Make a turkey disappear, slice by slice?","caste":"Social class system","catch":"What a fisherman hopes for, or a hidden drawback","cater":"Supply food for a party","cause":"Rebel Without a ___","cease":"Stop","cedar":"Aromatic closet wood","chafe":"Rub the wrong way","chain":"Link up?","chair":"Head of the board?","chalk":"Board marker?","champ":"Chew noisily, or win it all?","chant":"\"Let's go, team!\" for one","chaps":"Cowboy's leg wear","charm":"Lucky ___","chart":"Hit list?","chase":"Cut to the ___","cheap":"Like a friend who never picks up the tab","cheat":"Peek at a classmate's test","check":"Chess threat?","cheek":"Sass that's right on your face?","cheer":"Rah-rah shout","chest":"Treasure box, or pec spot?","chick":"Fuzzy Easter baby?","chide":"What a teacher does to a chatty student","chief":"Head honcho","child":"Who the kids' menu is for","chime":"Doorbell sound","china":"Fine dishes for company","chive":"Herb on a baked potato","choir":"Group that sings in robes","chord":"Guitar's C major, e.g.","chore":"Taking out the trash, e.g.","chose":"Picked","cider":"Apple drink in autumn","cigar":"Close, but no ___","cinch":"\"It's a ___!\" (no sweat)","circa":"Around, before a date","cited":"Quoted as a source","civil":"___ war","clack":"Sound of a typewriter key","clams":"Bucks, in old slang?","clank":"Sound of chains in a haunted house","clash":"Stripes and plaid do this","class":"Period on a timetable","clear":"Crystal ___","cleat":"Soccer shoe","cleft":"___ chin","clerk":"Store counter worker","cling":"___ wrap","clink":"Sound of a toast","cloak":"___ and dagger","clone":"Dolly the sheep, famously","close":"___ call (near miss)","cloud":"Online storage spot?","clout":"Influence","clove":"Garlic segment","clown":"Circus performer with a red nose","clubs":"Suit with clover-like symbols?","cluck":"Sound in a henhouse","coach":"Economy class, on a plane?","coals":"What you might get in your stocking if you're naughty","coast":"Roll downhill without pedalling?","coral":"Reef builder, or pinkish-orange?","cords":"Corduroy pants, informally","corny":"Like a dad joke","couch":"___ potato","cough":"___ drop","could":"\"I wish I ___\"","count":"Dracula's title","coupe":"Two-door car","court":"Where you might serve or be served?","coven":"Gathering of witches","cover":"Song another band records?","covet":"Desire enviously","craft":"Arts and ___s","crane":"Neck-stretching bird?","crank":"Grouch who might start an old car?","crash":"Computer's worst moment?","crass":"Like a rude joke at a dinner party","crate":"Slatted box, or an old jalopy?","crave":"Really want, as chocolate","crawl":"What a baby does before walking","craze":"Fad","crazy":"Like a fox?","creak":"Haunted-house door sound","creed":"Statement of beliefs","creek":"Up the ___ without a paddle","creep":"What traffic does at rush hour","crepe":"Thin French pancake","crept":"How a cat moved toward the bird","crest":"Wave's peak, or a family emblem?","cribs":"Copies answers?","crime":"Partners in ___","crimp":"Pinch the edge of a pie crust","croak":"What a frog says","crock":"Slow-cooker pot","crony":"Pal, often in politics","crook":"Thief","crops":"Cuts short, like a photo?","crown":"Royal headgear","crude":"Unrefined, as oil","cruel":"Like a joke that goes too far","crust":"Pizza's edge, or nerve?","curly":"Like a pig's tail","curry":"___ favour (suck up)","curse":"Hex","curve":"Pitch that's not on the straight and narrow?","daily":"Every 24 hours","dairy":"Milk and cheese section","daisy":"\"Fresh as a ___\"","dance":"Cut a rug","dandy":"Fine and ___","dated":"Like a flip phone, nowadays","dates":"Palm fruit, or calendar items?","dealt":"Handed out, as cards","death":"Bored to ___","debut":"First appearance","decry":"Denounce","deeds":"Good things done","deity":"Zeus or Thor","delay":"Bad news on a departures board","delve":"Dig deep (into)","dense":"Thick, like fog","depot":"Bus station","derby":"Kentucky ___","deter":"Discourage","deuce":"Two in a card deck?","devil":"Speak of the ___","diary":"Book with a lock and secrets","digit":"Ten fingers' worth, or ten numerals'?","dimes":"Coins worth ten cents","diner":"Greasy spoon?","dingo":"Australian wild dog","dingy":"Grimy and drab","dirge":"Tune that's a real downer?","dirty":"Do someone ___","diver":"Pearl hunter?","doing":"What are you ___?","donut":"Ring with a hole in the middle?","dowel":"Wooden peg","downy":"Soft and fluffy, like a chick","drake":"Male duck","drank":"Gulped down","drape":"What you pull shut at night","drawn":"Quick on the ___","dress":"Prom outfit, often","drift":"Snow pile by the road","drill":"Fire practice, or dentist's tool?","drone":"Bee with no stinger?","dross":"Waste","druid":"Ancient Celtic priest","dully":"Without a spark","duvet":"Fluffy bed covering","dwarf":"___ planet (Pluto, now)","early":"Bright and ___","easel":"What holds a canvas in art class","eaves":"Roof overhangs","eerie":"Like a creepy graveyard at night","elate":"Thrill","elder":"Who you should respect, the saying goes","elegy":"Mournful poem","elves":"Workshop staff in December?","erase":"Wipe the whiteboard","erect":"Put up, as a tent","erode":"Wear away, as a coastline","erupt":"What a volcano does","faced":"Stared down, as a fear","facet":"Gem's surface","facts":"Just the ___","faded":"Like old jeans","faint":"What some do at the sight of blood","fairy":"Tooth ___","faith":"Leap of ___","faked":"Pretended, as a sick day","fancy":"How you dress for a wedding","fangs":"Count Dracula's dentures?","farce":"Comedy that's a total joke?","fated":"Meant to be","fatty":"Like bacon","fault":"San Andreas ___","fauna":"Flora's partner","favor":"Do me a ___","feast":"Thanksgiving dinner, e.g.","feint":"Fake move in fencing","femur":"Thigh bone","fence":"Barrier, or seller of stolen goods?","ferry":"Boat that takes cars across","fever":"Spring ___","fewer":"Not as many","fiber":"Bran muffin's selling point","field":"Area of study, or where the ball's caught?","fifth":"___ wheel (extra person)","fight":"Food ___","filed":"Put in a folder","filet":"___ mignon","filly":"Young female horse","fined":"Hit with a penalty","finer":"More refined","fires":"Lets go from a job","first":"Love at ___ sight","fishy":"Like a suspicious story","fixed":"Repaired","flags":"Grows tired?","flair":"Natural talent","flare":"Roadside emergency light","flash":"In a ___ (very quickly)","flask":"Lab bottle?","flier":"Pilot, or an ad handout?","flint":"Stone for sparking a fire","flirt":"Make eyes at","float":"Root beer ___","flock":"Birds of a feather ___ together","flora":"Plant life","floss":"Dentist's daily advice","flour":"Baking aisle staple","fluid":"Liquid","fluke":"A hole-in-one by a beginner, probably","flunk":"Fail a test","flute":"Champagne glass, or woodwind?","foamy":"Like a cappuccino's top","focus":"Out of ___ (blurry)","foist":"Push (on someone)","force":"May the ___ be with you","forge":"Fake a signature?","forgo":"Do without","forte":"Strong suit","forth":"Back and ___","forty":"___ winks","forum":"Online discussion board","foyer":"Entrance hall","frame":"Set up an innocent person?","freed":"Let out of the cage","fresh":"___ out of the oven","fried":"Exhausted, slangily?","frill":"Extra that a budget airline won't include","frisk":"Pat down at security","frock":"Dress","frond":"Fern leaf","front":"Up ___ (in advance)","frost":"Jack ___","froth":"Foam on a latte","froze":"What your laptop did right before you saved","fully":"How you should charge your phone overnight","fumes":"Seethes?","funky":"Like some bass lines","funny":"___ bone","furry":"Like a kitten","games":"Fun and ___","gases":"Neon and argon","gauge":"Fuel ___ (dashboard dial)","gauze":"What the school nurse wraps a scrape with","gavel":"Order maker?","gears":"Cogs in the machine?","gecko":"Lizard that walks on walls","geese":"Birds that fly in a V","genre":"Mystery or romance, for a book","ghost":"Stop answering texts from, nowadays?","ghoul":"Graveyard creature","giant":"Fee-fi-fo-fum speaker","gifts":"Talents?","girth":"Waistline measurement","given":"Taken for granted","giver":"One who always picks up the bill","gland":"Thyroid, for one","glare":"What makes it hard to see your phone outside","glass":"Pane in the window?","glaze":"Doughnut coating","glean":"Gather bit by bit","glide":"Move like a figure skater","glint":"Sparkle in the eye","gloat":"What a sore winner does","glory":"Blaze of ___","glove":"Fits like a ___","glued":"___ to the screen","goose":"Your ___ is cooked","gorge":"Stuff oneself, or a canyon?","gouge":"Overcharge?","gourd":"Decorative autumn squash","grace":"Saving ___","grade":"Report card mark","graft":"Plant splice","grain":"Go against the ___","grand":"Thousand bucks?","grant":"Take for ___ed","grape":"Wine fruit","grasp":"Get a ___ on (understand)","grass":"The ___ is always greener","grate":"Get on someone's nerves?","grave":"Spooky Halloween yard decoration","gravy":"Easy money?","greet":"Say hello to","grimy":"Covered in dirt","grits":"Southern breakfast side","groan":"Response to a terrible pun","grope":"Feel around in the dark","gross":"What kids say about cafeteria leftovers","growl":"What a hungry stomach does","guard":"Crossing ___","guava":"Tropical fruit","guess":"Your ___ is as good as mine","guide":"Tour leader","guild":"Craftsmen's association","guilt":"___ trip","guise":"Outward appearance","gusto":"Hearty enthusiasm","habit":"Nail-biting, for one","hairy":"Like a close call, informally","halve":"What you do to a sandwich to share it","hands":"Ranch workers?","handy":"Comes in ___","hardy":"Tough, like some plants","harsh":"Like a winter in Winnipeg","hated":"Couldn't stand","hater":"Online critic, in slang","haven":"Safe ___","heads":"Coin's face?","heart":"Cross my ___","heath":"Moor","heave":"Big lift","heavy":"Like a backpack full of textbooks","heist":"Bank job in a caper film","hence":"Therefore","hinge":"Joint that opens doors?","hired":"Got the job","hitch":"Snag?","hives":"Bee homes?","holly":"Prickly holiday decoration","honey":"What you stir into tea for a sore throat","honor":"___ roll","horde":"Swarm","horse":"Gym vaulting apparatus?","hotel":"Monopoly building","hours":"Office ___","house":"Full ___ (poker hand)","human":"To err is ___","humid":"Sticky, like August","humor":"Sense of ___","hunky":"___-dory","hurry":"In a ___","husky":"Sled dog breed","inert":"Like noble gases","irons":"Golf clubs, some","jeans":"Pair of blues?","jerky":"Dried beef snack","jewel":"Crown ___","jiffy":"In a ___ (quickly)","juice":"Electricity, slangily?","laced":"Tied, as sneakers","laden":"Loaded down","ladle":"Soup scoop","lance":"Jouster's weapon","lands":"Sticks the landing?","lanes":"Bowling alley rows","lapel":"Where a pin goes on a suit","large":"Size bigger than medium","laser":"Light beam in a pointer","later":"See you ___!","lathe":"Woodshop spinner","latte":"Barista's milky drink","laugh":"What a good joke gets","layer":"Like an onion, an ogre has ___s","leaky":"Like an old faucet","lease":"Apartment contract","leash":"What a dog walker holds","least":"Last but not ___","leave":"Take a hike","leech":"Bloodsucking worm","leery":"Wary","legal":"___ eagle","lemon":"Car that's always in the shop?","level":"Carpenter's tool, or game stage?","lever":"It gives a little push?","liked":"Clicked the thumbs-up on","liken":"Compare","limbs":"Branches?","limit":"Sky's the ___","lined":"Like notebook paper","liner":"Eye makeup, or ocean ship?","lingo":"Teen slang, to a parent","links":"Golf course, or web connections?","lipid":"Fat, to a biologist","lists":"To-do ___","liter":"Pop bottle size","lived":"Resided","liven":"___ up (energize)","liver":"Organ often paired with onions","lives":"A cat has nine","llama":"Woolly Andes animal","loads":"Washer batches?","loamy":"Like rich garden soil","logic":"Spock's strong suit","login":"Password prompt step","loner":"One who sits alone at lunch by choice","loose":"On the ___ (escaped)","lords":"Rules (over)?","loser":"Sore ___","lousy":"How you feel with a cold","lover":"Animal ___","lower":"What you do to the volume when the baby's asleep","lucid":"Clear-headed","lunar":"___ eclipse","lunch":"Out to ___","lunge":"Exercise that works your legs","lurid":"Sensational","macho":"Like someone who won't ask for directions","madly":"___ in love","maize":"Corn","maker":"Manufacturer","mango":"Tropical fruit in a lassi","mangy":"Like a stray dog's coat, maybe","mania":"Beatle___ (1960s craze)","manic":"Frenzied","manly":"Like a lumberjack's beard","manor":"Lord of the ___","maple":"Canada's leaf","mares":"Female horses","marry":"Tie the knot","marsh":"Where cattails grow","masts":"Sailboat poles","match":"Strike it to light a candle","mauve":"Purplish shade on a paint chip","meant":"Intended","meaty":"Substantial, like a good role","melee":"What a hockey scrum can become","mercy":"What a cry of \"Uncle!\" begs for","merge":"Highway lanes do this","merit":"___ badge","merry":"___ Christmas!","messy":"Like a teenager's bedroom","metal":"Heavy ___","meter":"Poetry rhythm, or parking device?","might":"___ makes right","milky":"___ Way","mince":"Chop very finely","mined":"Dug for treasure?","miner":"Gold rush worker","minor":"Under 18, legally","minty":"Like fresh breath","minus":"Plus or ___","mirth":"Merriment","miser":"Scrooge, for one","misty":"Play ___ for Me (Eastwood thriller)","miter":"Bishop's hat","mixed":"___ bag","mixer":"Party for meeting people?","moats":"Castle defences","mocha":"Coffee with chocolate","model":"Runway walker, or a scale replica?","moist":"Like a good chocolate cake","moldy":"Like old bread","money":"Time is ___","month":"May or June","moody":"Prone to sulking","moose":"Bullwinkle, for one","moral":"Story's lesson","morph":"Shape-shift","mossy":"Like a forest floor","motel":"Roadside stop","moths":"Closet invaders?","motor":"Engine","mound":"Pitcher's place?","mount":"Climb on, as a horse","mourn":"What you do at a funeral","mouse":"Clicker on a desk?","moved":"What you were by a tearjerker","mover":"Shaker's partner?","movie":"What you see at the cineplex","mower":"What's loud on Saturday morning in the suburbs","mucky":"Swampy","muddy":"Like boots after a rainy hike","mural":"Painting on a wall","murky":"Like a muddy pond","musky":"Like some colognes","musty":"Like Grandma's attic, smell-wise","nadir":"Lowest point","naive":"Born yesterday, so to speak","naked":"___ eye","named":"Called","nasal":"Like a stuffy voice","nasty":"Like a flu you can't shake","nerve":"Gall?","ninth":"Bottom of the ___ (late inning)","nodes":"Network connection points","noise":"Loud racket","notch":"Belt hole","noted":"Well-known","novel":"Book of fiction","nurse":"Sip slowly, as a drink?","nutty":"Like a fruitcake?","occur":"What an idea might do in the shower","olive":"Martini garnish","onion":"Vegetable that makes you cry","opera":"Soap ___","opine":"Give one's two cents","order":"Ask for, at a restaurant?","pagan":"Pre-Christian","paged":"Called over the intercom","pager":"Doctor's old-school beeper","paint":"Wet ___ (sign warning)","pairs":"Socks come in these","panel":"Quilt square?","pants":"Ants in your ___","paper":"Rock, ___, scissors","parry":"Dodge a question?","parse":"Break down, as a sentence","party":"Political group?","pasta":"Penne or rigatoni","paste":"Glue, or imitation gem?","pasty":"Pale, like a winter complexion","patch":"Pumpkin field?","patio":"Backyard deck spot","patsy":"Fall guy","patty":"Burger disk","pause":"Button on a remote","peace":"___ and quiet","peach":"Sweetheart?","pearl":"Oyster's prize","penne":"Pasta that's good for holding sauce","penny":"One saved is one earned?","perch":"Bird's resting spot","peril":"Grave danger","pesto":"Green sauce on a summer pasta","petal":"Daisy part","petty":"Like an argument over who ate the last cookie","phase":"Moon's changing look","phone":"Ring bearer?","phony":"Like a fake designer bag","piano":"Grand instrument?","piece":"___ of cake","piety":"Devotion","piggy":"Bank with a slot in its back?","pilot":"One who's always up in the air?","pinky":"It's raised while sipping fancy tea","pinto":"___ bean","pivot":"Change direction quickly?","pixel":"Screen dot","pixie":"Short haircut style","place":"There's no ___ like home","plaid":"Pattern on a lumberjack shirt","plait":"Braid, in Britain","plane":"Carpenter's smoother, or a jet?","plant":"Factory?","plate":"Dish, or home base?","plead":"What you do with a parent for a later curfew","plots":"Garden ___","plume":"Feather","plunk":"Drop heavily","plush":"Like a fancy hotel's carpet","poach":"Cook an egg in water","poems":"Haiku and sonnets","point":"Pencil tip?","poise":"Composure","poker":"___ face","polar":"___ bear","ponds":"Duck habitats","porch":"Front ___ swing","posed":"Struck a pose","poser":"Tough question?","posit":"Put forward as fact","posse":"Sheriff's group","pound":"Dog shelter, or 16 ounces?","pouty":"How a toddler looks when told \"no\"","power":"___ nap","prank":"April Fools' joke","prawn":"Big shrimp","preen":"What you do in the mirror before a date","price":"___ tag","pride":"Lion family?","print":"Read the fine ___","prior":"Earlier","privy":"___ to (in on)","prone":"Lying face down","prose":"What a novel is written in","prude":"Prig","prune":"Wrinkly fruit?","pulse":"Lentil, or heartbeat?","pupil":"Student, or part of the eye","puree":"What you make baby food into","purge":"Clean out","purse":"Where you might keep your keys and wallet","putty":"Silly ___","quack":"Duck's call","quake":"Shake, as with fear","qualm":"Second thought","quart":"Two pints","quash":"Put down","quell":"Calm, as a riot","query":"Question","quest":"Knight's mission","queue":"Wait your turn?","quite":"___ a while","rabid":"Like an over-the-top sports fan","radar":"Speed trap tool?","radio":"Car ___","radon":"Radioactive gas","rafts":"River runners' craft","rainy":"Save for a ___ day","raise":"What a good employee hopes for","rally":"Pep ___","ramen":"Student's cheap noodles","ranch":"Salad dressing","range":"Stove?","rapid":"White-water stretch?","raven":"Poe's ominous bird","reach":"Out of ___","react":"Respond","rebut":"Counter, in a debate","reedy":"Thin and high, like some voices","refer":"Send (to)","reign":"Queen's rule","remit":"Send, as payment","rerun":"Summer TV staple","reset":"Button for a fresh start","reuse":"Reduce, ___, recycle","revel":"Make merry","rider":"Bus customer?","rifle":"Rummage (through)","rigid":"Stiff","rigor":"Strictness","rinse":"Lather, ___, repeat","riper":"More ready to eat, as fruit","risen":"Like bread dough","river":"Bank's location?","rivet":"What a great story does to its listeners","roads":"All ___ lead to Rome","roast":"Make fun of?","robot":"R2-D2, for one","rogue":"Scoundrel","roost":"Rule the ___","roped":"Lassoed","ropes":"Learn the ___","rosin":"Violin bow coating","rotor":"Helicopter part","rouge":"Moulin ___","round":"Boxing period?","rouse":"What an alarm does to a sleeper","route":"Paper ___","rover":"Mars explorer","ruins":"Ancient Roman remains","ruled":"Like notebook paper","ruler":"Monarch with twelve inches?","rupee":"Indian currency","rural":"Like life on a farm","rusty":"Out of practice","safer":"Better ___ than sorry","saint":"Patient as a ___","salad":"Caesar, for one?","salve":"Soothing ointment","sandy":"Like a beach towel after a swim","sassy":"Mouthy","satin":"Fabric for a prom dress","sauce":"Secret ___","saucy":"Like a cheeky reply","saute":"Cook quickly in a pan","saved":"Rescued","saver":"Screen ___","scald":"Burn with hot liquid","scale":"Fish skin piece, or weigh-in device?","scalp":"Where shampoo goes","scaly":"Like a snake's skin","scamp":"Rascal","scant":"Barely enough","scare":"What a haunted house is designed to give you","scarf":"What you wrap up in on a cold January morning","scary":"Like a horror film","scene":"Make a ___","scent":"What a bloodhound follows","scold":"What a parent does about a messy room","scone":"Pastry served with clotted cream","scoop":"Ice cream serving","scope":"Range of a project","score":"Twenty?","scorn":"What a cat shows when you offer cheap food","scowl":"Angry look","scrap":"Throw out","sedan":"Car that's not a minivan or SUV","seeds":"What a sunflower is full of","seedy":"Run-down","sense":"Common ___","serve":"Start a tennis point","setup":"Arrangement","seven":"Lucky number","sever":"Cut off","shack":"Run-down hut","shade":"Throw ___ (insult subtly)","shady":"Like a deal made in an alley","shaft":"Mine opening?","shaky":"Like your hands before a big speech","shale":"Layered rock","shall":"\"We ___ overcome\"","shame":"What a ___!","shank":"Part of a leg of lamb","shape":"In tip-top ___","shard":"Broken glass piece","share":"Split the bill?","shark":"Pool hustler?","sharp":"Musical note raised?","shawl":"What Grandma wraps around her shoulders","sheaf":"Bundle of wheat","shear":"Clip a sheep","sheer":"Utter, as luck","sheet":"Sail, or bedding?","shelf":"Off the ___ (store-bought)","shift":"Night ___","shine":"Rise and ___!","shiny":"Like a new penny","ships":"Sends out?","shire":"English county","shirk":"Avoid, as a duty","shirt":"Keep your ___ on!","shoal":"Sandbar","shone":"Glowed","shook":"Trembled","shoot":"Drat!","shore":"Beach","shorn":"Like a sheared sheep","short":"Long story ___","shove":"Push","shown":"Displayed","showy":"Like a peacock's tail","shunt":"Move aside","siege":"Castle attack","sieve":"Pasta strainer","silly":"Like a knock-knock joke","since":"Ever ___","singe":"Scorch","siren":"Mermaid, or ambulance sound?","sitar":"Ravi Shankar's instrument","sixth":"___ sense","sixty":"Minutes in an hour","skate":"Fish, or glide on ice?","skier":"One on the slopes at Mont Tremblant","skirt":"Avoid, as an issue","slack":"Cut some ___","slant":"Italic's lean","slash":"Cut prices?","slate":"Ballot of candidates?","sleet":"What makes your morning drive slippery","slice":"Bad golf shot?","slick":"Oil ___","slide":"Playground fixture","slime":"Gooey stuff kids love","slimy":"Like a slug","slink":"Sneak away guiltily","slope":"Bunny ___","slunk":"Crept away","slush":"What snow turns into in March","smile":"What you do for the class photo","smith":"Black or gold follower?","snare":"Drum type, or a trap","snarl":"What an angry dog does","sneak":"___ peek","sneer":"What a villain wears on their face","snide":"Sarcastic","snore":"Noisy sleeper's sound","snout":"What a pig roots around with","soapy":"Like hands after washing up","sober":"Like the designated driver","solar":"___ panel","sonar":"Submarine sensor","sooty":"Like a chimney sweep","sorry":"Better safe than ___","sound":"Safe and ___","south":"Way down ___","space":"What you need in an argument","spade":"Garden digger","spank":"Swat","spare":"Bowling score?","spasm":"Twitch","speak":"What a dog does on command","spear":"What you use to catch a fish by hand","speed":"___ limit","spell":"Cast a ___","spent":"How you feel after a marathon","spied":"Saw, slyly","spiel":"What a salesperson gives at your door","spine":"Book's back?","spiny":"Like a cactus","spire":"Church steeple","spoil":"Too many cooks ___ the broth","spoke":"Talked, or wheel part?","spore":"Fungus seed","spout":"Teapot part","spurt":"Growth ___","staff":"Musical lines?","stage":"All the world's a ___","stair":"What a toddler climbs one at a time","stale":"Like week-old bread","stalk":"Celery piece","stand":"Lemonade ___","stank":"Smelled awful","stare":"It's rude to ___","stark":"Bare and bleak","start":"Get a head ___","stash":"Where Halloween candy is hidden from siblings","state":"Ohio or Utah","steak":"T-bone, for one","steal":"Base runner's move","steed":"Knight's horse","steel":"Nerves of ___","steep":"Hard to climb, as a hill","steer":"Guide a car","stick":"Hockey ___","stiff":"Bored ___","stilt":"Circus walker's pole","stink":"Make a ___ (complain loudly)","stint":"Period of work","stock":"Soup base, or shares?","stoke":"Feed, as a fire","stone":"Rolling ___","stony":"Like a cold, blank face","stood":"Was upright","stork":"Bird that \"delivers\" babies","storm":"Thunder and lightning","story":"Building floor?","strip":"Comic ___","study":"Hit the books","stunk":"Smelled bad","stunt":"Daredevil feat","suave":"Smooth and charming","sugar":"Spoonful of ___","suite":"Musical work, or hotel room?","sunny":"___ side up","surer":"More certain","surge":"Power ___","surly":"Grumpy","swamp":"Overwhelm?","swans":"Graceful lake birds","swarm":"Bee crowd","swath":"Wide strip","swear":"Take an oath","sweat":"No ___! (easy)","sweep":"Use a broom","sweet":"Home ___ home","swift":"Fleet-footed","swill":"Pig slop","swirl":"Soft-serve twist","swish":"Nothing-but-net sound","swore":"Promised on a stack of Bibles","table":"Set the ___","tacit":"Implied but unspoken","taint":"Contaminate","taken":"\"Is this seat ___?\"","tales":"Tall ___","talon":"Eagle's claw","tamer":"Lion ___","tangy":"Zesty","taper":"Narrow gradually","tapir":"Snouted jungle mammal","tardy":"Late for class","taste":"It can be \"acquired\"","tasty":"Delicious","taunt":"What fans do to the visiting team","teach":"Instruct","tears":"Rips?","teary":"Misty-eyed","tease":"What big siblings do to little ones","tenet":"Principle","tenor":"Pavarotti's range","tenth":"Last place in a top 10","tepid":"Like coffee that's sat out too long","terse":"Brief","testy":"How you feel before your morning coffee","thank":"___ you note","theft":"Stealing","theme":"Song from a TV show's opening","there":"Are we ___ yet?","thief":"Robber","thigh":"Leg part above the knee","thing":"The real ___","think":"___ outside the box","third":"___ time's a charm","thorn":"A ___ in one's side","those":"Not these","three":"Strikes for an out","tidal":"___ wave","tiger":"Striped big cat","tight":"Sit ___ (wait patiently)","tiled":"Like a bathroom floor","timer":"Kitchen countdown device","timid":"Like a new kid on the first day","tired":"Sick and ___","titan":"Giant of industry","title":"Book's name","toast":"Bread, or a raise of the glass?","token":"Arcade coin","tones":"Skin ___","tongs":"Barbecue grabbers","tonic":"Gin's partner","torch":"Flashlight, in Britain?","torso":"Trunk in a sculpture gallery?","total":"What the cashier tells you at checkout","towel":"Throw in the ___","tower":"Rook in chess?","trace":"Copy through thin paper","track":"Song on an album?","tract":"Plot of land","trade":"Jack of all ___s","trail":"Lag behind?","train":"Coach, as an athlete?","trait":"Characteristic","trash":"One person's ___ is another's treasure","treat":"Trick or ___","trend":"What goes viral on social media","trick":"Magician's act","tried":"___ and true","trite":"Like \"It was a dark and stormy night\"","troll":"One who starts arguments in the comments","trope":"Clichéd plot device","trout":"Freshwater fish","trove":"Treasure ___","truce":"What siblings call after a pillow fight","truck":"Pickup, e.g.","truss":"Tie up, as a turkey","trust":"___ fall","truth":"Nothing but the ___","tuber":"Potato?","tulip":"Ottawa's springtime flower","tunic":"Ancient Roman garment","tutor":"After-school helper","tweak":"Small adjustment","tweet":"What a bird or an app user does","twice":"Once, then again","twirl":"Spin like a ballerina","twist":"Lemon ___","urged":"Pushed","utter":"Not ___ a word","valet":"Who parks your car at a fancy restaurant","vault":"Bank's safe","verge":"Brink","verse":"Song section","video":"Music ___","vigil":"Candlelight ___","viper":"Venomous snake","visit":"Drop in on","visor":"What a tennis player wears to block the sun","vivid":"Bright and intense","voice":"Inside ___","wafer":"Thin cookie","wages":"Pay","wagon":"Covered ___","waist":"Where you tie an apron","waive":"Give up, as a right","warty":"Like a toad","waste":"Haste makes ___","watch":"Look after?","water":"Irrigate?","waver":"Hesitate","weary":"How you feel at the end of exam week","weave":"Basket-maker's task","weedy":"Like an untended garden","weird":"Strange","wells":"Wishing ___","whack":"Out of ___","whale":"Orca, for one","wharf":"Pier","which":"___ way did they go?","whine":"Complain in a high voice","whirl":"Give it a ___ (try it)","whisk":"What you beat eggs with","white":"Snow ___","whole":"___ nine yards","whose":"\"___ line is it anyway?\"","widen":"What a smile does when you see a friend","wider":"Broader","width":"Breadth","wince":"Flinch","windy":"The ___ City (Chicago)","wings":"Theatre sides?","wiper":"Windshield ___","wired":"Jittery from caffeine","wiser":"Older and ___","witch":"One with a cauldron","witty":"Like a great comeback","women":"Little ___","woody":"Like a forest","woozy":"How you feel after spinning around","wordy":"Long-winded","works":"Gums up the ___","world":"Globe?","worry":"Don't ___, be happy","worst":"___-case scenario","worth":"A picture is ___ a thousand words","wound":"Injury","woven":"Like a basket","wrath":"Fury","wrest":"Wrench away","wrist":"Where you wear a watch or fitness band","wrong":"Not right","wrote":"Penned","wrung":"Twisted, as a wet towel"};
+const GRIDS=[
+"bleed dirge elves lunge patty piece gifts birds cater soapy ruler floss naked bribe tidal cameo|biker daisy elder limbs plead puree gavel bingo cited siege rafts force nutty blade tales crops",
+"piggy pilot dirty lanes caste testy latte tears nerve roads point beads flair tones algae lover|plane ponds digit lives cigar tales large tenor nasty reset petty boats forte teary alive loads",
+"piggy pilot dirty fancy caste tears latte tried nerve tamer point faced flair gases algae loner|plane poser digit fined cigar tales large tenor nasty tract petty fairy forte games alive laced",
+"roads loads blond adobe board abuse meant alone juice crazy glass aroma brute crate teary forge|reuse loamy boats aorta blare adage moody abode jeans clubs guard arose blind crane tract froze",
+"cough posit forte mixer boots fires fried petty fumes blare sandy aorta girth bushy large cache|cards paste forty mocha bough fishy forge pixie froth beret suite alter games boats lined curry",
+"abode baker apart liver slash beret blush lunar brute siren clone favor prose cater fluke water|alone baton abuse later spoke biker blade lever blare surer crust finer plush carat froth waver",
+"elves beads bored gorge mined minty token baste timer farce lives cargo aided works glued facts|elder barge blues gecko moved moats tired birds tones fangs liked caste aimed warty given force",
+"crepe musky plead birth argon moose cloak worth arena saucy blunt hardy glint silly shirt bolts|china moldy print bully alert misty crept works algae sooty brood harsh glean saute slunk birch",
+"mined cough bowed month mound sixty plane diary gravy serve blade daisy bully crash sober pesto|moldy cease bible mossy money south power dingo glued sixth brand death bland carry suave privy",
+"timer tacit cider posit argon marsh onion beach armed month peril birch lipid circa sever moths|tepid torch civil patch aimed mocha order basis anger merit prior boast lemon cinch siren mirth",
+"beads baker clone fires forty limbs musty waist baste trash purge crust rinse brand diary tried|binge brash cease faint flare liked moody wired burns tamer paste cribs rusty brass dirty trust",
+"cameo faith wings cause lands forge lined party donut husky boost pants bless witty cribs parry|crest fatty waist carts limbs fairy lanes pouty dingo harsh bonds purge bones waste cloud pinky",
+"shirt poser torso games purge nutty curve fifth boost lance flare rinse ghost messy phony boots|short posse those goose point nasty curry fumes burst liter forgo rafts glove minty phase bench",
+"crane might tenth liter waste tones carve meter torch tamer fence lined sandy diner diary lives|cinch miner trade lived weary tiger canny moths taste tenet forth later serve dimes dance liner",
+"brood blunt elves clone cause flare flask alarm grant stood beast shone track crave clear broke|blast brand erect clove cloak fluke favor alone glued slant brass stare tease chore crank broom",
+"cited argon bagel onion parry armed coach peril bench lipid patch saver fatty rider warty cider|catch aided birth order patty anger cagey prior bored lemon pearl siren fancy rapid watch civil",
+"glint rapid brass fiber trade laced cease raven force finer laugh rivet pause filed saute lucid|gauge ruler blush facet trite lipid crane rabid feast faced loads river parse fined sauce liven",
+"girth aimed mossy bugle weave faith trite phase truss crave pouty grits rafts blues pinky acted|gifts acute minty bites works fumes testy paged trash child privy grate route brash pause alive",
+"swear donut sneak moose speak spoke sleet shade creed grimy creep drill cheer briar steer carat|steed daily sweep moral sneer sonar spear spout clear ghost creak drake creek bride sheet crime",
+"broke power occur motor sugar beset model might raven vigil rigor timid dated tired badly lever|baton peril order moved scold bowed mucky meter rogue visor radar tiger diver tight bagel limit",
+"patch beast pants phone liner poise wider barge novel forth nadir hitch wiper dance rupee least|pupil bench paper peach later phase wince boost ninth faint nodes horse waver dirge rider latte",
+"purse fluke saint faced pause merit wrest guard phone plunk chose poach trite close foist bravo|poise frock suite flash parse mauve waist gecko prune puree chest plaid those court front bland",
+"carts flair posse began guard widen gland devil glint coals glory whisk brute crony forgo flirt|court floss party blink gorge weary gusto digit glass cedar glare woven blind chain frond frill",
+"loamy rivet prone diver grope liner atone level slice titan space gases sense waver pasta named|lance raven posse dimes grate liver aroma lived stony tenet slope giver spine water peace nasal",
+"butte gavel sunny diner nerve given toast mower brash nodes grace lists elegy wafer berth liter|beech gifts surge dates nutty giver tenth miner borne novel gravy lower erase widen blast laser",
+"rabid bagel mount humid slant saver flier cedar beset dated fever fiber river surer liked total|rivet bored maker hater sober sugar fluid camel bland devil feint faded reset sitar liver tuber",
+"creek carve penne voice laugh wrist plate plaid stink shale smile crest shady tired whirl fully|chalk curse pride valet leery world panel privy slunk slice stage chase smith trait whine field",
+"smith cargo sooty mirth prune waste boils beast shape peace shire heads whole tried swish three|swore chide smile mares poise wired broth barge south pesto shiny heath whale tease ships tract",
+"carve least suave rouse crass beams crude roads bones cheer holly sedan peace donut mouse nurse|coals lunar saucy rerun curse boast crave reuse brave coast house shame ponds deeds melee nodes",
+"crude masts fancy pulse gourd goose beret brace doing gravy spine elate slime pesto flags lists|cling misty frame paste gauge gusto bonds bolts deuce gross sorry erase spied place flint leave",
+"musty lucid hands bases lands mixed parry vivid sound fires lower hunky honor lingo dimes fight|mined links humor buggy laser macho pants visit sandy fixed lords hives hours lurid downy fined",
+"novel bases revel buggy leery manly stint carry shone furry wrist cards carol muddy tuber hunky|nurse buddy robot bands level musky sever cagey steel fangs whirl curly crony marry taint hurry",
+"fairy adage shire awake waive stock halve spank deuce slice dance plate mirth clubs saucy scone|farce acute saute adobe which swans hairy stage dairy spoke delve place mauve clink since slack",
+"tacit stock scone slunk opine clack story cheat start sheer anger creep sneer cheek awful steak|tweet steer safer steep occur cloak spoil cluck stint shank atone check snare creak angry sheet",
+"glare drake ghoul fence cheat hinge curly lingo quite waive rusty reach gears brush trope beets|grate deuce glory fresh chaps heath chore links queue wince rural range guilt beige testy bravo",
+"shady valet crust funny truss roast coast blind leash saint flute druid grade poser twice bites|swath visit chide fated trace ruler crude bones lousy slant feast daisy glass print trust bound",
+"whale river spade mares scarf guilt shaft skirt spine sound stilt bound stork cruel shiny boxer|whole round shirt mixed spank gavel scaly surer shade skier spare boils stiff court stint brunt",
+"lover grimy level plate satin bride stair feast urged drone tower gouge lever lords finer mouse|lived gorge loner prude sever bliss saver frame utter deity trail grade login loose fewer mount",
+"covet onion miter salad canoe pager feint taper troll power prawn rebut pearl focus druid scorn|crawl occur mourn snout civil pairs fated talon tenet pagan prior roped prone fewer dealt sober",
+"steak sunny stock quite sharp farce slime taunt chalk prose scant there scalp shaky spiel chant|spank share stilt quake steep funny shoal taint clack party shirk truce scamp shone scale chest",
+"salad shame sorry stare hours scale morph shark guise stork chart snare stony stilt swill sharp|swore shirk saint shale holly start moral scamp gourd share curry stale ships snore stash stark",
+"sauce scale trade snare toast staff print stalk grasp shear alert cheap prank spell which spare|sharp spear taint scalp truck snarl poach stale grade stare arise chafe plant shelf wrest speak",
+"valet bowed rainy movie skate moats scare clams sense preen mercy coral guild pager polar meter|voice began rally motel salad mower skier cover scant plaid meaty crate genre poems purse mares",
+"roast speak crops opera chest spent crest slink curly chase guild crate bully gland gauze flier|rally slate could opine crazy speed chose spear crept clerk guess china burst grant guilt flask",
+"buddy cling teary brine shawl chide score woozy ships drake swamp erase train champ delay shame|beams chase tulip blame sedan crimp shady whine scary doing showy erode twirl craze drape shaky",
+"tower covet lower lemon motor favor dates cider woven pager rover riper maker taper easel panel|taken caper loser loner mower fever dowel camel water pivot rotor radon mover tiger eaves paper",
+"frond links broad taste trend bushy chair hater armed manor giver boned tidal hives daily moldy|faded lover briar tiled troll bands crony husky ahead masts grand bathe timid honey diver minor",
+"total rouse title bossy meant reign phony money shift paste safer tired finer roped jewel funny|tenet rupee tower boned miter round petal messy shall poise shone tangy faint risen jiffy forty",
+"gross stark trust stink pause space crest shale tulip shark quash which plate whisk prune stale|grasp stick truth stash prone stalk cause spire truss shank quest whack pulse whale plait shire",
+"broad shawl acted chalk sitar crony tiled print carry thief suite there setup swarm wagon scorn|batty scarf argue chore scoop charm titan prawn cited troll salad think surer shiny weird sweet",
+"curve movie halve laugh heave erect dress diner birds sever sandy buyer parry dates horde lived|cords miter hurry lover hardy eaves delve druid brave siege sieve bench parse duvet hands layer",
+"canny visor windy moved nurse laden sauce filed house civil lease tapir death rigor testy liner|cease vigil waste minor ninth loser sunny favor hardy cider lousy tiled deuce raven tease lipid",
+"cover bough miner bless limit class diary erode thorn clash cheer fence seven beans lover derby|coven beach mover borne liven clubs diner elegy timer crash chair floss short beads leery dense",
+"cloud stair opera urged suave token quake later guide based glide diver alive raven shire satin|chide saved olive utter spore train queue login guard baker guava dated alike risen slide saver",
+"soapy flags slate ponds gravy burst dealt loose melee llama leech flunk brute blunt gauze pause|sauce fauna south plunk glaze boast drape lunge meaty lords leave floss belly blast greet plume",
+"piece poker dingy haven party towel dealt nodes melee ladle muddy loads dairy mourn crate cruel|pride prude diary hours piety taken dance novel merge lower meaty laden dully model cadet coals",
+"spell awake scaly since shirt guava wrong heart flint prose glued clash greet foist whine briny|sheet arise spied swish scent giant whale hunky frill peace glory crave glint flora wrung boast",
+"bible pairs lousy slate rainy blind forth front notch glass carts crime beret beets pivot house|birth poems lives saute robot bliss fault flare noise grits corny clone batty brand perch heist",
+"wafer humor tweet tutor alert hater stiff boned shard risen share later swill lived debut cabin|weird haven table tuber awful humid sleet baton steer rotor shirt liner shaft laser dwarf cited",
+"worth carol least tunic verse movie daisy hinge mound count manly tones parse revel cough polar|world covet lousy tales verge mural death honor marsh civil moist tonic pause rouge canny penne",
+"downy child roads grant deeds phase merry slime saint grade canon whirl pupil snout beset shone|depot chore rosin ghoul dowel print meant shale seedy gland cards wrist pairs shame bunny snide",
+"twice check tenth crank deuce doing house clink roost slice coral beast leery burns trite quash|treat curse twirl chant deity dress hence coach route slink couch blink loose being terse quack",
+"close froze erase track grand truck chore crock chant tract shore flare slate chive chaps slope|chart flirt elate trove grope trope crass craze chase truce shone frock shard clack clone shack",
+"beige speed ranch stink farce sleet motel fresh filly those weedy chart muddy gland query sheer|buddy share reedy spent fairy steed mangy flier force trend witch cheek melee ghost quell slash",
+"angry facet saint moist phone flask stunk alone short boast stark briny ahead pairs sleet rerun|alert feint sneak marry paged focus shirt alien stony blast shunt boost atone prank shark raise",
+"bouts juice board flash swans frost seeds grant grade alias teach crony heath plant broth genre|brace jeans booth funny south flirt swath grace gears arose trend clash heads print beads gloat",
+"champ wings poems fined shape hired twirl biker shown finer showy lived crony maple grope siege|crown wiper phony field soapy hinge theme binge swamp fires ships liked chore mined growl saver",
+"clams skirt cease short plead shift bugle clank glare frond acorn crane scowl flute shore board|chore sound clown skate pearl shire blame chord guess flirt algae craft scald front score blank",
+"surge berth mauve shape loose torch glove month crane mince privy singe grade nurse budge lanes|suave barge muddy sense large three gouge moats clove morph prose since grave ninth brine lunch",
+"reach fully mercy birds pinto sooty basin wound radar worry tamer board rupee curly hitch guild|riper furry meter build peace silly birch world ranch woody tasty bouts radio corny human guard",
+"shoal scold preen slunk third count spoil coals scaly brush slime daisy print flare flour bland|slimy slash phone scary trout clone shear could spiel bound scorn drank plaid fault frill bliss",
+"nasal apart liter scone viper swirl taken start liver spasm basin snore wider shade radon glare|nadir alarm laden spade visor scare titan swore lapel stint biker spare waver snarl risen ghost",
+"stood named shore fumes share hotel shaft waver snarl fixed shelf lived cleft poker apart radon|spell naked staff faded short humor shoot women shard fated snare lives chafe pixel alert rover",
+"badly brunt cause waist nasty trace verse boast mossy crony fault thing solar taint merit prune|belly briny carat wrung nadir taunt vault brine messy coast forte tract sassy those mouse paint",
+"hairy range phone laugh stone porch shove batty plate badge arise minus burst wages sorry month|horse rogue parse lanes shirt pants story bough phony barge alone match brave width suite mangy",
+"boxer spout pilot sober pagan rerun tired remit raven beast canoe freed horse greet basis chest|baron sheet posse speed pixie roost tales rebut rigor beret carat femur haven grain boned crest",
+"peach woozy fence brake watch grass large chide cause surly foist gifts borne bites naive rinse|parse witty feint bones weave gross lance craze catch shaky farce guise bough birds noise rifle",
+"fifth sixth fancy wince witty manor masts panel carat radar point cited flier refer alley mares|flint safer filet wired wafer mixer minty pants catch ranch pasty canoe forty rider alias metal",
+"sixty steel rifle sheer salve chief react speak briny steal brace shelf plush swift pants twist|saucy swill rinse stiff sixth chest rafts sheet belly spiel brave steer price sheaf plant tweak",
+"fight slack rogue circa lingo pound tongs flint diner chafe hated crate manic bravo digit clone|finer slate rigid clove logic piano tight force donut cluck hinge china mango brand dates craft",
+"talon drill siren drawn saver wharf camel crook habit chose roost slant spiny aloft swill frisk|twist drone saint drift silly wrist carol chalk haven crawl ramen shorn sober aloof spoil flask",
+"bathe crimp cache blame patty scary marry swans loads scope fires shove dandy price torso champ|bones chive cards brace patsy slime macho scamp lathe swamp forte scare diary phony tardy crops",
+"penny alter moody scrap stunt aegis storm burnt shirk stand plant sweat flair speed array sheet|prank ahead merit sleet sonar acted stony beret study sugar phony strip flirt swans alarm spent",
+"blond glean fluid creak caper flock tenor crane timid glare front stage ahead slush clout boost|blend gouge float close cloud fresh taunt cleat tepid groan fined slack armor stank choir blare",
+"chain lurid armor quart tiled flash lanes poach tired beech moved lease bleak leaky erect beard|creed leash ahead quake track furry limit plaid talon board miner least bored leech elves beach",
+"rural arena query chick chime three chant sieve worst chose forum cribs bible trope feast adore|rebut adobe qualm crops curse there cheat shine whirl circa foamy cheek borne trove first arise",
+"broom bribe chord blush stalk block slick chant ahead weird cheek plead creak sneak brood irons|breed bread croak broad shook blink stood clubs alarm whose child peach check slink break inert",
+"honey vivid ruler viper legal hater mania tower curve novel leave patio pulse wages gauge wider|halve vigil rouse video lunge hives melee tapir cagey noted lunar power peril waver guava water",
+"trail trait elves three posse seeds maize erupt elate graft brace cheek crust check crane twice|truce tweet erase trick plant shack movie eerie easel greet bliss crude craze chaps crate theft",
+"mixer clams posed brine baker wrist liken guess basis reuse fight gross motor trash lover deity|moths cease pivot bliss boxer wrath laser grimy biker ruins faked geese miser trust login dross",
+"whisk rapid thank lipid chase weary privy trite crazy beets broth wiser gorge paper waive posed|warty ropes thigh laser chive wiper phase tepid crank braid brisk weird grave piety woozy paste",
+"spout devil stone dimes ships lists glass taste grasp early glued madly creek cairn twirl laced|sweep daily spied decry stork liven ghoul timid glint easel grape masts class carts truss ladle",
+"hitch eaves bunch foyer batch ramen farce lined petty diver pairs faded chide rider warty alter|hairy elder birds fated butte rover fancy layer patch dimes perch finer catch raven white aided",
+"glean opine score stoke slick state farce swore coupe aroma froze whirl truce sleet taint spine|gauze opera slice spiel scene stint float stone cairn awake force wrote truck shore trope slime",
+"gecko scant mangy spurt furry slunk hairy pound carts chant deter staff fumes stark patty shank|games shaft meter scarf facts spank hunky plunk cargo court dairy shunt ferry stank putty stand",
+"manly genre balmy heath leaky petty wordy tardy furry links mares marry hands heave ponds jeans|money gears bands heavy lands penne wells tears foamy latte murky mirth hardy handy parry jerky",
+"juice dowel plant meter arose fated gravy honey plots milky brine lunar tease ruler delve fever|jeans delay pulse mover alive fewer grace hater prone motel blast liner trove ruled deity funky"
+];
+for(const g of GRIDS){const [a,b]=g.split('|').map(x=>x.split(' '));PUZZLES.push({cw:a.map(w=>[w,CL[w]]),ccw:b.map(w=>[w,CL[w]])});}
+
+const N=16,R=5,SA=360/N;
+const B=[300,252,208,168,132,100];          // ring boundaries, outer to inner
+const RC=[276,230,188,150,116];             // ring centre radii
+const FS=[27,24,21,18,15];                  // letter sizes per ring
+const mod=(a,n)=>((a%n)+n)%n;
+
+// Build solution grids and verify every intersection before play.
+const SOL=PUZZLES.map((P,pi)=>{
+  const g=Array.from({length:R},()=>Array(N).fill(null));
+  for(let s=0;s<N;s++)for(let r=0;r<R;r++){
+    for(const [c,ch] of [[mod(s+r,N),P.cw[s][0][r]],[mod(s-r,N),P.ccw[s][0][r]]]){
+      if(g[r][c]&&g[r][c]!==ch.toUpperCase())throw new Error(`Puzzle ${pi+1} conflict at ring ${r+1}, sector ${c+1}`);
+      g[r][c]=ch.toUpperCase();
+    }
+  }
+  for(let s=0;s<N;s++)for(let r=0;r<R;r++){
+    if(P.cw[s][0][r].toUpperCase()!==g[r][mod(s+r,N)]||P.ccw[s][0][r].toUpperCase()!==g[r][mod(s-r,N)])throw new Error('verify failed');
+  }
+  return g;
+});
+
+const KEY='flowerpower-v1';
+let store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){store={}}
+const blank=()=>({e:Array.from({length:R},()=>Array(N).fill('')),rev:[],t:0,won:false,notes:{}});
+let pz=store.pz|0; if(pz>=PUZZLES.length)pz=0;
+const states=PUZZLES.map((_,i)=>{const s=store['p'+i];return s&&s.e&&s.e.length===R?Object.assign(blank(),s,{notes:s.notes||{}}):blank()});
+let st=states[pz];
+let act={s:0,d:1},cur=0;     // d=1 clockwise, d=-1 counter-clockwise
+let bad=new Set();
+const save=()=>{try{const o={pz};states.forEach((s,i)=>o['p'+i]=s);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
+
+const cellOf=(s,d,r)=>[r,mod(s+d*r,N)];
+const ang=c=>(-90+c*SA)*Math.PI/180;
+const pt=(rad,c)=>[rad*Math.cos(ang(c)),rad*Math.sin(ang(c))];
+const f=n=>n.toFixed(2);
+
+// ---- Draw SVG ----
+const svg=document.getElementById('flower');
+function wedge(r0,r1,c,half){
+  const [ax,ay]=pt(r0,c-half),[bx,by]=pt(r0,c+half),[cx,cy]=pt(r1,c+half),[dx,dy]=pt(r1,c-half);
+  return `M${f(ax)} ${f(ay)}A${r0} ${r0} 0 0 1 ${f(bx)} ${f(by)}L${f(cx)} ${f(cy)}A${r1} ${r1} 0 0 0 ${f(dx)} ${f(dy)}Z`;
+}
+function radAt(t){
+  if(t<=0)return RC[0]+(-t/0.35)*(B[0]-RC[0])*0.85;
+  if(t>=4)return RC[4]-((t-4)/0.35)*14;
+  const i=Math.floor(t);return RC[i]+(RC[i+1]-RC[i])*(t-i);
+}
+function spiral(s,d,ext){
+  const pts=[],t0=ext?-0.35:0,t1=ext?4.35:4,n=Math.round((t1-t0)/0.1);
+  for(let k=0;k<=n;k++){const t=t0+(t1-t0)*k/n,p=pt(radAt(t),s+d*t);pts.push(f(p[0])+' '+f(p[1]));}
+  return 'M'+pts.join('L');
+}
+let h='';
+// rim petals with numbers
+for(let c=0;c<N;c++){
+  const a0=c-0.48,a1=c+0.48,[x0,y0]=pt(B[0],a0),[x1,y1]=pt(B[0],a1),[qx,qy]=pt(372,c);
+  h+=`<path class="petal" data-p="${c}" d="M${f(x0)} ${f(y0)}Q${f(qx)} ${f(qy)} ${f(x1)} ${f(y1)}Z"/>`;
+  const [tx,ty]=pt(322,c);h+=`<text class="pn" x="${f(tx)}" y="${f(ty)}">${c+1}</text>`;
+}
+for(let r=0;r<R;r++)for(let c=0;c<N;c++)h+=`<path class="cell" id="c${r}-${c}" data-r="${r}" data-c="${c}" d="${wedge(B[r],B[r+1],c,0.5)}"/>`;
+h+=`<g>`;for(let s=0;s<N;s++)for(const d of [1,-1])h+=`<path class="guide" d="${spiral(s,d,false)}"/>`;h+=`</g>`;
+h+=`<path class="trace" id="trace" d=""/>`;
+for(let r=0;r<R;r++)for(let c=0;c<N;c++){const [x,y]=pt(RC[r],c);h+=`<text class="ltr" id="t${r}-${c}" x="${f(x)}" y="${f(y)}" font-size="${FS[r]}"></text>`;}
+h+=`<circle class="hub" r="${B[5]}"/>`;
+for(let k=0;k<8;k++){const a=k*45*Math.PI/180;h+=`<ellipse cx="${f(52*Math.cos(a))}" cy="${f(52*Math.sin(a))}" rx="30" ry="13" transform="rotate(${k*45} ${f(52*Math.cos(a))} ${f(52*Math.sin(a))})" fill="var(--paper)" stroke="var(--line)" stroke-width="1"/>`;}
+h+=`<circle r="26" fill="var(--paper)" stroke="var(--line)" stroke-width="1.4"/><text class="hubt" id="hubDir" y="0">CW</text>`;
+svg.innerHTML=h;
+
+// ---- Clue lists ----
+const cwList=document.getElementById('cwList'),ccwList=document.getElementById('ccwList');
+function renderClues(){
+  const P=PUZZLES[pz];
+  cwList.innerHTML=P.cw.map((w,s)=>`<li tabindex="0" data-s="${s}" data-d="1"><b>${s+1}</b><div class="cb"><span>${w[1]}</span><em class="nt"></em></div></li>`).join('');
+  ccwList.innerHTML=P.ccw.map((w,s)=>`<li tabindex="0" data-s="${s}" data-d="-1"><b>${s+1}</b><div class="cb"><span>${w[1]}</span><em class="nt"></em></div></li>`).join('');
+}
+
+// ---- Render state ----
+const $=id=>document.getElementById(id);
+function render(){
+  const path=new Set(),P=PUZZLES[pz];
+  for(let r=0;r<R;r++)path.add(cellOf(act.s,act.d,r).join('-'));
+  const [cr,cc]=cellOf(act.s,act.d,cur);
+  const crossS=mod(cc+act.d*cr,N);               // the other word through the cursor cell
+  const crossPath=new Set();for(let r=0;r<R;r++)crossPath.add(cellOf(crossS,-act.d,r).join('-'));
+  const uns=new Set();for(const [key,n] of Object.entries(st.notes||{}))if(n.u){const [dd,ss]=key.split(':');for(let r=0;r<R;r++)uns.add(cellOf(+ss,+dd,r).join('-'))}
+  for(let r=0;r<R;r++)for(let c=0;c<N;c++){
+    const k=r+'-'+c,el=$('c'+k),t=$('t'+k);
+    el.setAttribute('class','cell'+(crossPath.has(k)?' cross':'')+(path.has(k)?' sel':'')+(bad.has(k)?' bad':'')+(r===cr&&c===cc?' cur':''));
+    t.textContent=st.e[r][c];
+    t.setAttribute('class','ltr'+(bad.has(k)?' bad':'')+(st.rev.includes(k)?' rev':'')+(uns.has(k)&&!st.rev.includes(k)&&!st.won?' uns':''));
+  }
+  svg.querySelectorAll('.petal').forEach(p=>p.classList.toggle('on',+p.dataset.p===act.s));
+  $('trace').setAttribute('d',spiral(act.s,act.d,true));
+  $('hubDir').textContent=act.d>0?'CW':'CCW';
+  $('dirBtn').textContent=act.d>0?'CW ↻':'CCW ↺';
+  $('bNum').textContent=act.s+1;
+  $('bTxt').textContent=(act.d>0?P.cw:P.ccw)[act.s][1];
+  const an=noteOf(act.s,act.d);$('bNote').textContent=an?an.t:'';
+  for(const li of document.querySelectorAll('.col li')){
+    const s=+li.dataset.s,d=+li.dataset.d;
+    let full=true;for(let r=0;r<R;r++){const [a,b]=cellOf(s,d,r);if(!st.e[a][b])full=false}
+    li.classList.toggle('on',s===act.s&&d===act.d);
+    li.classList.toggle('cross',s===crossS&&d===-act.d);
+    li.classList.toggle('done',full);
+    const n=noteOf(s,d);li.querySelector('.nt').textContent=n?n.t:'';li.classList.toggle('uns',!!(n&&n.u));
+  }
+  $('pzName').textContent=`of ${PUZZLES.length}`;fillPicker();
+}
+function scrollClue(){const li=document.querySelector('.col li.on');if(li){const ol=li.parentElement;const top=li.offsetTop-ol.offsetTop;if(top<ol.scrollTop||top>ol.scrollTop+ol.clientHeight-li.offsetHeight)ol.scrollTop=top-ol.clientHeight/3}}
+function select(s,d,r){act={s:mod(s,N),d};cur=r||0;render();scrollClue();}
+function firstEmpty(s,d){for(let r=0;r<R;r++){const [a,b]=cellOf(s,d,r);if(!st.e[a][b])return r}return 0}
+
+// ---- Undo ----
+const hist=PUZZLES.map(()=>[]);
+function snap(){hist[pz].push(JSON.stringify({e:st.e,rev:st.rev,won:st.won,notes:st.notes,act,cur}));if(hist[pz].length>300)hist[pz].shift();updUndo()}
+function updUndo(){$('undoBtn').disabled=!hist[pz].length}
+function undo(){
+  const h=hist[pz].pop();if(!h)return;const o=JSON.parse(h);
+  st.e=o.e;st.rev=o.rev;st.notes=o.notes||{};if(st.won&&!o.won){st.won=false;rainGen++;svg.classList.remove('solved','bloom');hideWin()}
+  bad=new Set();act=o.act;cur=o.cur;save();render();scrollClue();updUndo();say('Undone.');
+}
+// ---- Input ----
+const msg=$('msg');
+function say(t,win){msg.textContent=t;msg.className=win?'win':''}
+function enter(ch){
+  if(st.won)return;
+  const [r,c]=cellOf(act.s,act.d,cur),k=r+'-'+c;
+  if(st.rev.includes(k)){if(cur<R-1)cur++;render();return}
+  if(st.e[r][c]!==ch){snap();st.e[r][c]=ch}bad.delete(k);
+  let nx=-1;for(let i=cur+1;i<R;i++){const [a,b]=cellOf(act.s,act.d,i);if(!st.e[a][b]){nx=i;break}}
+  cur=nx>=0?nx:Math.min(cur+1,R-1);
+  save();render();checkWin();
+}
+function back(){
+  const [r,c]=cellOf(act.s,act.d,cur),k=r+'-'+c;
+  if(st.won)return;
+  if(st.e[r][c]&&!st.rev.includes(k)){snap();st.e[r][c]='';bad.delete(k)}
+  else if(cur>0){cur--;const [a,b]=cellOf(act.s,act.d,cur),k2=a+'-'+b;if(st.e[a][b]&&!st.rev.includes(k2)){snap();st.e[a][b]='';bad.delete(k2)}}
+  save();render();
+}
+function isFull(s,d){for(let r=0;r<R;r++){const [a,b]=cellOf(s,d,r);if(!st.e[a][b])return false}return true}
+function stepClue(dir){
+  const start=(act.d>0?0:N)+act.s;
+  for(let k=1;k<=2*N;k++){              // skip finished words; fall back to plain order if all are full
+    const idx=mod(start+dir*k,2*N),s=idx%N,d=idx<N?1:-1;
+    if(!isFull(s,d)||k===2*N){if(k===2*N&&isFull(s,d)){const j=mod(start+dir,2*N);select(j%N,j<N?1:-1,0)}else select(s,d,firstEmpty(s,d));return}
+  }
+}
+function toggleDir(){
+  const [r,c]=cellOf(act.s,act.d,cur);
+  select(mod(c+act.d*r,N),-act.d,r);
+}
+const ki=$('ki');
+function focusKeys(){try{ki.focus({preventScroll:true})}catch(e){}}
+document.addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('#notePop'))return;
+  if(e.target.closest&&e.target.closest('button')&&(e.key==='Enter'||e.key===' '))return;
+  if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&(e.key==='z'||e.key==='Z')){e.preventDefault();undo();return}
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='Escape'){hideWin();return}
+  const k=e.key;
+  if(/^[a-zA-Z]$/.test(k)){e.preventDefault();enter(k.toUpperCase())}
+  else if(k==='Backspace'||k==='Delete'){e.preventDefault();back()}
+  else if(k===' '){e.preventDefault();toggleDir()}
+  else if(k==='Tab'||k==='Enter'){e.preventDefault();stepClue(e.shiftKey?-1:1)}
+  else if(k==='ArrowDown'||k==='ArrowRight'){e.preventDefault();if(cur<R-1){cur++;render()}}
+  else if(k==='ArrowUp'||k==='ArrowLeft'){e.preventDefault();if(cur>0){cur--;render()}}
+});
+ki.addEventListener('input',()=>{const v=ki.value.replace(/[^a-z]/gi,'');ki.value='';if(v)enter(v.slice(-1).toUpperCase())});
+
+svg.addEventListener('click',e=>{
+  const p=e.target.closest('.petal');
+  if(p){const c=+p.dataset.p,d=act.s===c?-act.d:act.d;select(c,d,firstEmpty(c,d));focusKeys();return}
+  const el=e.target.closest('.cell');if(!el)return;
+  const r=+el.dataset.r,c=+el.dataset.c;
+  const inCur=mod(c-act.d*r,N)===act.s;
+  if(r===0){ if(act.s===c)select(c,-act.d,0); else select(c,act.d,0); }
+  else if(inCur){ if(cur===r)toggleDir(); else {cur=r;render()} }
+  else select(mod(c-act.d*r,N),act.d,r);
+  focusKeys();
+});
+function clueClick(e){const li=e.target.closest('li');if(!li)return;const s=+li.dataset.s,d=+li.dataset.d;select(s,d,firstEmpty(s,d));focusKeys()}
+cwList.addEventListener('click',clueClick);ccwList.addEventListener('click',clueClick);
+for(const l of [cwList,ccwList])l.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('li')){e.stopPropagation();e.preventDefault();clueClick(e)}},true);
+$('dirBtn').addEventListener('click',()=>{toggleDir();focusKeys()});
+
+// ---- Tools ----
+$('checkBtn').addEventListener('click',()=>{
+  bad=new Set();let wrong=0,empty=0;const g=SOL[pz];
+  for(let r=0;r<R;r++)for(let c=0;c<N;c++){const v=st.e[r][c];if(!v)empty++;else if(v!==g[r][c]){bad.add(r+'-'+c);wrong++}}
+  render();
+  say(wrong?`${wrong} incorrect letter${wrong>1?'s':''} marked in red.`:empty?`Everything so far is correct — ${empty} square${empty>1?'s':''} to go.`:'All correct!');
+  checkWin();
+});
+$('revBtn').addEventListener('click',()=>{
+  if(st.won)return;const g=SOL[pz];
+  let r0=cur;const [r,c]=cellOf(act.s,act.d,cur);
+  if(st.e[r][c]===g[r][c]){for(let i=0;i<R;i++){const [a,b]=cellOf(act.s,act.d,i);if(st.e[a][b]!==g[a][b]){r0=i;break}}}
+  const [a,b]=cellOf(act.s,act.d,r0),k=a+'-'+b;
+  if(st.e[a][b]!==g[a][b]){snap();st.e[a][b]=g[a][b];bad.delete(k);if(!st.rev.includes(k))st.rev.push(k)}
+  cur=Math.min(r0+1,R-1);save();render();checkWin();focusKeys();
+});
+let clearArmed=null;
+$('clearBtn').addEventListener('click',e=>{
+  const btn=e.currentTarget;
+  if(!clearArmed){btn.textContent='Tap again to clear';btn.classList.add('warn');clearArmed=setTimeout(()=>{clearArmed=null;btn.textContent='Clear Grid';btn.classList.remove('warn')},3000);return}
+  clearTimeout(clearArmed);clearArmed=null;btn.textContent='Clear Grid';btn.classList.remove('warn');
+  snap();const nb=blank();st.e=nb.e;st.rev=[];st.notes={};st.won=false;st.t=0;svg.classList.remove('solved','bloom');hideWin();bad=new Set();save();select(0,1,0);say('Grid cleared. Undo brings it back.');
+});
+function loadPuzzle(i){
+  hideWin();rainGen++;pz=i;st=states[pz];bad=new Set();renderClues();updUndo();svg.classList.remove('bloom');svg.classList.toggle('solved',st.won);
+  select(0,1,firstEmpty(0,1));save();say(st.won?'Already solved — Clear Grid to play it again.':`Puzzle ${pz+1} loaded.`,false);
+}
+function fillPicker(){
+  const sel=$('pzSel');
+  const opts=PUZZLES.map((_,i)=>`<option value="${i}">${i+1}${states[i].won?' ✓':''}</option>`).join('');
+  if(sel.dataset.sig!==opts){sel.innerHTML=opts;sel.dataset.sig=opts}
+  sel.value=pz;
+}
+$('pzSel').addEventListener('change',e=>{loadPuzzle(+e.target.value);focusKeys()});
+$('newBtn').addEventListener('click',()=>{
+  let n=pz;for(let k=1;k<=PUZZLES.length;k++){const j=(pz+k)%PUZZLES.length;if(!states[j].won){n=j;break}}
+  loadPuzzle(n===pz?(pz+1)%PUZZLES.length:n);
+});
+function checkWin(){
+  if(st.won)return;const g=SOL[pz];
+  for(let r=0;r<R;r++)for(let c=0;c<N;c++)if(st.e[r][c]!==g[r][c])return;
+  st.won=true;save();celebrate();say(`Solved! Puzzle ${pz+1} finished in ${fmt(st.t)}${st.rev.length?` with ${st.rev.length} revealed letter${st.rev.length>1?'s':''}`:''}.`,true);
+}
+const fmt=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+setInterval(()=>{if(!st.won&&!document.hidden){st.t++;if(st.t%5===0)save()}$('timer').textContent=fmt(st.t)},1000);
+
+// ---- Notes ----
+const noteOf=(s,d)=>(st.notes||{})[d+':'+s];
+const pop=$('notePop');let noteKey=null,suppressClick=false;
+function openNote(s,d,x,y){
+  if(!st.notes)st.notes={};
+  select(s,d,firstEmpty(s,d));
+  noteKey=d+':'+s;const n=st.notes[noteKey]||{t:'',u:false},P=PUZZLES[pz];
+  $('npTitle').textContent=`Note · ${s+1} ${d>0?'Clockwise':'Counter-Clockwise'}`;
+  $('npClue').textContent=(d>0?P.cw:P.ccw)[s][1];
+  $('npText').value=n.t;$('npUns').checked=!!n.u;$('npDel').disabled=!st.notes[noteKey];
+  pop.classList.add('show');
+  const w=pop.offsetWidth,h=pop.offsetHeight;
+  pop.style.left=Math.max(12,Math.min(x+8,innerWidth-w-12))+'px';
+  pop.style.top=Math.max(12,Math.min(y+8,innerHeight-h-12))+'px';
+  $('npText').focus();
+}
+function closeNote(){pop.classList.remove('show');noteKey=null;focusKeys()}
+function saveNote(){
+  if(!noteKey)return;const t=$('npText').value.trim(),u=$('npUns').checked,old=st.notes[noteKey];
+  if((old?old.t:'')!==t||(old?!!old.u:false)!==u){snap();if(t||u)st.notes[noteKey]={t,u};else delete st.notes[noteKey]}
+  save();render();closeNote();say(t||u?'Note saved.':'Note removed.');
+}
+$('npSave').addEventListener('click',saveNote);
+$('npClose').addEventListener('click',closeNote);
+$('npDel').addEventListener('click',()=>{if(noteKey&&st.notes[noteKey]){snap();delete st.notes[noteKey];save();render();say('Note deleted.')}closeNote()});
+pop.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();closeNote()}
+  else if(e.key==='Enter'&&!e.shiftKey&&!e.target.closest('button')){e.preventDefault();saveNote()}
+});
+document.addEventListener('pointerdown',e=>{if(pop.classList.contains('show')&&!e.target.closest('#notePop'))closeNote()},true);
+function wordAt(target){
+  const li=target.closest&&target.closest('.col li');if(li)return [+li.dataset.s,+li.dataset.d];
+  const p=target.closest&&target.closest('.petal');if(p)return [+p.dataset.p,act.d];
+  const el=target.closest&&target.closest('.cell');if(!el)return null;
+  const r=+el.dataset.r,c=+el.dataset.c;
+  return [mod(c-act.d*r,N),act.d];   // the word through this square in the current direction
+}
+function onContext(e){const w=wordAt(e.target);if(!w)return;e.preventDefault();openNote(w[0],w[1],e.clientX,e.clientY)}
+for(const el of [svg,cwList,ccwList]){
+  el.addEventListener('contextmenu',onContext);
+  let lp=null;
+  el.addEventListener('touchstart',e=>{const t=e.touches[0],tg=e.target;clearTimeout(lp);lp=setTimeout(()=>{const w=wordAt(tg);if(w){suppressClick=true;openNote(w[0],w[1],t.clientX,t.clientY)}},550)},{passive:true});
+  for(const ev of ['touchend','touchmove','touchcancel'])el.addEventListener(ev,()=>clearTimeout(lp),{passive:true});
+  el.addEventListener('click',e=>{if(suppressClick){suppressClick=false;e.stopImmediatePropagation();e.preventDefault()}},true);
+}
+
+// ---- Flourish ----
+const fx=$('fx'),card=$('winCard'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function hideWin(){card.classList.remove('show')}
+function celebrate(){
+  $('wTime').textContent=fmt(st.t);$('wRev').textContent=st.rev.length;
+  $('winLine').textContent=st.rev.length?`Puzzle ${pz+1} solved with a little help.`:`Puzzle ${pz+1} solved with no reveals. Lovely work.`;
+  svg.querySelectorAll('.cell').forEach(el=>el.style.setProperty('--dl',((4-el.dataset.r)*0.16+(+el.dataset.c)*0.025)+'s'));
+  svg.querySelectorAll('.petal').forEach(el=>el.style.setProperty('--dl',(0.8+(+el.dataset.p)*0.05)+'s'));
+  svg.classList.remove('bloom');void svg.getBoundingClientRect();svg.classList.add('bloom','solved');
+  setTimeout(()=>card.classList.add('show'),reduce?0:1500);
+  if(!reduce)petalRain();
+}
+let rainGen=0;
+function petalRain(){
+  const gen=++rainGen;
+  const W=fx.clientWidth,H=fx.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+  fx.width=W*dpr;fx.height=H*dpr;const g=fx.getContext('2d');g.scale(dpr,dpr);
+  const cs=getComputedStyle(document.documentElement);
+  const cols=['--petal','--cur','--sel','--guide','--bad'].map(v=>cs.getPropertyValue(v).trim()||'#e6defa');
+  // resolve light-dark() by sampling a probe
+  const probe=document.createElement('span');document.body.appendChild(probe);
+  const rgb=cols.map(()=>null).map((_,i)=>{probe.style.color=`var(${['--petal','--cur','--sel','--guide','--bad'][i]})`;return getComputedStyle(probe).color});probe.remove();
+  const P=Array.from({length:150},(_,i)=>{const burst=i<70;return{
+    x:burst?W/2:Math.random()*W,y:burst?H*0.48:-20-Math.random()*H*0.6,
+    vx:burst?(Math.random()-.5)*9:(Math.random()-.5)*1.2,vy:burst?-Math.random()*9-2:Math.random()*1.5+1,
+    r:Math.random()*Math.PI*2,vr:(Math.random()-.5)*0.2,s:6+Math.random()*8,c:rgb[i%rgb.length],w:Math.random()*Math.PI*2}});
+  const t0=performance.now();
+  (function tick(now){
+    const el=now-t0;g.clearRect(0,0,W,H);
+    for(const p of P){
+      p.vy+=0.12;p.vy=Math.min(p.vy,2.6);p.vx*=0.985;p.w+=0.05;p.x+=p.vx+Math.sin(p.w)*0.6;p.y+=p.vy;p.r+=p.vr;
+      g.save();g.globalAlpha=Math.max(0,Math.min(1,(4200-el)/800));g.translate(p.x,p.y);g.rotate(p.r);
+      g.fillStyle=p.c;g.strokeStyle='rgba(40,30,40,.35)';g.lineWidth=0.8;
+      g.beginPath();g.ellipse(0,0,p.s*0.45,p.s,0,0,Math.PI*2);g.fill();g.stroke();g.restore();
+    }
+    if(el<4200&&gen===rainGen)requestAnimationFrame(tick);else g.clearRect(0,0,W,H);
+  })(t0);
+}
+$('wClose').addEventListener('click',()=>{hideWin();focusKeys()});
+$('wNext').addEventListener('click',()=>$('newBtn').click());
+$('undoBtn').addEventListener('click',()=>{undo();focusKeys()});
+
+renderClues();select(0,1,firstEmpty(0,1));svg.classList.toggle('solved',st.won);updUndo();
+if(st.won)say('Already solved — Clear Grid to play it again, or try New Puzzle.');
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>

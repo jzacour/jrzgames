@@ -37,7 +37,7 @@ James builds the games in four claude.ai projects: Games – Puzzles & Words, Ga
 - Each game file gets `<script src="/jrzhome.js"></script>` just before `</body>`. Use `data-pos="left"` if bottom-right covers controls (Backgammon uses this).
 - Check for `window.claude` before adding a game. Sudoku uses it only for optional download buttons, which hide themselves outside Claude.
 - Site copies don't update when the artifact changes. To update one, re-download it and re-add the `jrzhome.js` line.
-- Not added on purpose: Petal Power (puzzle version) and Flower Power Puzzle (James removed them), Chess Embed Code (a helper).
+- Not added on purpose: both Petal Power games (James chose Flower Power instead), Chess Embed Code (a helper).
 
 ## Conventions
 
