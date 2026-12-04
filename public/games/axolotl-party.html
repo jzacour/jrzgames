@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axolotl Party</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bright, silly, encouraging — a Saturday-morning cartoon that sneaks in addition.
+   IDEA: a balloon stall at a lakeside party; every pair you pop invites more axolotls.
+   PICTURE: the balloon field itself, bobbing, with a big sign holding the target sum.
+   COLOUR and TYPE: sky teal + bubblegum pink + sunny yellow; party scene at dusk purple. Fredoka + Nunito.
+   LAYOUT: one column: header, sign, balloon field, feedback bar; party is a full-screen stage. */
+:root{color-scheme:light;--sky1:#6fd6e8;--sky2:#c9f6ef;--ink:#2a1a4a;--pink:#ff5d8f;--sun:#ffca3a;--deep:#2b124c;--card:#fffdf7}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;background:linear-gradient(180deg,var(--sky1),var(--sky2) 70%,#a8eec1 70.2%,#7fd99a);background-attachment:fixed;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.f{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px;border:0;border-radius:999px;padding:12px 26px;min-height:48px;background:var(--pink);color:#fff;box-shadow:0 5px 0 #c9346a;transition:transform .1s}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c9346a}
+.btn.alt{background:#fff;color:var(--ink);box-shadow:0 5px 0 #b9a8d6}
+.btn:focus-visible,.bal:focus-visible,.lv:focus-visible,.ico:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:10px max(3vw,12px);position:relative;z-index:5}
+.top .brand{font-family:Fredoka;font-weight:700;font-size:22px;color:#fff;text-shadow:0 2px 0 #c9346a,0 0 12px rgba(201,52,106,.4);margin-right:auto;background:none;border:0;padding:4px}
+.ico{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.85);display:grid;place-items:center;box-shadow:0 3px 0 rgba(42,26,74,.25)}
+.ico svg{width:22px;height:22px}
+.clouds{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.cloud{position:absolute;background:#fff;border-radius:999px;opacity:.75;animation:drift 60s linear infinite}
+.cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.cloud::before{width:55%;height:160%;left:15%;bottom:20%}.cloud::after{width:40%;height:120%;right:12%;bottom:25%}
+@keyframes drift{from{transform:translateX(-30vw)}to{transform:translateX(130vw)}}
+main{position:relative;z-index:1}
+</style>
+<div class="clouds" aria-hidden="true">
+  <div class="cloud" style="top:8%;width:160px;height:40px;animation-duration:70s;animation-delay:-20s"></div>
+  <div class="cloud" style="top:22%;width:110px;height:30px;animation-duration:55s;animation-delay:-40s"></div>
+  <div class="cloud" style="top:14%;width:200px;height:48px;animation-duration:90s;animation-delay:-70s"></div>
+</div>
+<header class="top">
+  <button class="brand" id="homeBtn" aria-label="Axolotl Party, back to menu">Axolotl Party</button>
+  <button class="ico" id="muteBtn" aria-label="Sound on" title="Sound"></button>
+</header>
+
+<main>
+<!-- TITLE SCREEN -->
+<style>
+#title{max-width:1100px;margin:0 auto;padding:8px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(16px,4vw,48px);align-items:center}
+.hero{position:relative;aspect-ratio:1/1;max-height:62vh;margin:auto;width:100%}
+.hero svg{width:100%;height:100%;overflow:visible}
+.hero .float{animation:bob 3.2s ease-in-out infinite;transform-origin:center}
+.logo{font-size:clamp(46px,8vw,84px);font-weight:700;color:#fff;letter-spacing:.5px;text-shadow:0 5px 0 var(--pink),0 10px 0 #c9346a,0 14px 20px rgba(42,26,74,.25);text-wrap:balance}
+.tag{font-size:19px;font-weight:800;margin:20px 0 22px;max-width:30ch}
+.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:22px 0 18px}
+.lv{aspect-ratio:1;border:0;border-radius:18px;background:var(--card);box-shadow:0 4px 0 #b9a8d6;font-family:Fredoka;font-weight:700;font-size:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px}
+.lv small{font-size:11px;letter-spacing:1px;color:#e0a100;line-height:1}
+.lv[disabled]{opacity:.5;cursor:not-allowed;background:#e9e4f2}
+.lv.done{background:#fff1b8}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+@media(max-width:720px){#title{grid-template-columns:minmax(0,1fr)}.hero{max-height:38vh;max-width:340px}.copy{text-align:center}.tag{margin-inline:auto}.row{justify-content:center}}
+</style>
+<section id="title" aria-label="Main menu">
+  <div class="hero" id="hero" aria-hidden="true"></div>
+  <div class="copy">
+    <h1 class="logo">Axolotl Party</h1>
+    <p class="tag">Pop two balloons that add up to the number on the sign. Finish a level and a new axolotl comes to the party!</p>
+    <div class="row">
+      <button class="btn" id="playBtn">Play level 1</button>
+      <button class="btn alt" id="roomBtn">Party room</button>
+    </div>
+    <h2 class="f" style="font-size:20px;margin-top:26px">Levels</h2>
+    <div class="levels" id="levels"></div>
+  </div>
+</section>
+
+<!-- GAME SCREEN -->
+<style>
+#game{max-width:1000px;margin:0 auto;padding:0 max(3vw,12px) 24px;display:flex;flex-direction:column;min-height:calc(100vh - 64px)}
+.hud{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hud h2{font-size:clamp(20px,3vw,26px);color:var(--ink)}
+.hud h2 span{display:block;font-family:Nunito;font-weight:800;font-size:14px;opacity:.75}
+.dots{display:flex;gap:7px}
+.dot{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.7);border:3px solid #fff}
+.dot.on{background:var(--pink);border-color:#fff;transform:scale(1.1)}
+.dot.now{border-color:var(--pink)}
+.sign{align-self:center;margin:12px 0 4px;background:var(--card);border-radius:24px;padding:10px 30px 14px;box-shadow:0 6px 0 #e0a100,0 10px 24px rgba(42,26,74,.18);border:5px solid var(--sun);text-align:center;position:relative}
+.sign::before,.sign::after{content:"";position:absolute;bottom:-30px;width:8px;height:26px;background:#c48a3a;border-radius:4px;z-index:-1}
+.sign::before{left:24%}.sign::after{right:24%}
+.sign .lab{font-family:Fredoka;font-weight:600;font-size:16px;color:#a46f00}
+.sign .tgt{font-family:Fredoka;font-weight:700;font-size:clamp(44px,8vw,72px);color:var(--pink);line-height:1}
+.eq{text-align:center;font-family:Fredoka;font-weight:600;font-size:22px;min-height:34px;margin-top:22px;color:var(--ink)}
+.eq b{display:inline-block;min-width:1.6em;padding:0 .3em;border-bottom:3px dashed rgba(42,26,74,.4)}
+.field{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(104px,30%),1fr));gap:6px 10px;align-content:center;justify-items:center;padding:8px 0 4px}
+.bal{position:relative;width:min(118px,100%);aspect-ratio:80/118;border:0;background:none;padding:0;animation:bob 3s ease-in-out infinite;transition:transform .2s,filter .2s;-webkit-tap-highlight-color:transparent}
+.bal svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 6px rgba(42,26,74,.18))}
+.bal .num{position:absolute;left:0;right:0;top:30%;text-align:center;font-family:Fredoka;font-weight:700;font-size:clamp(20px,3.6vw,30px);color:#fff;paint-order:stroke;-webkit-text-stroke:5px rgba(42,26,74,.55);pointer-events:none;white-space:nowrap}
+.bal.light .num{color:var(--ink);-webkit-text-stroke:5px rgba(255,255,255,.75)}
+.bal:hover{filter:brightness(1.07)}
+.bal.sel{animation:none;transform:translateY(-14px) scale(1.08)}
+.bal.sel svg{filter:drop-shadow(0 0 0 #fff) drop-shadow(0 0 10px #fff) drop-shadow(0 0 4px var(--sun))}
+.bal.hint{animation:wig .5s ease-in-out 4}
+.bal.bad{animation:shake .45s}
+.bal.gone{visibility:hidden}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-9px) rotate(-4deg)}40%,80%{transform:translateX(9px) rotate(4deg)}}
+@keyframes wig{0%,100%{transform:rotate(0) scale(1)}50%{transform:rotate(8deg) scale(1.08)}}
+.bit{position:fixed;width:12px;height:12px;border-radius:3px;pointer-events:none;z-index:50;animation:bit .7s ease-out forwards}
+@keyframes bit{to{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
+.plus{position:fixed;z-index:51;font-family:Fredoka;font-weight:700;font-size:28px;color:#fff;-webkit-text-stroke:5px var(--pink);paint-order:stroke;pointer-events:none;animation:rise 1s ease-out forwards}
+@keyframes rise{to{transform:translateY(-70px);opacity:0}}
+.bar{display:flex;align-items:center;gap:12px;background:rgba(255,253,247,.92);border-radius:20px;padding:10px 12px 10px 18px;box-shadow:0 4px 0 rgba(42,26,74,.15)}
+.msg{flex:1;font-weight:800;font-size:16px}
+.msg.good{color:#1a8a4a}.msg.oops{color:#c9346a}
+.bar .btn{font-size:16px;padding:8px 18px;min-height:44px}
+</style>
+<section id="game" aria-label="Balloon game" hidden>
+  <div class="hud">
+    <h2 id="lvName"></h2>
+    <div class="dots" id="dots" aria-label="Round progress"></div>
+  </div>
+  <div class="sign"><div class="lab">Make this sum</div><div class="tgt" id="tgt" aria-live="polite"></div></div>
+  <div class="eq" id="eq" aria-live="polite"></div>
+  <div class="field" id="field"></div>
+  <div class="bar">
+    <div class="msg" id="msg" role="status">Tap two balloons.</div>
+    <button class="btn alt" id="hintBtn">Hint</button>
+  </div>
+</section>
+
+<!-- PARTY CUT SCENE -->
+<style>
+#party{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at 50% 0%,#6a2c91 0%,var(--deep) 55%,#160828 100%);color:#fff;display:flex;flex-direction:column;align-items:center;overflow:hidden;animation:fadeIn .5s}
+@keyframes fadeIn{from{opacity:0}}
+#confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.beams{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:.5;z-index:0}
+.beam{position:absolute;top:-10%;left:50%;width:22vw;height:120%;transform-origin:50% 0;background:linear-gradient(180deg,var(--c),transparent 80%);clip-path:polygon(45% 0,55% 0,100% 100%,0 100%);animation:sweep 2.7s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:translateX(-50%) rotate(var(--a))}to{transform:translateX(-50%) rotate(calc(var(--a) * -1))}}
+.props{position:absolute;inset:0;z-index:1;pointer-events:none}
+.prop{position:absolute;animation:enter .7s backwards}
+.prop>svg{width:100%;height:auto;display:block;overflow:visible}
+.prop.wide>svg{height:46px}
+.prop.new>svg{filter:drop-shadow(0 0 10px rgba(255,230,120,.95))}
+.prop .tagnew{top:-14px;right:-6px}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse .34s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.35)}}
+.thump{transform-box:fill-box;transform-origin:50% 100%;animation:thump .34s ease-in-out infinite alternate}
+@keyframes thump{to{transform:scale(1.05,.95)}}
+.flag{transform-box:fill-box;transform-origin:50% 0;animation:flag 1.2s ease-in-out infinite alternate}
+@keyframes flag{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
+.bulb{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.flame{transform-box:fill-box;transform-origin:50% 100%;animation:flick .2s ease-in-out infinite alternate}
+@keyframes flick{to{transform:scale(.8,1.2)}}
+.bobp{animation:bob 2.6s ease-in-out infinite}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 1s linear infinite}
+.discoP>svg{animation:spin 5s linear infinite}
+.discoP::before{content:"";position:absolute;left:50%;bottom:100%;width:2px;height:80px;background:#bbb}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hopg{transform-box:fill-box;transform-origin:50% 100%;animation:hopg .68s ease-in-out infinite alternate}
+@keyframes hopg{to{transform:translateY(-6px)}}
+.fx{position:absolute;pointer-events:none;z-index:2}
+.note{font-family:Fredoka,sans-serif;font-weight:700;font-size:28px;animation:noteUp 2.4s ease-out forwards;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+@keyframes noteUp{to{transform:translate(var(--dx),-170px) rotate(var(--rot));opacity:0}}
+.bub{border-radius:50%;border:2px solid rgba(255,255,255,.8);background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.7),rgba(160,220,255,.15) 45%,transparent 70%);animation:bubUp 4s ease-out forwards}
+@keyframes bubUp{to{transform:translate(var(--dx),-55vh);opacity:0}}
+.rb{width:34px;animation:rbUp 9s linear forwards;opacity:.8}
+@keyframes rbUp{to{transform:translateY(-115vh) rotate(var(--rot))}}
+.ptitle{position:relative;z-index:3;text-align:center;padding:118px 16px 0}
+.ptitle h2{font-size:clamp(30px,5.5vw,50px);text-shadow:0 4px 0 var(--pink);text-wrap:balance}
+.ptitle p{margin:8px auto 0;font-weight:800;font-size:18px;color:#ffe08a;max-width:34ch}
+.stars{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.stars svg{width:34px;height:34px}
+.stars .s{animation:pop .4s backwards}
+@keyframes pop{from{transform:scale(0)}60%{transform:scale(1.3)}}
+.floor{position:relative;flex:1;width:100%;min-height:250px}
+.props{z-index:2!important}
+.tiles{z-index:1}
+.riser{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(56% - 2px);width:clamp(90px,14vw,150px);height:34px;border-radius:10px 10px 4px 4px;background:linear-gradient(#ffca3a,#e09b00);box-shadow:0 6px 0 #a86f00;z-index:7}
+
+@media(max-width:560px){.ax:not(.new) .nm{display:none}.riser{bottom:calc(56% - 24px)}}
+.tiles{position:absolute;left:-4%;right:-4%;bottom:0;height:34%;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(3,1fr);gap:3px;transform:perspective(320px) rotateX(38deg);transform-origin:bottom}
+.tile{background:var(--c);opacity:.18;border-radius:3px;animation:tile 1.36s steps(1) infinite}
+@keyframes tile{0%{opacity:.18}25%{opacity:.75}50%{opacity:.18}}
+.ax{position:absolute;width:clamp(70px,11vw,120px);animation:wander var(--t) ease-in-out infinite alternate}
+.ax>div{animation:enter .6s backwards}
+.ax svg{width:100%;display:block;overflow:visible}
+.ax .dance{transform-origin:50% 100%}
+.ax.d0 .dance{animation:hop .34s ease-in-out infinite alternate}
+.ax.d1 .dance{animation:sway .68s ease-in-out infinite alternate}
+.ax.d2 .dance{animation:squash .34s ease-in-out infinite alternate}
+.ax.tw svg{animation:twirl 3.4s ease-in-out infinite}
+@keyframes wander{from{transform:translateX(calc(-50% - var(--r)))}to{transform:translateX(calc(-50% + var(--r)))}}
+@keyframes twirl{0%,72%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
+.ax .nm{display:block;text-align:center;font-weight:800;font-size:13px;color:#ffd7e6;white-space:nowrap;text-shadow:0 1px 3px #000}
+.ax.new .nm{color:var(--sun);font-size:15px}
+.ax.new>div::before{content:"";position:absolute;left:-30%;right:-30%;bottom:6px;height:30%;background:radial-gradient(ellipse,rgba(255,240,150,.6),transparent 70%);z-index:-1}
+.tagnew{position:absolute;top:-8px;right:-4px;background:var(--sun);color:var(--deep);font-family:Fredoka;font-weight:700;font-size:13px;padding:2px 9px;border-radius:999px;transform:rotate(10deg);z-index:3}
+@keyframes enter{from{transform:translateY(60px) scale(.4);opacity:0}}
+@keyframes hop{from{transform:translateY(0)}to{transform:translateY(-16px)}}
+@keyframes sway{from{transform:rotate(-10deg)}to{transform:rotate(10deg)}}
+@keyframes squash{from{transform:scale(1.06,.94)}to{transform:scale(.95,1.06) translateY(-8px)}}
+.pbtns{position:relative;z-index:4;display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:6px 16px max(20px,3vh)}
+</style>
+<section id="party" aria-label="Axolotl party" hidden>
+  <div class="beams" aria-hidden="true">
+    <div class="beam" style="--c:#ff5d8f;--a:28deg"></div>
+    <div class="beam" style="--c:#ffca3a;--a:-22deg;animation-duration:3.4s"></div>
+    <div class="beam" style="--c:#2ec4b6;--a:14deg;animation-duration:2.04s"></div>
+  </div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div class="props" id="props" aria-hidden="true"></div>
+  <div class="ptitle">
+    <h2 id="pTitle">Party time!</h2>
+    <div class="stars" id="pStars"></div>
+    <p id="pSub"></p>
+  </div>
+  <div class="floor" id="floor"><div class="tiles" id="tiles"></div></div>
+  <div class="pbtns">
+    <button class="btn" id="nextBtn">Next level</button>
+    <button class="btn alt" id="replayBtn">Play again</button>
+    <button class="btn alt" id="menuBtn">Menu</button>
+  </div>
+</section>
+</main>
+
+<script>
+{
+/* ---------- data ---------- */
+const LEVELS=[
+ {t:"Make 5",min:1,max:4,tmin:3,tmax:5,n:4,sc:1,st:1},
+ {t:"Make 10",min:1,max:9,tmin:6,tmax:10,n:5,sc:1,st:1},
+ {t:"Up to 12",min:1,max:11,tmin:8,tmax:12,n:6,sc:1,st:1},
+ {t:"Up to 15",min:1,max:14,tmin:11,tmax:15,n:6,sc:1,st:1},
+ {t:"Up to 20",min:1,max:19,tmin:12,tmax:20,n:6,sc:1,st:1},
+ {t:"Counting by tens",min:10,max:90,tmin:30,tmax:100,n:6,sc:1,st:10},
+ {t:"Counting by hundreds",min:100,max:900,tmin:300,tmax:1000,n:6,sc:1,st:100},
+ {t:"Counting by 25s",min:25,max:225,tmin:75,tmax:250,n:6,sc:1,st:25},
+ {t:"Counting by fives",min:5,max:95,tmin:30,tmax:100,n:6,sc:1,st:5},
+ {t:"Up to 50",min:5,max:45,tmin:20,tmax:50,n:8,sc:1,st:1}
+];
+const ROUNDS=5;
+const AXO=[
+ {n:"Bubbles",b:"#ffb3c8",g:"#ff5d8f",h:"#2ec4b6"},
+ {n:"Goldie",b:"#ffd166",g:"#ff9f1c",h:"#ff5d8f"},
+ {n:"Blueberry",b:"#8ecae6",g:"#3a86ff",h:"#ffca3a"},
+ {n:"Mochi",b:"#fff1ec",g:"#ff7b9c",h:"#8338ec"},
+ {n:"Wasabi",b:"#95e1c4",g:"#2ec4b6",h:"#ff595e"},
+ {n:"Lilac",b:"#cdb4db",g:"#9b5de5",h:"#8ac926"},
+ {n:"Pickle",b:"#a3b18a",g:"#588157",h:"#ff924c"},
+ {n:"Peaches",b:"#ffbe98",g:"#ff6b35",h:"#1982c4"},
+ {n:"Midnight",b:"#4a4e69",g:"#9a8c98",h:"#ffca3a",dark:1},
+ {n:"Captain Wiggles",b:"#ff8fab",g:"#e5383b",h:"#ffca3a",cap:1}
+];
+const BCOL=[["#ff595e"],["#ff924c"],["#ffca3a",1],["#8ac926",1],["#1982c4"],["#6a4c93"],["#ff70a6"],["#2ec4b6",1]];
+
+/* ---------- state ---------- */
+let save={best:0,stars:[]};
+try{const s=JSON.parse(localStorage.getItem("axolotlParty")||"null");if(s&&typeof s.best==="number")save=s}catch(e){}
+const persist=()=>{try{localStorage.setItem("axolotlParty",JSON.stringify(save))}catch(e){}};
+let L=0,round=0,mistakes=0,target=0,vals=[],picked=[],busy=false,muted=false;
+const $=id=>document.getElementById(id);
+
+/* ---------- helpers ---------- */
+const rstep=(lo,hi,st)=>lo+st*Math.floor(Math.random()*(Math.floor((hi-lo)/st)+1));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const dp=sc=>sc===1?0:sc===10?1:2;
+const fmt=(v,sc)=>{const s=(Math.abs(v)/sc).toFixed(dp(sc));return(v<0?"−":"")+s};
+const fmtP=(v,sc)=>v<0?"("+fmt(v,sc)+")":fmt(v,sc);
+
+/* ---------- art ---------- */
+function axoSVG(a,id){
+ const gl=[[34,54,10,36],[30,66,4,62],[34,78,10,94]];
+ const fr=gl.map(([x1,y1,x2,y2])=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line x1="${140-x1}" y1="${y1}" x2="${140-x2}" y2="${y2}"/>`).join("");
+ const eye=(x)=>(a.dark?`<circle cx="${x}" cy="64" r="8.5" fill="#fff"/>`:"")+`<circle cx="${x}" cy="64" r="6.5" fill="#1b1030"/><circle cx="${x+2.2}" cy="61.6" r="2.3" fill="#fff"/>`;
+ const hat=a.cap
+  ?`<g transform="rotate(-8 70 34)"><path d="M38 38 Q70 6 102 38Z" fill="#1d3557"/><rect x="34" y="34" width="72" height="7" rx="3" fill="#1d3557"/><circle cx="70" cy="24" r="6" fill="#ffca3a"/></g>`
+  :`<g transform="rotate(-12 70 36)"><path d="M70 0 L55 37 L85 37Z" fill="${a.h}"/><path d="M62.5 18 L77.5 18 L80.6 26 L59.4 26Z" fill="#fff" opacity=".55"/><circle cx="70" cy="1" r="5.5" fill="#fff"/></g>`;
+ return `<svg viewBox="-6 -8 152 160" aria-hidden="true"><g class="dance">
+  <path d="M96 112 C128 110 140 84 132 70 C124 92 108 98 92 98Z" fill="${a.g}" opacity=".9"/>
+  <ellipse cx="46" cy="132" rx="10" ry="6.5" fill="${a.b}" stroke="${a.g}" stroke-width="2"/><ellipse cx="94" cy="132" rx="10" ry="6.5" fill="${a.b}" stroke="${a.g}" stroke-width="2"/>
+  <ellipse cx="70" cy="110" rx="32" ry="26" fill="${a.b}"/><ellipse cx="70" cy="116" rx="19" ry="13" fill="#fff" opacity=".28"/>
+  <g stroke="${a.g}" stroke-width="9" stroke-linecap="round">${fr}</g>
+  <ellipse cx="70" cy="68" rx="44" ry="35" fill="${a.b}"/><ellipse cx="58" cy="48" rx="16" ry="7" fill="#fff" opacity=".3"/>
+  ${eye(52)}${eye(88)}
+  <ellipse cx="42" cy="79" rx="7" ry="4" fill="${a.g}" opacity=".45"/><ellipse cx="98" cy="79" rx="7" ry="4" fill="${a.g}" opacity=".45"/>
+  <path d="M58 80 Q70 91 82 80" fill="none" stroke="#1b1030" stroke-width="3.2" stroke-linecap="round"/>
+  ${hat}</g></svg>`;
+}
+const balSVG=c=>`<svg viewBox="0 0 80 118" aria-hidden="true"><path d="M40 92 Q35 100 42 106 Q48 112 40 118" fill="none" stroke="#fff" stroke-width="2" opacity=".9"/><path d="M40 3 C63 3 77 21 77 44 C77 68 57 86 40 90 C23 86 3 68 3 44 C3 21 17 3 40 3Z" fill="${c}"/><path d="M35 95 L40 89 L45 95Z" fill="${c}"/><ellipse cx="25" cy="27" rx="7" ry="13" transform="rotate(25 25 27)" fill="#fff" opacity=".45"/></svg>`;
+const starSVG=on=>`<svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill="${on?"#ffca3a":"rgba(255,255,255,.2)"}" stroke="${on?"#fff":"none"}" stroke-width="1.2"/></svg>`;
+
+$("hero").innerHTML=`<svg viewBox="0 0 300 300"><g class="float">
+ <g transform="translate(40 10) rotate(-12)">${balSVG("#ff595e").replace("<svg","<svg width='70' height='103'")}</g>
+ <g transform="translate(118 -10)">${balSVG("#ffca3a").replace("<svg","<svg width='70' height='103'")}</g>
+ <g transform="translate(192 14) rotate(12)">${balSVG("#2ec4b6").replace("<svg","<svg width='70' height='103'")}</g>
+ <path d="M96 103 L150 166 M153 93 L150 166 M205 122 L150 166" stroke="#fff" stroke-width="2"/><circle cx="150" cy="166" r="3" fill="#fff"/>
+ <g transform="translate(70 150)">${axoSVG(AXO[0]).replace("<svg","<svg width='160' height='168'")}</g></g></svg>`;
+
+/* ---------- sound ---------- */
+let ac=null,music=null;
+const audio=()=>{if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==="suspended")ac.resume();return ac};
+function tone(f,d=.12,type="square",v=.06,t0=0){const a=audio();if(!a||muted)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.02)}
+const sPop=()=>{tone(700,.08,"triangle",.12);tone(1100,.1,"square",.04,.03)};
+const sGood=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.14,"square",.05,i*.08));
+const sBad=()=>{tone(220,.18,"sawtooth",.05);tone(165,.22,"sawtooth",.05,.12)};
+const MEL=[72,76,79,76,74,77,81,77,72,76,79,84,83,79,76,74],BASS=[48,48,55,55,50,50,53,55];
+function startMusic(){stopMusic();let i=0;music=setInterval(()=>{if(muted)return;const m=n=>440*2**((n-69)/12);tone(m(MEL[i%16]),.16,"square",.035);if(i%2===0)tone(m(BASS[(i/2)%8]),.25,"triangle",.07);i++},170)}
+function stopMusic(){if(music){clearInterval(music);music=null}}
+const icon=()=>{$("muteBtn").innerHTML=muted?'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#2a1a4a"/><path d="M16 9l5 6M21 9l-5 6" stroke="#2a1a4a" stroke-width="2.4" stroke-linecap="round"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#2a1a4a"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#2a1a4a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';$("muteBtn").setAttribute("aria-label",muted?"Sound off":"Sound on")};
+icon();
+
+/* ---------- screens ---------- */
+function show(id){for(const s of["title","game","party"])$(s).hidden=s!==id;if(id!=="party"){stopMusic();stopConfetti()}if(id==="title")renderMenu();window.scrollTo(0,0)}
+function renderMenu(){
+ const next=Math.min(save.best,LEVELS.length-1);
+ $("playBtn").textContent=save.best>=LEVELS.length?"Play again":`Play level ${next+1}`;
+ $("roomBtn").hidden=save.best<1;
+ $("levels").innerHTML=LEVELS.map((lv,i)=>{const open=i<=save.best,st=save.stars[i]||0;
+  return `<button class="lv${st?" done":""}" data-l="${i}" ${open?"":"disabled"} aria-label="Level ${i+1}: ${lv.t}${open?"":" (locked)"}" title="${lv.t}">${i+1}<small>${st?"★".repeat(st):open?"":"locked"}</small></button>`}).join("");
+}
+$("levels").addEventListener("click",e=>{const b=e.target.closest(".lv");if(b&&!b.disabled)startLevel(+b.dataset.l)});
+$("playBtn").onclick=()=>startLevel(save.best>=LEVELS.length?0:save.best);
+$("roomBtn").onclick=()=>party(Math.min(save.best,LEVELS.length),true);
+$("homeBtn").onclick=$("menuBtn").onclick=()=>show("title");
+$("muteBtn").onclick=()=>{muted=!muted;icon();audio()};
+
+/* ---------- game ---------- */
+function startLevel(i){L=i;round=0;mistakes=0;show("game");$("lvName").innerHTML=`Level ${i+1}<span>${LEVELS[i].t}</span>`;newRound()}
+function newRound(){
+ const lv=LEVELS[L];picked=[];busy=false;
+ target=rstep(lv.tmin,lv.tmax,lv.st);
+ const lo=Math.max(lv.min,target-lv.max),hi=Math.min(lv.max,target-lv.min);
+ const a=rstep(lo,hi,lv.st),b=target-a;vals=[a,b];
+ let guard=0;while(vals.length<lv.n&&guard++<500){const v=rstep(lv.min,lv.max,lv.st);if(!vals.includes(v))vals.push(v)}
+ shuffle(vals);
+ $("tgt").textContent=fmt(target,lv.sc);
+ $("dots").innerHTML=Array.from({length:ROUNDS},(_,k)=>`<span class="dot${k<round?" on":k===round?" now":""}"></span>`).join("");
+ const cols=shuffle(BCOL.slice());
+ $("field").innerHTML=vals.map((v,k)=>{const c=cols[k%cols.length];return `<button class="bal${c[1]?" light":""}" data-k="${k}" style="animation-delay:${(-Math.random()*3).toFixed(2)}s;margin-top:${(Math.random()*26).toFixed(0)}px" aria-label="Balloon ${fmt(v,lv.sc)}">${balSVG(c[0])}<span class="num">${fmt(v,lv.sc)}</span></button>`}).join("");
+ setEq();msg(round===0?"Tap two balloons that add up to the sign.":"New sum! Find another pair.");
+}
+function setEq(){const sc=LEVELS[L].sc,p=picked.map(k=>fmtP(vals[k],sc));$("eq").innerHTML=`<b>${p[0]||"?"}</b> + <b>${p[1]||"?"}</b> = ${fmt(target,sc)}`}
+function msg(t,c=""){const m=$("msg");m.textContent=t;m.className="msg "+c}
+$("field").addEventListener("click",e=>{
+ const b=e.target.closest(".bal");if(!b||busy||b.classList.contains("gone"))return;audio();
+ const k=+b.dataset.k;
+ if(picked.includes(k)){picked=picked.filter(x=>x!==k);b.classList.remove("sel");setEq();tone(330,.06,"triangle");return}
+ picked.push(k);b.classList.add("sel");tone(520,.06,"triangle");setEq();
+ if(picked.length===2)check();
+});
+function check(){
+ busy=true;const lv=LEVELS[L],[i,j]=picked,s=vals[i]+vals[j],els=picked.map(k=>$("field").querySelector(`[data-k="${k}"]`));
+ if(s===target){
+  els.forEach((el,n)=>setTimeout(()=>{burst(el);el.classList.add("gone");sPop()},n*160));
+  msg(`Yes! ${fmtP(vals[i],lv.sc)} + ${fmtP(vals[j],lv.sc)} = ${fmt(target,lv.sc)}`,"good");
+  setTimeout(()=>{sGood();round++;if(round>=ROUNDS)levelDone();else newRound()},1000);
+ }else{
+  mistakes++;sBad();
+  msg(`${fmtP(vals[i],lv.sc)} + ${fmtP(vals[j],lv.sc)} = ${fmt(s,lv.sc)}. That's ${s>target?"too big":"too small"}. Try again!`,"oops");
+  els.forEach(el=>{el.classList.remove("sel");el.classList.add("bad")});
+  setTimeout(()=>{els.forEach(el=>el.classList.remove("bad"));picked=[];setEq();busy=false},500);
+ }
+}
+$("hintBtn").onclick=()=>{
+ if(busy)return;const sc=LEVELS[L].sc;let k=-1;
+ for(let i=0;i<vals.length&&k<0;i++)for(let j=0;j<vals.length;j++)if(i!==j&&vals[i]+vals[j]===target){k=i;break}
+ if(k<0)return;mistakes++;
+ const el=$("field").querySelector(`[data-k="${k}"]`);el.classList.remove("hint");void el.offsetWidth;el.classList.add("hint");
+ msg(target<=20?`Start at ${vals[k]} and count up to ${target}. How many jumps is that?`:`Try ${vals[k]}. What do you add to ${vals[k]} to make ${target}?`);
+};
+function burst(el){
+ const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*.35,col=getComputedStyle(el.querySelector("path:nth-child(2)")).fill;
+ for(let n=0;n<12;n++){const d=document.createElement("i");d.className="bit";const a=n/12*Math.PI*2,dist=50+Math.random()*40;
+  d.style.cssText=`left:${cx}px;top:${cy}px;background:${n%3?col:"#fff"};--x:${Math.cos(a)*dist}px;--y:${Math.sin(a)*dist}px`;document.body.appendChild(d);setTimeout(()=>d.remove(),750)}
+ const p=document.createElement("div");p.className="plus";p.textContent="POP!";p.style.cssText=`left:${cx-30}px;top:${cy-20}px`;document.body.appendChild(p);setTimeout(()=>p.remove(),1000);
+}
+function levelDone(){
+ const st=mistakes<=1?3:mistakes<=3?2:1;
+ save.stars[L]=Math.max(save.stars[L]||0,st);save.best=Math.max(save.best,L+1);persist();
+ party(L+1,false,st);
+}
+
+/* ---------- party props ---------- */
+const BAL_PATH="M40 3 C63 3 77 21 77 44 C77 68 57 86 40 90 C23 86 3 68 3 44 C3 21 17 3 40 3Z";
+function swag(kind){
+ let s='',fl='';
+ s=`<path d="M0 6 Q250 66 500 6 Q750 66 1000 6" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>`;
+ const C=["#ff5d8f","#ffca3a","#2ec4b6","#8ac926","#9b5de5","#ff924c"];
+ for(let x=20;x<1000;x+=kind==="lights"?34:48){const y=6+30*Math.sin(Math.PI*(x%500)/500),c=C[(x/ (kind==="lights"?34:48)|0)%C.length];
+  fl+=kind==="lights"
+   ?`<circle class="bulb" cx="${x}" cy="${y+7}" r="6" fill="${c}" style="animation-delay:${(x%3)*-.33}s"/>`
+   :`<path class="flag" d="M${x-15} ${y} L${x+15} ${y} L${x} ${y+30}Z" fill="${c}" style="animation-delay:${(x%5)*-.25}s"/>`}
+ return `<svg viewBox="0 0 1000 60" preserveAspectRatio="xMidYMin slice">${s}${fl}</svg>`;
+}
+const PROP_ART={
+ stereo:`<svg viewBox="0 0 120 84"><g class="thump"><path d="M30 18 Q60 -4 90 18" stroke="#c9c3e0" stroke-width="6" fill="none"/><rect x="4" y="18" width="112" height="62" rx="12" fill="#ff5d8f"/><rect x="4" y="18" width="112" height="10" rx="5" fill="#fff" opacity=".25"/><rect x="45" y="30" width="30" height="14" rx="3" fill="#2a1a4a"/><rect x="49" y="34" width="22" height="6" rx="2" fill="#2ec4b6"/><circle cx="26" cy="54" r="18" fill="#2a1a4a"/><circle class="pulse" cx="26" cy="54" r="9" fill="#ffca3a"/><circle cx="94" cy="54" r="18" fill="#2a1a4a"/><circle class="pulse" cx="94" cy="54" r="9" fill="#ffca3a"/><circle cx="52" cy="62" r="4" fill="#fff"/><circle cx="60" cy="62" r="4" fill="#fff"/><circle cx="68" cy="62" r="4" fill="#fff"/></g></svg>`,
+ cake:`<svg viewBox="0 0 100 112"><ellipse cx="50" cy="106" rx="48" ry="6" fill="#fff"/><rect x="10" y="64" width="80" height="40" rx="8" fill="#ff9fc0"/><path d="M10 72 Q10 64 18 64 H82 Q90 64 90 72 V76 Q84 84 78 76 Q72 86 64 76 Q56 84 48 76 Q40 86 32 76 Q24 84 18 76 Q12 84 10 76Z" fill="#fff"/><rect x="24" y="34" width="52" height="32" rx="8" fill="#fff1ec"/><path d="M24 42 Q24 34 32 34 H68 Q76 34 76 42 V46 Q70 54 64 46 Q58 54 50 46 Q42 54 36 46 Q30 54 24 46Z" fill="#ff5d8f"/><g><rect x="34" y="16" width="5" height="18" rx="2" fill="#2ec4b6"/><rect x="48" y="14" width="5" height="20" rx="2" fill="#ffca3a"/><rect x="62" y="16" width="5" height="18" rx="2" fill="#9b5de5"/><ellipse class="flame" cx="36.5" cy="11" rx="3.5" ry="6" fill="#ffb703"/><ellipse class="flame" cx="50.5" cy="9" rx="3.5" ry="6" fill="#ffb703" style="animation-delay:-.1s"/><ellipse class="flame" cx="64.5" cy="11" rx="3.5" ry="6" fill="#ffb703" style="animation-delay:-.05s"/></g><circle cx="30" cy="88" r="3" fill="#ffca3a"/><circle cx="50" cy="92" r="3" fill="#2ec4b6"/><circle cx="70" cy="88" r="3" fill="#9b5de5"/></svg>`,
+ balloons:`<svg viewBox="0 0 110 170"><g class="bobp"><path d="M30 92 Q45 130 55 168 M56 82 Q55 125 55 168 M82 94 Q66 130 55 168" stroke="#fff" stroke-width="1.6" fill="none"/><path d="${BAL_PATH}" transform="translate(-6 8) scale(.55)" fill="#ff595e"/><path d="${BAL_PATH}" transform="translate(32 0) scale(.6)" fill="#ffca3a"/><path d="${BAL_PATH}" transform="translate(60 12) scale(.55)" fill="#2ec4b6"/><path d="${BAL_PATH}" transform="translate(20 34) scale(.55)" fill="#9b5de5"/></g></svg>`,
+ pizza:`<svg viewBox="0 0 150 104"><rect x="18" y="56" width="7" height="46" fill="#7a4b2a"/><rect x="125" y="56" width="7" height="46" fill="#7a4b2a"/><path d="M4 42 H146 V58 Q140 66 134 58 Q128 66 122 58 Q116 66 110 58 Q104 66 98 58 Q92 66 86 58 Q80 66 74 58 Q68 66 62 58 Q56 66 50 58 Q44 66 38 58 Q32 66 26 58 Q20 66 14 58 Q8 66 4 58Z" fill="#2ec4b6"/><g class="hopg"><ellipse cx="44" cy="38" rx="32" ry="10" fill="#e9a03b"/><ellipse cx="44" cy="36" rx="27" ry="8" fill="#ffcf56"/><circle cx="34" cy="35" r="3.5" fill="#d62828"/><circle cx="48" cy="38" r="3.5" fill="#d62828"/><circle cx="56" cy="33" r="3.5" fill="#d62828"/><circle cx="40" cy="31" r="3" fill="#d62828"/></g><g class="hopg" style="animation-delay:-.34s"><path d="M92 18 H108 L105 42 H95Z" fill="#ff8fab"/><path d="M103 18 L110 4" stroke="#fff" stroke-width="2.5"/><path d="M116 22 H132 L129 42 H119Z" fill="#ffca3a"/><path d="M126 22 L132 8" stroke="#ff5d8f" stroke-width="2.5"/></g></svg>`,
+ disco:`<svg viewBox="0 0 100 100"><defs><pattern id="tile" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#cfd6e6"/><rect x="1" y="1" width="10" height="10" fill="#9fb0cf"/><rect x="1" y="1" width="5" height="5" fill="#fff" opacity=".7"/></pattern></defs><circle cx="50" cy="50" r="48" fill="url(#tile)"/><circle cx="36" cy="34" r="14" fill="#fff" opacity=".5"/></svg>`,
+ gifts:`<svg viewBox="0 0 120 84"><g class="hopg"><rect x="6" y="34" width="50" height="48" rx="4" fill="#9b5de5"/><rect x="27" y="34" width="8" height="48" fill="#ffca3a"/><rect x="2" y="28" width="58" height="12" rx="3" fill="#b583f2"/><path d="M31 28 C18 12 10 24 31 28 C52 24 44 12 31 28Z" fill="#ffca3a"/></g><g class="hopg" style="animation-delay:-.34s"><rect x="62" y="46" width="44" height="36" rx="4" fill="#2ec4b6"/><rect x="80" y="46" width="8" height="36" fill="#ff5d8f"/><rect x="58" y="40" width="52" height="10" rx="3" fill="#5fd8cc"/><path d="M84 40 C72 26 66 36 84 40 C102 36 96 26 84 40Z" fill="#ff5d8f"/></g><rect x="40" y="60" width="30" height="22" rx="3" fill="#ff924c"/><rect x="52" y="60" width="6" height="22" fill="#fff"/></svg>`,
+ bubbles:`<svg viewBox="0 0 90 84"><rect x="6" y="30" width="78" height="50" rx="10" fill="#8ecae6"/><rect x="6" y="30" width="78" height="10" rx="5" fill="#fff" opacity=".35"/><circle cx="45" cy="56" r="18" fill="#1982c4"/><g class="spin"><path d="M45 56 L45 40 A16 16 0 0 1 59 48Z M45 56 L59 64 A16 16 0 0 1 45 72Z M45 56 L31 64 A16 16 0 0 1 31 48Z" fill="#fff"/></g><circle cx="45" cy="56" r="3" fill="#ffca3a"/><path d="M70 30 L80 6" stroke="#ffca3a" stroke-width="4" stroke-linecap="round"/><circle cx="81" cy="4" r="6" fill="none" stroke="#ffca3a" stroke-width="3"/></svg>`
+};
+const PROPS=[
+ {k:"stereo",n:"a stereo",css:"left:2%;bottom:92px;width:clamp(72px,12vw,130px)"},
+ {k:"flags",n:"party flags",css:"left:0;right:0;top:50px",wide:1},
+ {k:"cake",n:"a birthday cake",css:"right:2%;bottom:92px;width:clamp(62px,10vw,110px)"},
+ {k:"balloons",n:"a bunch of balloons",css:"left:3%;bottom:calc(92px + clamp(80px,14vw,150px));width:clamp(56px,9vw,100px)"},
+ {k:"pizza",n:"pizza and drinks",css:"right:2%;bottom:calc(92px + clamp(70px,12vw,130px));width:clamp(82px,13vw,150px)"},
+ {k:"lights",n:"twinkly lights",css:"left:0;right:0;top:78px",wide:1},
+ {k:"disco",n:"a disco ball",css:"left:calc(50% - clamp(26px,3.5vw,40px));top:30px;width:clamp(52px,7vw,80px)",cls:"discoP"},
+ {k:"gifts",n:"a pile of presents",css:"left:calc(2% + clamp(76px,13vw,140px));bottom:90px;width:clamp(62px,10vw,110px)"},
+ {k:"bubbles",n:"a bubble machine",css:"right:calc(2% + clamp(66px,11vw,120px));bottom:90px;width:clamp(56px,8vw,90px)"},
+ {k:"fireworks",n:"fireworks",css:"left:50%;top:0;width:1px"}
+];
+const SLOTS=[[50,0],[35,0],[65,0],[42,1],[58,1],[21,0],[79,0],[27,1],[73,1],[50,2.05]];
+let fxTimer=0,fireworks=false;
+
+/* ---------- party ---------- */
+function party(count,roomOnly,st){
+ show("party");audio();startMusic();
+ const last=count>=LEVELS.length,isNew=i=>!roomOnly&&i===count-1;
+ $("pTitle").textContent=roomOnly?"The party room":last?"The biggest party ever!":`Level ${count} done!`;
+ $("pStars").innerHTML=roomOnly?"":[1,2,3].map(n=>`<span class="s" style="animation-delay:${.3+n*.2}s">${starSVG(n<=st)}</span>`).join("");
+ const nb=AXO[count-1],np=PROPS[count-1];
+ $("pSub").textContent=roomOnly?(last?"Everyone is here! All 10 axolotls and all 10 party props.":`${count} axolotl${count>1?"s":""} and ${count} party prop${count>1?"s":""}. Finish more levels to grow the party!`)
+  :count===1?`${nb.n} came to the party and brought ${np.n}!`
+  :`${nb.n} joined the party and brought ${np.n}! Now ${count} axolotls are dancing.`;
+ const dly=.5+count*.1;
+ $("props").innerHTML=PROPS.slice(0,count).map((p,i)=>p.k==="fireworks"?"":
+  `<div class="prop ${p.wide?"wide":""} ${p.cls||""} ${isNew(i)?"new":""}" data-k="${p.k}" style="${p.css};animation-delay:${isNew(i)?dly+.3:i*.08}s">${isNew(i)&&!p.wide?'<span class="tagnew">NEW!</span>':""}${p.wide?swag(p.k):PROP_ART[p.k]}</div>`).join("");
+ const TC=["#ff5d8f","#ffca3a","#2ec4b6","#9b5de5","#8ac926"];
+ $("tiles").innerHTML=Array.from({length:30},(_,i)=>`<span class="tile" style="--c:${TC[(i*7)%5]};animation-delay:${-((i*37)%4)*.34}s"></span>`).join("");
+ $("floor").querySelectorAll(".ax,.riser").forEach(e=>e.remove());
+ if(count>=10)$("floor").insertAdjacentHTML("beforeend",'<div class="riser"></div>');
+ $("floor").insertAdjacentHTML("beforeend",AXO.slice(0,count).map((a,i)=>{const [x,row]=SLOTS[i];
+  return `<div class="ax d${i%3}${i%4===1?" tw":""}${isNew(i)?" new":""}" style="left:${x}%;bottom:${3+row*26}%;z-index:${10-Math.round(row)};--r:${(2+(i%3)*1.2).toFixed(1)}vw;--t:${(2.2+(i%4)*.7).toFixed(1)}s;animation-delay:${-i*.6}s"><div style="animation-delay:${isNew(i)?dly:i*.1}s;position:relative">${isNew(i)?'<span class="tagnew">NEW!</span>':""}${axoSVG(a)}<span class="nm">${a.n}</span></div></div>`}).join(""));
+ $("floor").querySelectorAll(".dance").forEach((d,i)=>d.style.animationDelay=(-i*.17)+"s");
+ fireworks=count>=10;startConfetti();startFx();
+ $("nextBtn").hidden=roomOnly||last;$("replayBtn").hidden=roomOnly;
+ $("nextBtn").onclick=()=>startLevel(count);
+ $("replayBtn").onclick=()=>startLevel(count-1);
+ if(!roomOnly)setTimeout(()=>[784,988,1175,1568].forEach((f,i)=>tone(f,.18,"triangle",.07,i*.1)),dly*1000);
+ setTimeout(()=>($("nextBtn").hidden?$("menuBtn"):$("nextBtn")).focus({preventScroll:true}),300);
+}
+function spawn(cls,x,y,html,css,life){const e=document.createElement("div");e.className="fx "+cls;e.style.cssText=`left:${x}px;top:${y}px;${css}`;e.innerHTML=html;$("party").appendChild(e);setTimeout(()=>e.remove(),life)}
+function startFx(){
+ stopFx();if(reduce)return;let tick=0;
+ fxTimer=setInterval(()=>{tick++;const P=$("party");
+  const s=P.querySelector('[data-k="stereo"]');
+  if(s&&tick%2===0){const r=s.getBoundingClientRect();spawn("note",r.left+r.width*(.2+Math.random()*.6),r.top,Math.random()<.5?"♪":"♫",`color:${["#ffca3a","#ff8fab","#7ee8dc","#fff"][tick%4]};--dx:${(Math.random()*80-20).toFixed(0)}px;--rot:${(Math.random()*60-30).toFixed(0)}deg`,2400)}
+  const b=P.querySelector('[data-k="bubbles"]');
+  if(b){const r=b.getBoundingClientRect(),sz=10+Math.random()*22;spawn("bub",r.right-10,r.top,"",`width:${sz}px;height:${sz}px;--dx:${(Math.random()*-260).toFixed(0)}px`,4000)}
+  if(tick%5===0){const c=BCOL[tick%BCOL.length][0];spawn("rb",Math.random()*P.clientWidth,P.clientHeight,balSVG(c),`--rot:${(Math.random()*40-20).toFixed(0)}deg`,9000)}
+ },340);
+}
+function stopFx(){clearInterval(fxTimer);fxTimer=0;document.querySelectorAll("#party .fx").forEach(e=>e.remove())}
+
+/* ---------- confetti + fireworks ---------- */
+let raf=0;const cv=$("confetti"),cx=cv.getContext("2d");let bits=[],sparks=[],frame=0;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function startConfetti(){
+ stopConfetti();cv.width=cv.clientWidth*devicePixelRatio;cv.height=cv.clientHeight*devicePixelRatio;
+ const C=["#ff5d8f","#ffca3a","#2ec4b6","#8ac926","#fff","#9b5de5"],D=devicePixelRatio;
+ bits=Array.from({length:reduce?0:150},()=>({x:Math.random()*cv.width,y:Math.random()*-cv.height,s:(4+Math.random()*6)*D,v:(1.2+Math.random()*2.4)*D,r:Math.random()*6,w:.03+Math.random()*.08,c:C[Math.floor(Math.random()*C.length)]}));
+ sparks=[];frame=0;
+ const tick=()=>{cx.clearRect(0,0,cv.width,cv.height);frame++;
+  if(fireworks&&!reduce&&frame%45===0){const x=cv.width*(.15+Math.random()*.7),y=cv.height*(.08+Math.random()*.3),c=C[frame%C.length];
+   for(let n=0;n<40;n++){const a=n/40*Math.PI*2,sp=(2+Math.random()*2.5)*D;sparks.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,l:60,c})}
+   tone(180+Math.random()*80,.25,"sawtooth",.03)}
+  sparks=sparks.filter(p=>p.l>0);for(const p of sparks){p.x+=p.vx;p.y+=p.vy;p.vy+=.05*D;p.vx*=.98;p.l--;cx.globalAlpha=p.l/60;cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,2.4*D,0,7);cx.fill()}
+  cx.globalAlpha=1;
+  for(const b of bits){b.y+=b.v;b.r+=b.w;b.x+=Math.sin(b.r)*.8;if(b.y>cv.height){b.y=-10;b.x=Math.random()*cv.width}
+   cx.save();cx.translate(b.x,b.y);cx.rotate(b.r);cx.fillStyle=b.c;cx.fillRect(-b.s/2,-b.s/4,b.s,b.s/2*Math.abs(Math.cos(b.r))+1);cx.restore()}
+  raf=requestAnimationFrame(tick)};
+ tick();
+}
+function stopConfetti(){cancelAnimationFrame(raf);raf=0;stopFx()}
+
+renderMenu();
+}
+</script>
+<script src="/jrzhome.js" data-pos="left"></script>
+</body>
+</html>
