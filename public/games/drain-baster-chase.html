@@ -1924,14 +1924,14 @@ function drawGranBoss(){drawStreet();const G=gb;
 
 /* ---------- cutscene viewer ---------- */
 let viewing=false;
-const CUTS=[['earth','🌍 The Turkey Basters Become Earth','After you eat every soap on Earth',()=>!!save.ach.earth],
-  ['finale','👵 Grandma, the Wave & the Milky Way','The ending, after the final level',()=>!!save.ach.globalbald],
-  ['charles','🥚 Charles and His Eggs','???',()=>!!save.ach.charles],
-  ['granboom','💥 Grandma Explodes into Drain Cleaner','After beating the secret Grandma boss',()=>!!save.ach.granny],
-  ['chief','🫧 The Chief Dissolves','After beating the Soap Police Chief',()=>!!save.ach.chief],
-  ['bad','🧼 Bad Ending: Opposite Day','???',()=>!!save.ach.opposite],
-  ['soapend','🫧 The Soaped Days Ending','After finishing Soaped Days',()=>!!save.ach.soapdone]];
-function renderCuts(){document.getElementById('cutList').innerHTML='<small>Cutscenes unlock here once you’ve seen them in the game.</small>'+CUTS.map(c=>c[3]()?`<button class="alt lvl mode" data-cut="${c[0]}"><b>▶ ${c[1]}</b><br><small>${c[0]==='charles'?'A secret from the title screen':c[0]==='granboom'?'From the secret Grandma’s Revenge mode':c[0]==='bad'?'The secret bad ending':c[2]}</small></button>`:`<button class="alt lvl mode" disabled><b>🔒 ${c[0]==='charles'||c[0]==='granboom'||c[0]==='bad'?'??? Secret cutscene':c[1]}</b><br><small>${c[0]==='charles'||c[0]==='granboom'||c[0]==='bad'?'Keep looking…':'Not seen yet: '+c[2]}</small></button>`).join('')}
+const CUTS=[['earth','🌍 The Turkey Basters Become Earth','After you eat every soap on Earth',()=>true],
+  ['finale','👵 Grandma, the Wave & the Milky Way','The ending, after the final level',()=>true],
+  ['charles','🥚 Charles and His Eggs','???',()=>true],
+  ['granboom','💥 Grandma Explodes into Drain Cleaner','After beating the secret Grandma boss',()=>true],
+  ['chief','🫧 The Chief Dissolves','After beating the Soap Police Chief',()=>true],
+  ['bad','🧼 Bad Ending: Opposite Day','???',()=>true],
+  ['soapend','🫧 The Soaped Days Ending','After finishing Soaped Days',()=>true]];
+function renderCuts(){document.getElementById('cutList').innerHTML='<small>Every cutscene in the game. Tap one to watch it!</small>'+CUTS.map(c=>c[3]()?`<button class="alt lvl mode" data-cut="${c[0]}"><b>▶ ${c[1]}</b><br><small>${c[0]==='charles'?'A secret from the title screen':c[0]==='granboom'?'From the secret Grandma’s Revenge mode':c[0]==='bad'?'The secret bad ending':c[2]}</small></button>`:`<button class="alt lvl mode" disabled><b>🔒 ${c[0]==='charles'||c[0]==='granboom'||c[0]==='bad'?'??? Secret cutscene':c[1]}</b><br><small>${c[0]==='charles'||c[0]==='granboom'||c[0]==='bad'?'Keep looking…':'Not seen yet: '+c[2]}</small></button>`).join('')}
 function endView(){viewing=false;toTitle();openPanel('cuts')}
 function playCut(id){initAudio();primeSpeech();soapy=false;soapIdx=-1;
   if(id==='charles'){for(const k of['cuts','start'])document.getElementById(k).classList.add('hidden');startEggEvent();return}
