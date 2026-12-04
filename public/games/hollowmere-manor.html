@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hollowmere Manor</title>
+<style>
+/* VOICE: hushed, candlelit, gently spooky storybook
+   IDEA: a haunted-manor escape game in a carved wooden cabinet frame
+   PICTURE: painterly layered SVG rooms, 960x540, candle glow and moonlight
+   COLOUR and TYPE: oxblood, walnut, brass gold, parchment; Georgia serif
+   LAYOUT: fixed 960x640 frame scaled to fit; scene above, HUD below */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0a0705;overflow:hidden;font-family:Georgia,'Times New Roman',serif;color:#f3e6c8;user-select:none;-webkit-user-select:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#1d130c,#050302)}
+#game{position:relative;width:960px;height:640px;flex:none;transform-origin:center center;box-shadow:0 0 0 3px #3a2614,0 0 0 7px #1a0f07,0 20px 80px #000;border-radius:4px;overflow:hidden;background:#000}
+#scene{position:absolute;left:0;top:0;width:960px;height:540px}
+#scene svg{display:block;width:960px;height:540px}
+#fade{position:absolute;left:0;top:0;width:960px;height:540px;background:#000;opacity:0;pointer-events:none;transition:opacity .22s}
+#fade.on{opacity:1}
+.hs{cursor:pointer;transition:filter .15s}
+.hs:hover{filter:drop-shadow(0 0 4px rgba(255,214,140,.95)) drop-shadow(0 0 10px rgba(255,180,90,.5)) brightness(1.15)}
+.glow{animation:flick 3.2s infinite ease-in-out;pointer-events:none}
+.glow2{animation:flick 2.3s infinite ease-in-out reverse;pointer-events:none}
+.fl{animation:flame .5s infinite alternate ease-in-out;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes flick{0%,100%{opacity:.9}22%{opacity:.7}45%{opacity:1}63%{opacity:.76}82%{opacity:.94}}
+@keyframes flame{from{transform:scale(1,1) skewX(-2deg)}to{transform:scale(.92,1.08) skewX(3deg)}}
+.nopt{pointer-events:none}
+/* HUD */
+#hud{position:absolute;left:0;top:540px;width:960px;height:100px;background:linear-gradient(#2e1f13,#170e08);border-top:3px solid #7a5530;display:flex;align-items:center;gap:12px;padding:0 12px}
+#hud:before{content:"";position:absolute;inset:4px;border:1px solid rgba(232,194,122,.18);pointer-events:none;border-radius:3px}
+button{font-family:inherit}
+#diaryBtn{position:relative;width:84px;height:80px;flex:none;border:2px solid #8a6538;border-radius:6px;background:linear-gradient(#4a2e18,#2a190c);color:#e8c27a;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px}
+#diaryBtn:hover,.hbtn:hover{border-color:#e8c27a;box-shadow:0 0 12px rgba(232,194,122,.4)}
+#diaryBtn .badge{position:absolute;top:-6px;right:-6px;background:#8e1d1d;color:#fff;border-radius:10px;font-size:11px;padding:2px 6px;border:1px solid #e8c27a}
+#diaryBtn.pulse{animation:pulse 1s 3}
+@keyframes pulse{50%{box-shadow:0 0 18px #ffd27a;border-color:#ffd27a}}
+#invWrap{flex:1;min-width:0;height:84px;display:flex;flex-direction:column;justify-content:center}
+#inv{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:4px 4px 6px;height:76px;align-items:center;scrollbar-width:thin;scrollbar-color:#7a5530 #1b110a}
+#inv::-webkit-scrollbar{height:6px}#inv::-webkit-scrollbar-thumb{background:#7a5530;border-radius:3px}
+.slot{flex:none;width:64px;height:64px;border:2px solid #5d4126;border-radius:6px;background:radial-gradient(circle at 50% 40%,#3b2716,#1c120a);cursor:pointer;padding:2px;transition:transform .1s}
+.slot:hover{border-color:#c9a05c;transform:translateY(-2px)}
+.slot.sel{border-color:#ffd27a;box-shadow:0 0 14px rgba(255,210,122,.75);background:radial-gradient(circle at 50% 40%,#5a3d1e,#2a1a0c)}
+.slot svg{width:100%;height:100%;display:block}
+.empty{color:#8f7550;font-style:italic;font-size:14px;padding-left:8px}
+#selName{font-size:12px;color:#e8c27a;height:14px;line-height:14px;padding-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#right{width:236px;flex:none;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+#roomName{font-size:17px;color:#f3d79a;text-align:center;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 3px #000}
+#zoneName{font-size:11px;color:#a88a5e;text-align:center;font-style:italic;margin-top:-4px}
+.hrow{display:flex;gap:6px}
+.hbtn{flex:1;height:34px;border:2px solid #8a6538;border-radius:6px;background:linear-gradient(#4a2e18,#2a190c);color:#e8c27a;cursor:pointer;font-size:14px}
+.hbtn.small{flex:0 0 44px}
+/* toast */
+#toast{z-index:19;position:absolute;left:50%;bottom:118px;transform:translate(-50%,12px);max-width:720px;background:rgba(18,11,6,.92);border:1px solid #9a7240;color:#f6e7c6;padding:10px 20px;border-radius:6px;font-style:italic;font-size:16px;text-align:center;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;box-shadow:0 6px 24px #000;line-height:1.35}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+/* modal */
+#modal{position:absolute;inset:0;background:rgba(5,3,2,.78);display:flex;align-items:center;justify-content:center;z-index:20}
+#modal.hidden,#intro.hidden,#victory.hidden{display:none}
+.panel{position:relative;width:700px;max-height:600px;overflow:auto;background:radial-gradient(ellipse at 50% 30%,#f4e6c4,#d9c294 75%,#b99a62);color:#2b1a0b;border-radius:6px;padding:20px 26px 22px;box-shadow:0 0 0 4px #4a2e16,0 0 0 7px #1a0f06,0 20px 60px #000}
+.panel h2{margin:0 0 6px;font-size:24px;font-weight:normal;text-align:center;color:#3a210d;letter-spacing:.5px}
+.panel .sub{text-align:center;font-style:italic;color:#6a4a26;margin:0 0 12px;font-size:14px}
+.x{position:absolute;top:8px;right:10px;width:34px;height:34px;border-radius:50%;border:2px solid #6a4a26;background:#e9d6aa;color:#3a210d;font-size:16px;cursor:pointer}
+.x:hover{background:#fff1cc}
+.dials{display:flex;gap:18px;justify-content:center;margin:10px 0}
+.dcol{display:flex;flex-direction:column;align-items:center;gap:6px}
+.dlabel{font-size:13px;color:#5a3a1a;height:16px}
+.dbtn{width:64px;height:30px;border-radius:6px;border:2px solid #6a4a26;background:linear-gradient(#f3e3bd,#d4b984);color:#3a210d;cursor:pointer;font-size:14px}
+.dbtn:hover{background:#fff4d6}
+.dval{width:84px;height:84px;border-radius:10px;border:3px solid #3a2410;background:radial-gradient(circle at 50% 35%,#5a4128,#24170b);display:flex;align-items:center;justify-content:center;font-size:36px;color:#f6e3b0;cursor:pointer;box-shadow:inset 0 4px 10px #000}
+.dval .digit{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;text-shadow:0 2px 2px #000;box-shadow:inset 0 -6px 10px rgba(0,0,0,.4),0 0 0 3px rgba(255,255,255,.2)}
+.preview{display:flex;justify-content:center;margin:4px 0}
+.dhint{text-align:center;font-style:italic;color:#6a4a26;font-size:14px;margin:8px 0 0}
+.solvedMsg{text-align:center;color:#2f6b2a;font-size:18px;height:22px;margin-top:6px}
+/* diary */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{background:rgba(255,250,235,.55);border:1px solid #9a7a4a;border-radius:4px;padding:8px;text-align:center;box-shadow:2px 3px 6px rgba(60,30,0,.25);transform:rotate(-.6deg)}
+.card:nth-child(2n){transform:rotate(.8deg)}
+.card svg{width:100%;height:120px;display:block}
+.card .cap{font-size:13px;margin-top:4px;color:#3a210d}
+.card .cap b{display:block;font-size:14px}
+.card.lock{opacity:.45;font-style:italic}
+/* sliding */
+.slide{display:grid;grid-template-columns:repeat(3,110px);grid-template-rows:repeat(3,110px);gap:4px;background:#2a190b;padding:6px;border-radius:4px;margin:0 auto;width:max-content;box-shadow:0 0 0 3px #8a6538}
+.tile{width:110px;height:110px;cursor:pointer;border-radius:2px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,220,150,.3)}
+.tile svg{width:110px;height:110px;display:block}
+.tile.blank{background:#140b04;cursor:default;box-shadow:inset 0 0 18px #000}
+.tile:not(.blank):hover{filter:brightness(1.2)}
+.prow{display:flex;justify-content:center;gap:16px;align-items:center;margin-top:10px;font-size:15px}
+.pbtn{padding:8px 16px;border-radius:6px;border:2px solid #6a4a26;background:linear-gradient(#f3e3bd,#d4b984);color:#3a210d;cursor:pointer;font-size:15px}
+.pbtn:hover{background:#fff4d6}
+/* piano */
+.piano{position:relative;width:490px;height:200px;margin:8px auto;background:#140b05;padding:10px;border-radius:6px;box-shadow:0 0 0 4px #3a2410}
+.wk{position:absolute;top:10px;width:66px;height:180px;background:linear-gradient(#fffdf4,#e9e0c8);border:1px solid #6a5a40;border-radius:0 0 6px 6px;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:16px;color:#5a4a30}
+.wk:active,.wk.down{background:linear-gradient(#e8d9a8,#d4c28a)}
+.bk{position:absolute;top:10px;width:40px;height:110px;background:linear-gradient(#333,#000);border-radius:0 0 4px 4px;pointer-events:none}
+.seq{text-align:center;font-size:22px;letter-spacing:6px;color:#3a210d;height:30px}
+/* pipes */
+.pipes{display:block;margin:0 auto}
+.pcell{cursor:pointer}
+.pcell:hover rect.bg{fill:#4a3420}
+/* intro & victory */
+#intro,#victory{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(40,24,12,.86),rgba(4,2,1,.97))}
+.title{font-size:54px;color:#f3d79a;letter-spacing:2px;text-shadow:0 4px 18px #000,0 0 30px rgba(255,180,80,.25);margin:0;text-align:center;font-weight:normal}
+.tsub{text-align:center;color:#cbb08a;font-style:italic;margin:6px 0 20px;font-size:17px}
+.big{display:block;margin:18px auto 0;padding:12px 34px;font-size:20px;border-radius:8px;border:2px solid #e8c27a;background:linear-gradient(#6a4120,#2e1a0b);color:#f6e3b0;cursor:pointer}
+.big:hover{box-shadow:0 0 22px rgba(232,194,122,.6)}
+.howto{max-width:560px;margin:0 auto;color:#e6d3ae;font-size:15px;line-height:1.55}
+.howto li{margin:3px 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 30px;max-width:420px;margin:18px auto;font-size:18px}
+.stats div:nth-child(odd){color:#cbb08a;text-align:right}
+.stats div:nth-child(even){color:#f6e3b0}
+/* dev map */
+#devBtn{position:absolute;top:8px;right:8px;z-index:15;font-size:11px;padding:4px 8px;border-radius:4px;border:1px solid rgba(232,194,122,.35);background:rgba(15,9,5,.55);color:rgba(232,194,122,.7);cursor:pointer}
+#devBtn:hover{color:#e8c27a;border-color:#e8c27a}
+#dev{position:absolute;top:34px;right:8px;z-index:15;width:330px;max-height:480px;overflow:auto;background:rgba(14,9,5,.95);border:1px solid #7a5530;border-radius:6px;padding:10px 12px;font-size:12px;color:#e6d3ae}
+#dev.hidden{display:none}
+#dev h4{margin:8px 0 4px;color:#e8c27a;font-weight:normal;font-size:13px;border-bottom:1px solid #4a3420}
+#dev .r{display:flex;justify-content:space-between;padding:3px 4px;cursor:pointer;border-radius:3px}
+#dev .r:hover{background:#3a2614}
+#dev .r.cur{background:#5a3a1a}
+#dev .r small{color:#a88a5e}
+#dev .note{color:#a88a5e;font-style:italic;margin:4px 0}
+
+/* opening animations */
+.a-pop{animation:aPop .6s .5s both;transform-box:fill-box;transform-origin:50% 50%}
+.a-pop2{animation:aPop .6s 1.3s both;transform-box:fill-box;transform-origin:50% 50%}
+@keyframes aPop{from{transform:scale(0);opacity:0}70%{transform:scale(1.2);opacity:1}to{transform:scale(1);opacity:1}}
+.a-swR{animation:aSw .8s ease-out both;transform-box:fill-box;transform-origin:100% 50%}
+.a-swL{animation:aSw .8s ease-out both;transform-box:fill-box;transform-origin:0% 50%}
+@keyframes aSw{from{transform:scaleX(.03)}to{transform:scaleX(1)}}
+.a-lid{animation:aLid .8s ease-out both;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes aLid{from{transform:scaleY(.06)}to{transform:scaleY(1)}}
+.a-rise{animation:aRise 1.5s ease-out both}
+@keyframes aRise{from{transform:translateY(96px)}to{transform:translateY(0)}}
+.a-spin{animation:aSpin 1.5s ease-out both;transform-box:fill-box;transform-origin:50% 50%}
+@keyframes aSpin{from{transform:rotate(-1080deg)}to{transform:rotate(0)}}
+.a-up{animation:aUp .7s cubic-bezier(.3,1.6,.6,1) both}
+@keyframes aUp{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+.a-fade{animation:aFade 1.1s both}
+@keyframes aFade{from{opacity:0}}
+.a-fadeout{animation:aFadeOut 1.3s both}
+@keyframes aFadeOut{from{opacity:1}to{opacity:0}}
+.a-grow{animation:aGrow 1s cubic-bezier(.3,1.4,.6,1) both;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes aGrow{from{transform:scale(.2)}to{transform:scale(1)}}
+.a-slide{animation:aSlide .8s ease-out both}
+@keyframes aSlide{from{transform:translateX(-40px)}to{transform:none}}
+/* diary extras */
+.card{position:relative}
+.card.open{cursor:zoom-in;transition:transform .15s,box-shadow .15s}
+.card.open:hover{transform:rotate(0) scale(1.04);box-shadow:3px 6px 14px rgba(60,30,0,.4)}
+.card.used{opacity:.42;filter:grayscale(.6)}
+.card .stamp{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-14deg);border:3px solid #8e1d1d;color:#8e1d1d;font-weight:bold;letter-spacing:2px;padding:2px 10px;border-radius:4px;font-size:15px}
+.bigclue{background:rgba(255,250,235,.6);border:1px solid #9a7a4a;border-radius:4px;padding:12px;box-shadow:2px 4px 10px rgba(60,30,0,.3)}
+.bigclue svg{display:block;width:100%;height:400px}
+/* hint */
+.hintbox{display:flex;gap:16px;align-items:center;background:rgba(255,250,235,.55);border:1px solid #9a7a4a;border-radius:6px;padding:14px 18px}
+.hintbox p{margin:0;font-size:19px;line-height:1.4;color:#2b1a0b}
+/* inspect card */
+#inspect{position:absolute;left:50%;top:150px;transform:translate(-50%,0) scale(.9);width:400px;z-index:12;background:radial-gradient(ellipse at 50% 30%,#f4e6c4,#d9c294 75%,#b99a62);color:#2b1a0b;border-radius:6px;padding:16px 18px 14px;box-shadow:0 0 0 3px #4a2e16,0 0 0 6px #1a0f06,0 16px 50px #000;display:flex;gap:16px;align-items:center;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+#inspect.show{opacity:1;pointer-events:auto;transform:translate(-50%,0) scale(1)}
+#inspect .big{width:130px;height:130px;flex:none;margin:0;padding:6px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#4a3018,#1c120a);box-shadow:inset 0 4px 14px #000,0 0 0 3px #8a6538}
+#inspect .big svg{width:100%;height:100%;display:block}
+#inspect h3{margin:0 0 4px;font-weight:normal;font-size:20px;color:#3a210d}
+#inspect p{margin:0 0 10px;font-size:14px;line-height:1.4;font-style:italic;color:#4a2e14}
+#inspect .tip{font-size:12px;color:#6a4a26;font-style:normal;margin-bottom:8px}
+#inspect .btns{display:flex;gap:8px}
+#inspect .pbtn{padding:6px 14px;font-size:14px}
+#inspect .x{width:28px;height:28px;font-size:13px;top:6px;right:6px}
+/* clue flying into diary */
+.fly{position:absolute;left:0;top:0;width:200px;z-index:25;pointer-events:none;background:#f4e6c4;border:2px solid #8a6538;border-radius:4px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.7);color:#3a210d;text-align:center;font-size:13px}
+.fly svg{width:100%;height:110px;display:block}
+/* map */
+.mapwrap svg{width:100%;height:auto;display:block}
+.mroom{cursor:pointer}
+.mroom:hover rect{stroke:#ffd27a;stroke-width:3}
+.mroom.cur{cursor:default}
+.mlegend{display:flex;justify-content:center;gap:18px;font-size:13px;color:#5a3a1a;margin-top:6px;flex-wrap:wrap}
+.mlegend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid #3a2410}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<div id="wrap">
+ <div id="game">
+  <div id="scene"></div>
+  <div id="fade"></div>
+  <div id="toast"></div>
+  <div id="inspect"><button class="x" id="ix" aria-label="Close">✕</button><div class="big" id="ibig"></div><div><h3 id="iname"></h3><p id="idesc"></p></div></div>
+  <button id="devBtn" title="Prototype navigation map">⚑ Dev Map</button>
+  <div id="dev" class="hidden"></div>
+  <div id="hud">
+   <button id="diaryBtn" title="Clue Diary"><svg width="38" height="38" viewBox="0 0 40 40"><rect x="6" y="4" width="28" height="32" rx="3" fill="#6b3a1c" stroke="#e8c27a" stroke-width="1.5"/><rect x="9" y="4" width="3" height="32" fill="#4a2410"/><path d="M16 12h13M16 17h13M16 22h9" stroke="#e8c27a" stroke-width="1.5"/><circle cx="27" cy="29" r="3" fill="none" stroke="#e8c27a"/></svg>Diary<span class="badge" id="badge">0</span></button>
+   <div id="invWrap"><div id="inv"></div><div id="selName"></div></div>
+   <div id="right">
+    <div id="roomName">Foyer</div>
+    <div id="zoneName">Ground Floor</div>
+    <div class="hrow"><button class="hbtn" id="hintBtn" title="Get a hint">Hint (?)</button><button class="hbtn" id="mapBtn" title="Map of visited rooms">Map</button><button class="hbtn small" id="muteBtn" title="Mute / unmute">♪</button></div>
+   </div>
+  </div>
+  <div id="modal" class="hidden"><div class="panel"><button class="x" id="mx" aria-label="Close">✕</button><h2 id="mt"></h2><div id="mb"></div></div></div>
+  <div id="intro">
+   <div>
+    <h1 class="title">Hollowmere Manor</h1>
+    <p class="tsub">The storm has passed. The doors have locked behind you. Find the Master Moon Key and escape.</p>
+    <ul class="howto">
+     <li><b>Click</b> glowing objects and doors to examine, collect and travel.</li>
+     <li><b>Select</b> an inventory item, then click something in the room to use it.</li>
+     <li>With one item selected, <b>click another item</b> to try combining them.</li>
+     <li>Clues you examine are sketched into your <b>Diary</b>. Stuck? Press <b>Hint</b>.</li>
+    </ul>
+    <button class="big" id="startBtn">Enter the Manor</button>
+   </div>
+  </div>
+  <div id="victory" class="hidden">
+   <div>
+    <h1 class="title">You Escaped!</h1>
+    <p class="tsub">The moon key turns, the great door groans open, and cold night air rushes in. Hollowmere lets you go… for now.</p>
+    <div class="stats" id="stats"></div>
+    <button class="big" id="againBtn">Play Again</button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<script>
+{
+/* ================= UTILITIES ================= */
+const $=s=>document.querySelector(s);
+const rng=seed=>()=>((seed=(seed*16807)%2147483647)/2147483647);
+function starPts(cx,cy,R,r,n=5){let p=[];for(let i=0;i<n*2;i++){const a=-Math.PI/2+i*Math.PI/n,rr=i%2?r:R;p.push((cx+Math.cos(a)*rr).toFixed(1)+','+(cy+Math.sin(a)*rr).toFixed(1))}return p.join(' ')}
+const CEL=['moon','sun','star','comet','ringed'];
+const TOY=['duck','boat','kite','house','ball'];
+function sym(n,c='#2a1a0a'){switch(n){
+ case'moon':return`<path d="M62 12 A40 40 0 1 0 62 88 A46 46 0 0 1 62 12Z" fill="${c}"/>`;
+ case'sun':{let s=`<circle cx="50" cy="50" r="18" fill="${c}"/>`;for(let i=0;i<8;i++){const a=i*Math.PI/4;s+=`<line x1="${50+Math.cos(a)*26}" y1="${50+Math.sin(a)*26}" x2="${50+Math.cos(a)*40}" y2="${50+Math.sin(a)*40}" stroke="${c}" stroke-width="7" stroke-linecap="round"/>`}return s}
+ case'star':return`<polygon points="${starPts(50,53,42,17)}" fill="${c}"/>`;
+ case'heart':return`<path d="M50 84 C20 62 8 42 22 26 C34 13 48 22 50 34 C52 22 66 13 78 26 C92 42 80 62 50 84Z" fill="${c}"/>`;
+ case'eye':return`<path d="M8 50 Q50 10 92 50 Q50 90 8 50Z" fill="none" stroke="${c}" stroke-width="7"/><circle cx="50" cy="50" r="14" fill="${c}"/>`;
+ case'comet':return`<circle cx="68" cy="32" r="17" fill="${c}"/><path d="M56 44 L16 84 M62 50 L30 92 M52 38 L10 70" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`;
+ case'ringed':return`<circle cx="50" cy="50" r="22" fill="${c}"/><ellipse cx="50" cy="52" rx="44" ry="12" fill="none" stroke="${c}" stroke-width="6" transform="rotate(-18 50 52)"/>`;
+ case'duck':return`<ellipse cx="44" cy="64" rx="34" ry="20" fill="${c}"/><circle cx="68" cy="36" r="15" fill="${c}"/><path d="M80 32 L97 38 L80 44Z" fill="${c}"/><path d="M12 56 L3 42 L24 52Z" fill="${c}"/>`;
+ case'boat':return`<path d="M6 66 H94 L80 88 H20Z" fill="${c}"/><rect x="47" y="10" width="5" height="56" fill="${c}"/><path d="M54 14 L86 60 H54Z" fill="${c}"/><path d="M45 24 L20 60 H45Z" fill="${c}"/>`;
+ case'kite':return`<path d="M50 4 L80 38 L50 72 L20 38Z" fill="${c}"/><path d="M50 72 Q38 82 52 88 Q64 94 50 100" stroke="${c}" stroke-width="3" fill="none"/><path d="M40 80 l10 3 -10 6z M54 90 l10 -4 0 8z" fill="${c}"/>`;
+ case'house':return`<path d="M10 50 L50 12 L90 50Z" fill="${c}"/><rect x="20" y="48" width="60" height="42" fill="${c}"/><rect x="66" y="18" width="10" height="20" fill="${c}"/>`;
+ case'ball':return`<circle cx="50" cy="50" r="38" fill="${c}"/><path d="M50 12 V88 M12 50 H88" stroke="#000" stroke-opacity=".25" stroke-width="5"/>`;
+}}
+const symAt=(n,x,y,s,c)=>`<g transform="translate(${x-s/2},${y-s/2}) scale(${s/100})">${sym(n,c)}</g>`;
+const symHTML=(n,c='#f6e3b0',sz=58)=>`<svg viewBox="0 0 100 100" width="${sz}" height="${sz}">${sym(n,c)}</svg>`;
+const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+
+/* ================= SVG DEFS ================= */
+function wp(id,bg,fg,ac){return`<pattern id="${id}" width="64" height="88" patternUnits="userSpaceOnUse"><rect width="64" height="88" fill="${bg}"/><path d="M32 10 C42 22 46 32 32 46 C18 32 22 22 32 10Z" fill="${fg}"/><path d="M32 46 C38 54 46 56 50 50 M32 46 C26 54 18 56 14 50" stroke="${fg}" stroke-width="2.5" fill="none"/><circle cx="32" cy="68" r="3" fill="${ac}"/><circle cx="0" cy="44" r="4" fill="${ac}"/><circle cx="64" cy="44" r="4" fill="${ac}"/><path d="M0 0V88M64 0V88" stroke="${ac}" stroke-opacity=".3" stroke-width="2"/></pattern>`}
+$('#defs').innerHTML=
+ wp('wpRed','#4a1d1b','#5e2925','#73382c')+wp('wpGreen','#1f3326','#2b4632','#3d5a3c')+wp('wpBlue','#1d2a3e','#2a3b55','#3c4f6e')+
+ wp('wpPlum','#3a1d2e','#4c2a3e','#5f3a4c')+wp('wpPurple','#2c1f3a','#3b2b4d','#4f3c62')+
+ `<pattern id="wpNursery" width="150" height="76" patternUnits="userSpaceOnUse"><rect width="150" height="76" fill="#4f6580"/><path d="M0 70 Q37 62 75 70 T150 70" stroke="#6b82a0" stroke-width="3" fill="none"/>${symAt('boat',25,34,32,'#e8dcb4')}${symAt('duck',75,34,32,'#f0d27a')}${symAt('kite',125,32,30,'#e8a7a0')}</pattern>
+ <pattern id="woodFloor" width="160" height="28" patternUnits="userSpaceOnUse"><rect width="160" height="28" fill="#5a3a1f"/><rect width="100" height="13" fill="#64412a"/><rect x="100" width="60" height="13" fill="#4f321b"/><rect y="14" width="40" height="14" fill="#4c3019"/><rect x="40" y="14" width="120" height="14" fill="#5f3d22"/><path d="M0 13.5H160M0 27.5H160M100 0V13M40 14V28" stroke="#2a180b" stroke-width="1.5"/><path d="M10 6 Q40 4 80 7 M50 21 Q90 19 140 22" stroke="#3f2914" stroke-width=".8" fill="none" opacity=".6"/></pattern>
+ <pattern id="woodPanel" width="90" height="200" patternUnits="userSpaceOnUse"><rect width="90" height="200" fill="#3e2614"/><rect x="8" y="10" width="74" height="84" rx="3" fill="#47301b" stroke="#25150a" stroke-width="3"/><rect x="8" y="106" width="74" height="84" rx="3" fill="#47301b" stroke="#25150a" stroke-width="3"/><path d="M12 14h66M12 110h66" stroke="#6a4a2a" stroke-width="1.5"/></pattern>
+ <pattern id="stone" width="120" height="60" patternUnits="userSpaceOnUse"><rect width="120" height="60" fill="#2b2926"/><rect x="2" y="2" width="56" height="26" rx="4" fill="#45413c"/><rect x="62" y="2" width="56" height="26" rx="4" fill="#3f3b36"/><rect x="-28" y="32" width="56" height="26" rx="4" fill="#423e39"/><rect x="32" y="32" width="56" height="26" rx="4" fill="#3b3833"/><rect x="92" y="32" width="56" height="26" rx="4" fill="#47433e"/><path d="M6 6h40M66 6h30M36 36h30" stroke="#5a5650" stroke-width="1.2" opacity=".6"/></pattern>
+ <pattern id="brick" width="60" height="30" patternUnits="userSpaceOnUse"><rect width="60" height="30" fill="#2a160f"/><rect x="1" y="1" width="58" height="13" rx="2" fill="#5a2c1e"/><rect x="-29" y="16" width="58" height="13" rx="2" fill="#4f2619"/><rect x="31" y="16" width="58" height="13" rx="2" fill="#552a1c"/></pattern>
+ <pattern id="checker" width="80" height="80" patternUnits="userSpaceOnUse"><rect width="80" height="80" fill="#d6c7a4"/><rect width="40" height="40" fill="#2e2a24"/><rect x="40" y="40" width="40" height="40" fill="#2e2a24"/></pattern>
+ <pattern id="tileWall" width="36" height="36" patternUnits="userSpaceOnUse"><rect width="36" height="36" fill="#8a8170"/><rect x="1.5" y="1.5" width="33" height="33" rx="2" fill="#bdb39a"/><path d="M5 5h20" stroke="#ddd5c0" stroke-width="2"/></pattern>
+ <pattern id="bathTile" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#5d7472"/><rect x="1" y="1" width="28" height="28" rx="2" fill="#8fa8a2"/><path d="M4 4h14" stroke="#b8cec8" stroke-width="2"/></pattern>
+ <pattern id="plank" width="44" height="120" patternUnits="userSpaceOnUse"><rect width="44" height="120" fill="#4a3320"/><rect x="2" width="40" height="120" fill="#5a4029"/><path d="M14 0 Q18 60 12 120M30 0 Q26 50 32 120" stroke="#46301c" fill="none"/><circle cx="22" cy="30" r="2" fill="#2a1a0c"/><circle cx="22" cy="100" r="2" fill="#2a1a0c"/></pattern>
+ <pattern id="grass" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#16241a"/><path d="M4 20 L7 8 L9 20 M18 20 L20 5 L23 20 M30 20 L33 10 L35 20" fill="#22382a"/></pattern>
+ <pattern id="flagstone" width="100" height="50" patternUnits="userSpaceOnUse"><rect width="100" height="50" fill="#26231f"/><path d="M2 2h46v21H2zM52 2h46v21H52zM-23 27h46v21h-46zM27 27h46v21H27zM77 27h46v21H77z" fill="#3a3631"/></pattern>
+ <radialGradient id="glowG"><stop offset="0" stop-color="#ffd27e" stop-opacity=".55"/><stop offset=".35" stop-color="#ff9a3c" stop-opacity=".2"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient>
+ <radialGradient id="coolG"><stop offset="0" stop-color="#b8d4ff" stop-opacity=".35"/><stop offset="1" stop-color="#8ab0ff" stop-opacity="0"/></radialGradient>
+ <radialGradient id="greenG"><stop offset="0" stop-color="#b6ff8a" stop-opacity=".45"/><stop offset="1" stop-color="#6aff4a" stop-opacity="0"/></radialGradient>
+ <radialGradient id="vig" cx=".5" cy=".5" r=".72"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></radialGradient>
+ <linearGradient id="wallShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".55" stop-color="#000" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+ <linearGradient id="floorShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity=".05"/></linearGradient>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070d24"/><stop offset=".7" stop-color="#1c2b55"/><stop offset="1" stop-color="#34406a"/></linearGradient>
+ <radialGradient id="moonG"><stop offset="0" stop-color="#fffdf0"/><stop offset=".8" stop-color="#efe3b4"/><stop offset="1" stop-color="#d8c890"/></radialGradient>
+ <radialGradient id="moonHalo"><stop offset="0" stop-color="#cfe0ff" stop-opacity=".45"/><stop offset="1" stop-color="#9ab8ff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe3a0"/><stop offset=".5" stop-color="#c39338"/><stop offset="1" stop-color="#6e4f16"/></linearGradient>
+ <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b8bcc4"/><stop offset="1" stop-color="#5e626a"/></linearGradient>
+ <linearGradient id="iron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c5c62"/><stop offset="1" stop-color="#26262a"/></linearGradient>
+ <linearGradient id="copperG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4b07a"/><stop offset=".5" stop-color="#b8653a"/><stop offset="1" stop-color="#6a3018"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfe8ff" stop-opacity=".35"/><stop offset=".5" stop-color="#9cc0e0" stop-opacity=".08"/><stop offset="1" stop-color="#cfe8ff" stop-opacity=".22"/></linearGradient>
+ <radialGradient id="fireG" cx=".5" cy=".85" r=".8"><stop offset="0" stop-color="#fff3b0"/><stop offset=".3" stop-color="#ffa63a"/><stop offset=".7" stop-color="#b8360a" stop-opacity=".7"/><stop offset="1" stop-color="#3a0a00" stop-opacity="0"/></radialGradient>
+ <radialGradient id="voidG" cx=".5" cy=".6" r=".7"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#1c120a"/></radialGradient>
+ <linearGradient id="frostG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef8ff"/><stop offset=".5" stop-color="#a8d0ec"/><stop offset="1" stop-color="#6c9cc4"/></linearGradient>
+ <linearGradient id="clothG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8dcc0"/><stop offset="1" stop-color="#a8987a"/></linearGradient>
+ <linearGradient id="caskG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a2210"/><stop offset=".5" stop-color="#7a4e28"/><stop offset="1" stop-color="#3a2210"/></linearGradient>
+ <linearGradient id="bellG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3c14"/><stop offset=".35" stop-color="#d8a850"/><stop offset=".6" stop-color="#a87a2a"/><stop offset="1" stop-color="#3a2408"/></linearGradient>`;
+
+/* ================= ART HELPERS ================= */
+function base(wall,floor,h=400){return`<rect width="960" height="${h}" fill="${wall}"/><rect width="960" height="${h}" fill="url(#wallShade)"/><rect y="${h}" width="960" height="${540-h}" fill="${floor}"/><rect y="${h}" width="960" height="${540-h}" fill="url(#floorShade)"/><rect y="${h-16}" width="960" height="16" fill="#2b1a0e"/><rect y="${h-16}" width="960" height="3" fill="#6a4624"/><rect width="960" height="22" fill="#1b110a"/><rect y="22" width="960" height="6" fill="#4a3018"/><rect y="28" width="960" height="2" fill="#120a05"/>`}
+function fx(lights=[],cool=[]){return`<g class="nopt">${lights.map(([x,y,r],i)=>`<circle class="${i%2?'glow2':'glow'}" cx="${x}" cy="${y}" r="${r}" fill="url(#glowG)"/>`).join('')}${cool.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="url(#coolG)"/>`).join('')}<rect width="960" height="540" fill="url(#vig)"/></g>`}
+const flame=(x,y,s=1)=>`<g class="fl"><path d="M${x} ${y-16*s} C${x+7*s} ${y-6*s} ${x+6*s} ${y} ${x} ${y} C${x-6*s} ${y} ${x-7*s} ${y-6*s} ${x} ${y-16*s}Z" fill="#ffb84a"/><path d="M${x} ${y-9*s} C${x+3*s} ${y-4*s} ${x+3*s} ${y} ${x} ${y} C${x-3*s} ${y} ${x-3*s} ${y-4*s} ${x} ${y-9*s}Z" fill="#fff6c8"/></g>`;
+function sconce(x,y){return`<path d="M${x-4} ${y+40} Q${x-22} ${y+30} ${x-14} ${y+12} H${x+14} Q${x+22} ${y+30} ${x+4} ${y+40}Z" fill="url(#brass)" stroke="#3a2808"/><rect x="${x-5}" y="${y-14}" width="10" height="26" fill="#efe6d0" stroke="#7a6a50"/>${flame(x,y-14,1)}`}
+function door(x,y,w,h,o={}){
+ const c=o.col||'#5b3518',r=o.arch?w/2:0;
+ const out=o.arch?`M${x} ${y+h}V${y+r}A${r} ${r} 0 0 1 ${x+w} ${y+r}V${y+h}Z`:`M${x} ${y+h}V${y}H${x+w}V${y+h}Z`;
+ let s=`<path d="${out}" fill="#140b05" stroke="#0a0603" stroke-width="14"/><path d="${out}" fill="none" stroke="#6a4624" stroke-width="4"/>`;
+ if(o.open){s+=`<path d="${out}" fill="url(#voidG)"/>`+(o.inner||'')}
+ else{
+  s+=`<path d="${out}" fill="${c}" stroke="#120a04" stroke-width="3"/>`;
+  const px=x+w*.15,pw=w*.7,top=y+r+8,ph=(y+h-top);
+  s+=`<rect x="${px}" y="${top}" width="${pw}" height="${ph*.4}" rx="3" fill="rgba(0,0,0,.12)" stroke="rgba(0,0,0,.4)" stroke-width="4"/><rect x="${px}" y="${top+ph*.48}" width="${pw}" height="${ph*.44}" rx="3" fill="rgba(0,0,0,.12)" stroke="rgba(0,0,0,.4)" stroke-width="4"/><path d="M${px+3} ${top+4}H${px+pw-3}" stroke="rgba(255,220,160,.18)" stroke-width="2"/><circle cx="${x+w*.84}" cy="${y+h*.58}" r="6" fill="url(#brass)" stroke="#3a2808"/>`;
+  if(o.lock)s+=padlock(x+w*.84,y+h*.58+26,.8);
+  if(o.extra)s+=o.extra;
+ }
+ return s;
+}
+const padlock=(x,y,s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><path d="M-8 0V-8a8 8 0 0 1 16 0V0" fill="none" stroke="#8a8a90" stroke-width="3.5"/><rect x="-11" y="-1" width="22" height="18" rx="3" fill="url(#brass)" stroke="#3a2808"/><circle cy="7" r="2.5" fill="#1a1006"/></g>`;
+function arrow(x,y,dir,label){const rot={down:0,up:180,left:90,right:-90}[dir];return`<g transform="translate(${x},${y})"><circle r="24" fill="rgba(20,12,6,.6)" stroke="rgba(232,194,122,.75)" stroke-width="2"/><path d="M-10 -5 L0 6 L10 -5" transform="rotate(${rot})" stroke="#e8c27a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="-46" y="28" width="92" height="20" rx="10" fill="rgba(10,6,3,.65)"/><text y="43" text-anchor="middle" font-size="13" fill="#e8c27a" font-family="Georgia">${label}</text></g>`}
+function stars(x,y,w,h,n,seed){const r=rng(seed);let s='';for(let i=0;i<n;i++)s+=`<circle cx="${(x+r()*w).toFixed(1)}" cy="${(y+r()*h).toFixed(1)}" r="${(r()*1.4+.3).toFixed(1)}" fill="#fff" opacity="${(r()*.6+.3).toFixed(2)}"/>`;return s}
+function win(x,y,w,h,seed=3,curtain='#5a1416'){return`<rect x="${x-10}" y="${y-10}" width="${w+20}" height="${h+20}" fill="#24160b" stroke="#0e0804" stroke-width="3"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#sky)"/>${stars(x,y,w,h*.7,18,seed)}<circle cx="${x+w*.68}" cy="${y+h*.28}" r="${w*.36}" fill="url(#moonHalo)"/><circle cx="${x+w*.68}" cy="${y+h*.28}" r="${w*.12}" fill="url(#moonG)"/><path d="M${x} ${y+h} L${x+w*.2} ${y+h*.78} L${x+w*.35} ${y+h*.86} L${x+w*.55} ${y+h*.7} L${x+w*.8} ${y+h*.85} L${x+w} ${y+h*.76} V${y+h}Z" fill="#0b0f1a"/><path d="M${x+w/2} ${y}V${y+h}M${x} ${y+h/2}H${x+w}" stroke="#24160b" stroke-width="7"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#glass)"/><rect x="${x-18}" y="${y+h+8}" width="${w+36}" height="10" fill="#3a2414"/>${curtain?`<path d="M${x-26} ${y-18} Q${x-6} ${y+h*.5} ${x-30} ${y+h+20} H${x-48} V${y-18}Z" fill="${curtain}"/><path d="M${x+w+26} ${y-18} Q${x+w+6} ${y+h*.5} ${x+w+30} ${y+h+20} H${x+w+48} V${y-18}Z" fill="${curtain}"/><rect x="${x-52}" y="${y-24}" width="${w+104}" height="10" rx="5" fill="url(#brass)"/>`:''}`}
+function frame(x,y,w,h,inner){return`<rect x="${x-12}" y="${y-12}" width="${w+24}" height="${h+24}" fill="url(#brass)" stroke="#3a2808" stroke-width="2"/><rect x="${x-5}" y="${y-5}" width="${w+10}" height="${h+10}" fill="#3a2414"/><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="hidden">${inner}</svg>`}
+function books(x,y,w,h,shelves,seed){const r=rng(seed);const cols=['#5a1a1a','#1f3a2a','#2a2a4a','#5a4020','#3a1a3a','#6a5030','#203040','#4a2a18'];let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#2a170a" stroke="#120a04" stroke-width="5"/>`;const sh=h/shelves;for(let i=0;i<shelves;i++){const by=y+i*sh;let bx=x+6;while(bx<x+w-14){const bw=8+r()*12,bh=sh*(.6+r()*.3);s+=`<rect x="${bx.toFixed(1)}" y="${(by+sh-6-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${cols[Math.floor(r()*cols.length)]}" stroke="#0e0804"/><rect x="${bx.toFixed(1)}" y="${(by+sh-6-bh+6).toFixed(1)}" width="${bw.toFixed(1)}" height="2" fill="#c9a05c" opacity=".55"/>`;bx+=bw+1;if(r()<.08){s+=`<rect x="${bx}" y="${(by+sh-6-bh*.7).toFixed(1)}" width="${(bh*.7).toFixed(1)}" height="9" fill="#4a2a18" transform="rotate(-18 ${bx} ${by+sh-6})"/>`;bx+=14}}s+=`<rect x="${x}" y="${(by+sh-6).toFixed(1)}" width="${w}" height="6" fill="#4a2c14"/>`}return s}
+const rug=(cx,cy,rx,ry,c='#5a1a1a')=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${c}" stroke="#c9a05c" stroke-width="3"/><ellipse cx="${cx}" cy="${cy}" rx="${rx*.8}" ry="${ry*.72}" fill="none" stroke="#c9a05c" stroke-width="1.5" stroke-dasharray="6 5" opacity=".7"/>`;
+const shadow=(cx,cy,rx,ry)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#000" opacity=".45"/>`;
+
+/* ================= ITEMS ================= */
+function keyIcon(fill,bow){return`<g transform="rotate(-35 30 30)">${bow||`<circle cx="16" cy="30" r="10" fill="none" stroke="${fill}" stroke-width="5"/>`}<rect x="25" y="27" width="28" height="6" rx="2" fill="${fill}"/><rect x="44" y="33" width="4" height="8" fill="${fill}"/><rect x="50" y="33" width="4" height="6" fill="${fill}"/></g>`}
+const tileIcon=i=>`<svg viewBox="${(i%3)*100} ${Math.floor(i/3)*100} 100 100" width="60" height="60" x="0" y="0">${pic()}</svg><rect x="1" y="1" width="58" height="58" fill="none" stroke="#c9a05c" stroke-width="2"/>`;
+const ITEMS={
+ poker:{n:'Fireplace Poker',i:`<path d="M10 52 L46 12" stroke="#2a2a2e" stroke-width="5" stroke-linecap="round"/><path d="M46 12 L52 6 M46 12 L54 16" stroke="#3a3a40" stroke-width="4" stroke-linecap="round"/><circle cx="9" cy="53" r="6" fill="none" stroke="url(#brass)" stroke-width="3"/>`},
+ candle:{n:'Unlit Candle',i:`<rect x="24" y="14" width="12" height="32" rx="2" fill="#f2ead6" stroke="#8a7a5a"/><line x1="30" y1="14" x2="30" y2="8" stroke="#222" stroke-width="2"/><ellipse cx="30" cy="48" rx="16" ry="5" fill="url(#brass)"/>`},
+ matches:{n:'Box of Matches',i:`<rect x="10" y="22" width="40" height="22" rx="2" fill="#9a2a1a" stroke="#3a0a04"/><rect x="14" y="27" width="32" height="12" fill="#e8d8a8"/><text x="30" y="36" font-size="8" text-anchor="middle" fill="#9a2a1a" font-family="Georgia">MATCH</text><rect x="20" y="12" width="3" height="14" fill="#d8c090"/><circle cx="21.5" cy="12" r="2.5" fill="#c02a1a"/><rect x="28" y="10" width="3" height="14" fill="#d8c090" transform="rotate(12 29 24)"/><circle cx="27" cy="10" r="2.5" fill="#c02a1a"/>`},
+ litCandle:{n:'Lit Candle',i:`<circle cx="30" cy="12" r="14" fill="url(#glowG)"/><rect x="24" y="20" width="12" height="26" rx="2" fill="#f2ead6" stroke="#8a7a5a"/><ellipse cx="30" cy="48" rx="16" ry="5" fill="url(#brass)"/><path d="M30 6 C35 12 34 18 30 18 C26 18 25 12 30 6Z" fill="#ffb84a"/><path d="M30 11 C32 14 32 18 30 18 C28 18 28 14 30 11Z" fill="#fff6c8"/>`},
+ crowbar:{n:'Rusty Crowbar',i:`<path d="M12 52 L44 14 Q50 6 54 12 Q56 16 50 18" stroke="#8a3a1a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M12 52 l-4 2" stroke="#8a3a1a" stroke-width="5" stroke-linecap="round"/><circle cx="26" cy="36" r="2" fill="#5a2008"/><circle cx="36" cy="25" r="1.5" fill="#c06030"/>`},
+ silverKey:{n:'Small Silver Key',i:keyIcon('url(#silver)')},
+ brassKey:{n:'Brass Skeleton Key',i:keyIcon('url(#brass)',`<path d="M16 18 l4 6 7-1 -3 7 3 7 -7-1 -4 6 -4-6 -7 1 3-7 -3-7 7 1Z" fill="url(#brass)" stroke="#5a3a08"/><circle cx="16" cy="30" r="3.5" fill="#2a1a0a"/>`)},
+ tile1:{n:'Missing Tile Piece #1',i:tileIcon(1)},
+ tile2:{n:'Missing Tile Piece #2',i:tileIcon(5)},
+ tile3:{n:'Missing Tile Piece #3',i:tileIcon(6)},
+ valve:{n:'Alembic Valve Wheel',i:`<circle cx="30" cy="30" r="20" fill="none" stroke="url(#brass)" stroke-width="5"/><circle cx="30" cy="30" r="6" fill="url(#brass)"/>${[0,60,120].map(a=>`<rect x="28" y="10" width="4" height="40" fill="url(#brass)" transform="rotate(${a} 30 30)"/>`).join('')}`},
+ starLens:{n:'Star Lens',i:`<circle cx="30" cy="30" r="20" fill="#9ad0ff" fill-opacity=".35" stroke="url(#brass)" stroke-width="5"/><polygon points="${starPts(30,31,11,4.5)}" fill="#fff" opacity=".9"/><path d="M18 22 Q22 16 28 15" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/>`},
+ shears:{n:'Garden Shears',i:`<path d="M30 30 L52 8 L54 12 L32 32Z" fill="url(#silver)" stroke="#333"/><path d="M30 30 L52 14 L50 18 L32 32Z" fill="url(#silver)" stroke="#333" transform="rotate(25 30 30)"/><path d="M30 30 L12 50" stroke="#6a3a1a" stroke-width="7" stroke-linecap="round"/><path d="M30 30 L20 54" stroke="#7a4a22" stroke-width="7" stroke-linecap="round"/><circle cx="30" cy="30" r="3" fill="#ccc"/>`},
+ oilCan:{n:'Oil Can',i:`<path d="M14 26 h24 l4 22 h-32Z" fill="#7a2a1a" stroke="#2a0a04"/><path d="M38 30 L54 14" stroke="#9a9aa0" stroke-width="3"/><path d="M20 26 Q26 14 32 26" fill="none" stroke="#3a3a3a" stroke-width="3"/><ellipse cx="26" cy="38" rx="6" ry="4" fill="#e8c27a" opacity=".8"/><circle cx="55" cy="13" r="2" fill="#e8c27a"/>`},
+ towel:{n:'Hand Towel',i:`<path d="M10 18 h40 v28 h-40Z" fill="#e8e0cc" stroke="#8a8270"/><path d="M10 26h40M10 40h40" stroke="#7aa0b8" stroke-width="3"/><path d="M10 18 q20 6 40 0" fill="none" stroke="#b8b09c"/>`},
+ copperPipe:{n:'Copper Pipe Segment',i:`<rect x="8" y="24" width="44" height="12" rx="3" fill="url(#copperG)" stroke="#4a2008"/><rect x="6" y="21" width="7" height="18" rx="2" fill="#a85a30" stroke="#4a2008"/><rect x="47" y="21" width="7" height="18" rx="2" fill="#a85a30" stroke="#4a2008"/>`},
+ ironKey:{n:'Heavy Iron Key',i:keyIcon('url(#iron)',`<rect x="6" y="20" width="20" height="20" rx="3" fill="none" stroke="url(#iron)" stroke-width="5"/>`)},
+ obsKey:{n:'Observatory Key',i:keyIcon('url(#brass)',`<polygon points="${starPts(16,30,13,5.5)}" fill="url(#brass)" stroke="#5a3a08"/>`)},
+ gear:{n:'Brass Gear',i:`<g transform="translate(30 30)">${Array.from({length:10},(_,i)=>`<rect x="-4" y="-24" width="8" height="10" fill="url(#brass)" transform="rotate(${i*36})"/>`).join('')}<circle r="16" fill="url(#brass)" stroke="#5a3a08" stroke-width="1.5"/><circle r="5" fill="#2a1a0a"/></g>`},
+ mallet:{n:'Wooden Mallet',i:`<rect x="10" y="10" width="34" height="18" rx="4" fill="#a87a48" stroke="#3a2410" transform="rotate(-30 27 19)"/><path d="M30 26 L48 54" stroke="#6a4424" stroke-width="5" stroke-linecap="round"/>`},
+ fertilizer:{n:'Bag of Fertilizer',i:`<path d="M14 20 Q30 14 46 20 L50 52 H10Z" fill="#a88a5a" stroke="#4a3418"/><path d="M14 20 Q22 10 30 16 Q38 10 46 20" fill="#8a6c3e" stroke="#4a3418"/><path d="M22 34 q8-10 16 0 q-8 8-16 0Z" fill="#3a6a2a"/><path d="M30 34v10" stroke="#3a6a2a" stroke-width="2"/>`},
+ fuse:{n:'Ceramic Fuse',i:`<rect x="14" y="22" width="32" height="16" rx="7" fill="#f0ece0" stroke="#7a7466"/><rect x="8" y="24" width="8" height="12" rx="2" fill="url(#silver)"/><rect x="44" y="24" width="8" height="12" rx="2" fill="url(#silver)"/><path d="M20 30 h20" stroke="#c9a05c" stroke-width="2" stroke-dasharray="3 2"/>`},
+ fork:{n:'Silver Tuning Fork',i:`<path d="M22 8 V30 Q22 38 30 38 Q38 38 38 30 V8" fill="none" stroke="url(#silver)" stroke-width="5" stroke-linecap="round"/><path d="M30 38 V54" stroke="#b8bcc4" stroke-width="5" stroke-linecap="round"/><path d="M14 14 q-4 6 0 12 M46 14 q4 6 0 12" stroke="#9ad0ff" stroke-width="1.5" fill="none"/>`},
+ pullHook:{n:'Attic Pull-Hook',i:`<path d="M14 54 L40 14" stroke="#6a4424" stroke-width="5" stroke-linecap="round"/><path d="M40 14 Q46 4 52 10 Q56 16 48 20" fill="none" stroke="url(#iron)" stroke-width="4" stroke-linecap="round"/>`},
+ acid:{n:'Acid Vial',i:`<circle cx="30" cy="38" r="16" fill="url(#greenG)"/><path d="M24 8 h12 v14 l8 22 a4 4 0 0 1 -4 6 h-20 a4 4 0 0 1 -4 -6 l8 -22Z" fill="#cfe8d0" fill-opacity=".35" stroke="#5a7a5a"/><path d="M19 38 h22 l3 6 a4 4 0 0 1 -4 6 h-20 a4 4 0 0 1 -4-6Z" fill="#8aff5a" opacity=".85"/><rect x="22" y="5" width="16" height="5" rx="1" fill="#6a4424"/><circle cx="27" cy="42" r="1.5" fill="#fff"/><circle cx="34" cy="45" r="1" fill="#fff"/>`},
+ clapper:{n:'Bell Clapper',i:`<path d="M30 6 V40" stroke="#4a4a50" stroke-width="5"/><circle cx="30" cy="46" r="9" fill="url(#iron)" stroke="#111"/><path d="M24 6 h12" stroke="#555" stroke-width="5" stroke-linecap="round"/>`},
+ moonKey:{n:'Master Moon Key',i:`<circle cx="22" cy="24" r="18" fill="url(#coolG)"/>`+keyIcon('url(#silver)',`<path d="M22 16 A14 14 0 1 0 22 44 A11 11 0 1 1 22 16Z" fill="#d8e8ff" stroke="#6a8ab0"/>`)},
+};
+const icon=id=>`<svg viewBox="0 0 60 60">${ITEMS[id].i}</svg>`;
+const TILE_D='A painted wooden tile showing part of a moonlit picture. It looks like it belongs in a frame somewhere.';
+const DESC={
+ poker:'A heavy iron poker with a hooked tip. Good for reaching places your arm can\'t.',
+ candle:'A plain beeswax candle, unlit. Not much use in the dark like this.',
+ matches:'A small box of kitchen matches. Only a few left, but one is all you need.',
+ litCandle:'A candle burning with a steady flame. Bright and warm enough to chase away darkness and damp.',
+ crowbar:'A rusty iron crowbar. Perfect for prying loose anything nailed shut.',
+ silverKey:'A tiny silver key, still damp from the well. It would fit a delicate lock.',
+ brassKey:'A large, ornate brass skeleton key, made for a grand lock.',
+ tile1:TILE_D,tile2:TILE_D,tile3:TILE_D,
+ valve:'A brass valve wheel from some kind of laboratory apparatus.',
+ starLens:'A polished glass lens etched with a star. It would focus light beautifully.',
+ shears:'Sharp garden shears. They\'d make short work of thick, thorny growth.',
+ oilCan:'A small oil can with a long spout. Rust doesn\'t stand a chance.',
+ towel:'A soft hand towel. Good for wiping things clean.',
+ copperPipe:'A short length of copper pipe with a fitting on each end. Part of some plumbing.',
+ ironKey:'A heavy iron key, still dripping with old wine. Made for a sturdy door.',
+ obsKey:'A brass key with a bow shaped like a star.',
+ gear:'A small brass gear, sticky from the plant. It belongs in some fine mechanism.',
+ mallet:'A solid wooden mallet. Good for a firm whack.',
+ fertilizer:'A bag of rich fertilizer. Any sickly plant would love it.',
+ fuse:'A ceramic fuse with metal caps. Some kind of burner or machine needs it.',
+ fork:'A silver tuning fork. Struck, it rings with a pure, piercing note.',
+ pullHook:'A long wooden pole ending in an iron hook, for reaching things far overhead.',
+ acid:'A vial of glowing green acid. Handle with care. It would eat through rust.',
+ clapper:'A heavy iron bell clapper. Somewhere, a bell is missing its voice.',
+ moonKey:'A shimmering silver key with a crescent-moon bow. The key to your freedom.',
+};
+
+/* sliding puzzle picture (300x300) */
+function pic(){return`<rect width="300" height="300" fill="url(#sky)"/>${stars(0,0,300,170,40,77)}<circle cx="215" cy="72" r="70" fill="url(#moonHalo)"/><circle cx="215" cy="72" r="34" fill="url(#moonG)"/><circle cx="204" cy="64" r="6" fill="#d8c890" opacity=".5"/><circle cx="226" cy="84" r="4" fill="#d8c890" opacity=".5"/><path d="M0 232 Q80 200 150 222 T300 208 V300 H0Z" fill="#172418"/><path d="M58 236 V160 L84 128 L110 160 V150 H136 V108 L160 80 L184 108 V150 H208 V160 L234 132 L260 160 V236Z" fill="#110c14"/>${[[72,175],[96,175],[148,122],[166,122],[148,170],[166,170],[220,175],[244,175],[100,205],[210,205]].map(([x,y])=>`<rect x="${x}" y="${y}" width="10" height="16" fill="#ffcf6a"/>`).join('')}<path d="M20 300 V200 Q8 190 18 172 Q4 160 24 146 Q30 128 46 146 Q62 156 50 176 Q60 194 36 200 V300Z" fill="#0a120c"/><rect y="268" width="300" height="32" fill="#0c140e"/><path d="M130 300 L150 248 L170 300Z" fill="#3a3024"/>${Array.from({length:9},(_,i)=>`<text x="${(i%3)*100+8}" y="${Math.floor(i/3)*100+20}" font-size="14" fill="#fff" opacity=".35" font-family="Georgia">${i+1}</text>`).join('')}`}
+
+/* ================= AUDIO ================= */
+const SFX={ctx:null,master:null,muted:false,
+ init(){if(this.ctx)return;try{const C=window.AudioContext||window.webkitAudioContext;this.ctx=new C();this.master=this.ctx.createGain();this.master.gain.value=.55;this.master.connect(this.ctx.destination);const n=this.ctx.sampleRate*2;this.nb=this.ctx.createBuffer(1,n,this.ctx.sampleRate);const d=this.nb.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1}catch(e){this.ctx=null}},
+ ok(){if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume();return this.ctx&&!this.muted},
+ tone(f,d,{type='sine',v=.2,at=0,to=null,atk=.006}={}){if(!this.ok())return;const c=this.ctx,o=c.createOscillator(),g=c.createGain(),s=c.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,s);if(to)o.frequency.exponentialRampToValueAtTime(to,s+d);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(v,s+atk);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(g);g.connect(this.master);o.start(s);o.stop(s+d+.05)},
+ noise(d,{v=.2,at=0,f=1000,q=1,type='lowpass',fTo=null}={}){if(!this.ok())return;const c=this.ctx,src=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain(),s=c.currentTime+at;src.buffer=this.nb;fl.type=type;fl.frequency.setValueAtTime(f,s);fl.Q.value=q;if(fTo)fl.frequency.exponentialRampToValueAtTime(fTo,s+d);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(v,s+.008);g.gain.exponentialRampToValueAtTime(.0001,s+d);src.connect(fl);fl.connect(g);g.connect(this.master);src.start(s,Math.random());src.stop(s+d+.05)},
+ step(){[0,.24].forEach((t,i)=>{this.noise(.1,{v:.35-i*.05,f:320,at:t});this.tone(72-i*6,.09,{v:.14,at:t})})},
+ click(){this.tone(2400,.04,{type:'square',v:.05});this.noise(.03,{v:.18,f:5000,type:'highpass'})},
+ unlock(){this.click();this.tone(1500,.05,{type:'square',v:.05,at:.09});this.noise(.07,{v:.3,f:2600,type:'bandpass',q:4,at:.12});this.tone(420,.12,{type:'triangle',v:.12,at:.13})},
+ locked(){this.noise(.08,{v:.35,f:800,type:'bandpass',q:3});this.noise(.08,{v:.3,f:700,type:'bandpass',q:3,at:.11});this.tone(150,.12,{type:'square',v:.04})},
+ creak(){this.tone(150,.8,{type:'sawtooth',v:.035,to:95,atk:.1});this.tone(210,.6,{type:'sawtooth',v:.02,to:160,at:.15,atk:.1});this.noise(.7,{v:.06,f:600,type:'bandpass',q:8,fTo:300})},
+ page(){this.noise(.28,{v:.28,f:1800,type:'bandpass',q:1.2,fTo:6000});this.noise(.18,{v:.15,f:3000,type:'highpass',at:.12})},
+ chime(){[880,1320,1760].forEach((f,i)=>this.tone(f,.6,{v:.1,at:i*.07}))},
+ fanfare(){[523,659,784,1047].forEach((f,i)=>this.tone(f,.5,{type:'triangle',v:.14,at:i*.11}));this.tone(1047,1,{type:'triangle',v:.1,at:.5});this.tone(1319,1,{type:'sine',v:.06,at:.5})},
+ err(){this.tone(170,.2,{type:'triangle',v:.12});this.tone(150,.25,{type:'triangle',v:.08,at:.08})},
+ note(f){this.tone(f,1.3,{type:'triangle',v:.24});this.tone(f*2,.7,{type:'sine',v:.05})},
+ thud(){this.tone(90,.25,{v:.3,to:45});this.noise(.15,{v:.4,f:400})},
+ drain(){this.noise(1.4,{v:.18,f:700,type:'lowpass',fTo:200});for(let i=0;i<6;i++)this.tone(300+Math.random()*400,.08,{v:.04,at:.2+i*.18})},
+ hiss(){this.noise(1.2,{v:.2,f:4000,type:'highpass',fTo:2000})},
+ bubble(){for(let i=0;i<10;i++)this.tone(300+Math.random()*500,.1,{v:.06,at:i*.12,to:900})},
+ pop(){this.tone(300,.15,{type:'square',v:.08,to:900});this.chime()},
+ bell(){[196,392*1.0,466,587,784,1176].forEach((f,i)=>this.tone(f,3.5-i*.4,{v:.16/(i+1)+.03,atk:.003}))},
+ shatter(){this.noise(.6,{v:.4,f:5000,type:'highpass'});for(let i=0;i<10;i++)this.tone(2000+Math.random()*3000,.15,{v:.05,at:Math.random()*.5})},
+ scratch(){this.noise(.25,{v:.3,f:2500,type:'bandpass',q:2,fTo:1200});this.tone(600,.4,{v:.05,at:.15,type:'sine'})},
+};
+
+/* ================= STATE ================= */
+let S;
+function newState(){return{room:'foyer',inv:[],sel:null,f:{},clues:[],visited:['foyer'],t0:Date.now(),dial:{},slide:null,slideMoves:0,pipe:null,won:false}}
+const got=id=>!!S.f['got_'+id];
+const has=id=>S.inv.includes(id);
+const clue=id=>S.clues.includes(id);
+function give(id,msg){if(has(id))return;S.inv.push(id);S.f['got_'+id]=1;SFX.chime();toast(msg||`Picked up: ${ITEMS[id].n}.`);renderInv();setTimeout(()=>{const el=document.querySelector(`[data-item="${id}"]`);el&&el.scrollIntoView({inline:'nearest',block:'nearest'})},30)}
+function take(id){S.inv=S.inv.filter(x=>x!==id);if(S.sel===id){S.sel=null;$('#inspect').classList.remove('show')}renderInv()}
+
+/* ================= CLUES (one drawing, used in the room and the diary) ================= */
+function clockArt(){const rad=Math.PI/180,ha=(4.25*30-90)*rad;return`<circle cx="60" cy="60" r="56" fill="#f2e6c4" stroke="#b88a2e" stroke-width="7"/><circle cx="60" cy="60" r="50" fill="none" stroke="#8a6a3a" stroke-width="1"/>${ROMAN.map((r,i)=>{const a=((i+1)*30-90)*rad;return`<text x="${(60+Math.cos(a)*40).toFixed(1)}" y="${(64+Math.sin(a)*40).toFixed(1)}" font-size="11" text-anchor="middle" fill="#2a1a0a" font-family="Georgia">${r}</text>`}).join('')}<line x1="60" y1="60" x2="${(60+Math.cos(ha)*26).toFixed(1)}" y2="${(60+Math.sin(ha)*26).toFixed(1)}" stroke="#1a0f05" stroke-width="6" stroke-linecap="round"/><line x1="60" y1="60" x2="102" y2="60" stroke="#1a0f05" stroke-width="3.5" stroke-linecap="round"/><circle cx="60" cy="60" r="5" fill="#b88a2e" stroke="#1a0f05"/>`}
+function planetsArt(){return`<rect width="200" height="130" fill="#0c1024"/>${stars(0,0,200,130,30,9)}<ellipse cx="100" cy="65" rx="90" ry="22" fill="none" stroke="#c9a05c" stroke-width=".8" opacity=".5"/>`+[[28,30,9,'#b8312a'],[70,96,11,'#b8312a'],[150,24,8,'#b8312a'],[110,50,13,'#2f5fa8'],[176,92,9,'#2f5fa8'],[48,66,7,'#3f8a3a'],[88,20,6,'#3f8a3a'],[132,100,8,'#3f8a3a'],[170,52,7,'#3f8a3a'],[18,104,6,'#3f8a3a']].map(([x,y,r,c])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x-r*.35}" cy="${y-r*.35}" r="${r*.35}" fill="#fff" opacity=".25"/>`).join('')+`<circle cx="100" cy="65" r="5" fill="#ffd27a"/>`}
+function musicArt(){let s=`<path d="M4 6 L196 2 L190 28 L198 50 L192 96 L8 98 L2 60 Z" fill="#efe3c4" stroke="#8a7a5a" stroke-width="1.5"/>`;for(let i=0;i<5;i++)s+=`<line x1="14" x2="186" y1="${24+i*9}" y2="${24+i*9}" stroke="#4a3a2a" stroke-width="1.2"/>`;
+ s+=`<path d="M34 72 C24 62 42 52 36 40 C30 26 42 14 40 30 C38 44 26 52 32 60 C36 66 46 62 42 54" fill="none" stroke="#2b1a0b" stroke-width="2.5"/>`;
+ [['C',69],['E',60],['G',51],['B',42]].forEach(([n,y],i)=>{const x=78+i*32;s+=`${n==='C'?`<line x1="${x-12}" x2="${x+12}" y1="69" y2="69" stroke="#4a3a2a" stroke-width="1.2"/>`:''}<ellipse cx="${x}" cy="${y}" rx="7" ry="5" fill="#1a0f05" transform="rotate(-20 ${x} ${y})"/><line x1="${x+6}" y1="${y}" x2="${x+6}" y2="${y-26}" stroke="#1a0f05" stroke-width="1.8"/><text x="${x}" y="90" font-size="13" text-anchor="middle" fill="#6a6a70" font-style="italic" font-family="Georgia">${n}</text>`});return s}
+function mirrorArt(){return`<ellipse cx="60" cy="75" rx="58" ry="73" fill="url(#brass)" stroke="#3a2808" stroke-width="2"/><ellipse cx="60" cy="75" rx="49" ry="64" fill="#4e6676"/><ellipse cx="48" cy="54" rx="20" ry="30" fill="#9ab0c0" opacity=".3"/>${symAt('moon',29,78,26,'#e8f0ff')}${symAt('sun',60,78,26,'#ffe8a0')}${symAt('star',91,78,26,'#e8f0ff')}`}
+function tallyArt(){return`<rect width="170" height="110" rx="6" fill="#2e2c2a" stroke="#1a1816" stroke-width="2"/><g stroke="#f4f1e8" stroke-width="4.5" stroke-linecap="round" fill="none"><path d="M20 30 v50 M40 30 l10 50 l10 -50"/><path d="M84 30 v50 M98 30 v50"/><path d="M120 30 l10 50 l10 -50 M152 30 v50"/></g><path d="M14 96 q70 10 150 -2" stroke="#ece8dc" stroke-width="2" opacity=".5" fill="none"/>`}
+function chartArt(){const gx=e=>20+e*17.7,gy=n=>112-n*11.5;let s=`<rect width="200" height="120" rx="3" fill="#1c2440" stroke="#c9a05c" stroke-width="2"/>`;for(let i=1;i<9;i++)s+=`<line x1="${gx(i)}" x2="${gx(i)}" y1="6" y2="112" stroke="#4a5a8a" stroke-width=".6"/><line y1="${gy(i)}" y2="${gy(i)}" x1="20" x2="190" stroke="#4a5a8a" stroke-width=".6"/>`;
+ s+=stars(20,6,170,106,26,5);const cx=gx(4),cy=gy(7);s+=`<polyline points="${cx-34},${cy+22} ${cx-14},${cy+9} ${cx},${cy} ${cx+20},${cy+7} ${cx+36},${cy-6}" fill="none" stroke="#c8d8ff" stroke-width="1.2"/><circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="#ff6a5a" stroke-width="2"/><polygon points="${starPts(cx,cy,5,2)}" fill="#fff"/><text x="${cx+14}" y="${cy-12}" font-size="12" fill="#ff8a7a" font-style="italic" font-family="Georgia">N-7 / E-4</text><text x="10" y="${gy(7)+4}" font-size="8" fill="#c9a05c">7</text><text x="${gx(4)-3}" y="119" font-size="8" fill="#c9a05c">4</text><text x="8" y="14" font-size="8" fill="#c9a05c">N</text><text x="186" y="119" font-size="8" fill="#c9a05c">E</text>`;return s}
+const CLUES={
+ clock:{t:'Grandfather Clock',c:'Stopped and silent',w:120,h:120,a:clockArt,used:()=>S.f.jewelOpen},
+ planets:{t:'Planet Painting',c:'An oil painting of a strange cosmos',w:200,h:130,a:planetsArt,used:()=>S.f.hutchOpen},
+ music:{t:'Torn Sheet Music',c:'Note names pencilled underneath',w:200,h:100,a:musicArt,used:()=>S.f.pianoSolved},
+ mirror:{t:'Mirror Symbols',c:'Traced beneath the fog',w:120,h:150,a:mirrorArt,used:()=>S.f.cageOpen},
+ wallpaper:{t:'Nursery Wallpaper',c:'Three toys repeat in order',w:300,h:152,a:()=>`<rect width="300" height="152" fill="url(#wpNursery)"/>`,used:()=>S.f.blocksSolved},
+ tally:{t:'Chalk Tally Marks',c:'Scrawled on the wine cellar wall',w:170,h:110,a:tallyArt,used:()=>S.f.safeOpen},
+ starchart:{t:'Star Chart',c:'One constellation circled in red',w:200,h:120,a:chartArt,used:()=>S.f.scopeDone},
+};
+const clueSVG=(id,attr='')=>`<svg viewBox="0 0 ${CLUES[id].w} ${CLUES[id].h}" ${attr}>${CLUES[id].a()}</svg>`;
+const cluePic=(id,x,y,w,h,par='')=>`<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${CLUES[id].w} ${CLUES[id].h}" ${par}>${CLUES[id].a()}</svg>`;
+
+let lastPt={x:480,y:270},SC=1;
+function addClue(id){if(clue(id))return;S.clues.push(id);SFX.page();flyToDiary(id);setTimeout(()=>toast(`Sketched into your diary: ${CLUES[id].t}.`),900)}
+function flyToDiary(id){
+ const g=$('#game'),el=document.createElement('div');el.className='fly';el.innerHTML=`${clueSVG(id)}<div>${CLUES[id].t}</div>`;g.appendChild(el);
+ const gr=g.getBoundingClientRect(),br=$('#diaryBtn').getBoundingClientRect();
+ const tx=(br.left+br.width/2-gr.left)/SC-100,ty=(br.top+br.height/2-gr.top)/SC-75;
+ const sx=Math.max(10,Math.min(750,lastPt.x-100)),sy=Math.max(10,Math.min(380,lastPt.y-75));
+ const done=()=>{el.remove();renderHUD();const d=$('#diaryBtn');d.classList.remove('pulse');void d.offsetWidth;d.classList.add('pulse');SFX.click()};
+ if(!el.animate){done();return}
+ const a=el.animate([
+  {transform:`translate(${sx}px,${sy}px) scale(.2) rotate(-12deg)`,opacity:0},
+  {transform:`translate(${sx}px,${sy}px) scale(1) rotate(-3deg)`,opacity:1,offset:.22},
+  {transform:`translate(${sx}px,${sy-8}px) scale(1) rotate(2deg)`,opacity:1,offset:.55},
+  {transform:`translate(${tx}px,${ty}px) scale(.12) rotate(14deg)`,opacity:.7}
+ ],{duration:1600,easing:'cubic-bezier(.5,0,.6,1)',fill:'forwards'});
+ a.onfinish=done;
+}
+
+/* ================= INSPECT CARD ================= */
+let swallow=false;
+const inspOpen=()=>$('#inspect').classList.contains('show');
+function showInspect(id){$('#ibig').innerHTML=icon(id);$('#iname').textContent=ITEMS[id].n;$('#idesc').textContent=DESC[id]||'';$('#inspect').classList.add('show')}
+function hideInspect(){$('#inspect').classList.remove('show')}
+$('#ix').onclick=e=>{e.stopPropagation();hideInspect()};
+document.addEventListener('pointerdown',e=>{if(!inspOpen())return;if(e.target.closest('#inspect')||e.target.closest('.slot'))return;hideInspect();if(e.target.closest('#scene'))swallow=true},true);
+
+/* ================= TOAST ================= */
+let tTimer;
+function toast(msg,ms=3400){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(tTimer);tTimer=setTimeout(()=>t.classList.remove('show'),ms)}
+
+/* ================= HOTSPOT FACTORIES ================= */
+const TROOM={'Parlor':'parlor','Dining Room':'dining','Grand Staircase':'landing','Kitchen':'kitchen','Courtyard':'courtyard','Master Bedroom':'bedroom','Nursery':'nursery','Bathroom':'bathroom','Wine Cellar':'wine','Boiler Room':'boiler','Conservatory Door':'conserv','Greenhouse Shed':'shed','Study':'study','Alchemy Lab':'alchemy','Observatory Stairs':'observatory','Bell Tower Ladder':'bell','Climb to the Attic':'attic','Foyer':'foyer'};
+const hs=(id,inner,title)=>{if(title&&TROOM[title]&&!V(TROOM[title]))title='Unexplored';return`<g class="hs" data-hs="${id}">${title?`<title>${title}</title>`:''}${inner}</g>`};
+const EX=to=>({nav:1,look:()=>go(to)});
+const pick=(id,msg)=>({look(){give(id,msg);render()}});
+function refuse(m){SFX.err();toast(m||"That doesn't work.")}
+function tooDark(){SFX.err();toast(has('litCandle')?'It\'s too dark. Your candle could light the way.':has('candle')?'It\'s too dark. Your unlit candle is no help — you need a flame.':'It\'s too dark. You won\'t go in there without a light.')}
+const KEYS=['silverKey','brassKey','ironKey','obsKey','moonKey'];
+function opened(k){S.jo=k;S.joT=Date.now()}
+const A=(k,c)=>(S.jo===k&&Date.now()-S.joT<1700)?c:'';
+/* an item sitting in the scene after a container opens; stays until clicked */
+const loot=(id,x,y,s=44,k,cls='a-pop')=>got(id)?'':`<g class="${k?A(k,cls):''}">${hs('loot_'+id,`<circle cx="${x+s/2}" cy="${y+s/2}" r="${s*.66}" fill="url(#glowG)"/><svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 60 60">${ITEMS[id].i}</svg>`,'Take: '+ITEMS[id].n)}</g>`;
+const emptyOr=item=>{SFX.click();toast(got(item)?"It's empty.":"It's open. There's something inside.")};
+const locked=m=>{SFX.locked();toast(m)};
+
+/* ================= ROOMS ================= */
+const ZONES={1:'Ground Floor',2:'Upper Hall',3:'Basement & Conservatory',4:'Secret Wing & Attic'};
+const ROOMS={
+/* ---------- 1 FOYER ---------- */
+foyer:{name:'Foyer',zone:1,draw(){const f=S.f;
+ return base('url(#wpRed)','url(#woodFloor)')+
+ rug(480,470,300,48,'#4a1416')+
+ hs('toParlor',door(36,160,124,240,{arch:1}),'Parlor')+
+ `${V('parlor')?`<text x="98" y="150" text-anchor="middle" font-size="13" fill="#c9a05c" opacity=".8">PARLOR</text>`:''}`+
+ hs('clock',`${shadow(260,402,48,8)}<path d="M222 400 V250 H298 V400Z" fill="#3e2212" stroke="#120a04" stroke-width="3"/><path d="M216 140 Q260 108 304 140 V214 H216Z" fill="#4a2a14" stroke="#120a04" stroke-width="3"/><rect x="216" y="210" width="88" height="44" fill="#3a1f0e" stroke="#120a04" stroke-width="3"/><rect x="238" y="262" width="44" height="120" rx="20" fill="#1a0e06" stroke="#6a4624" stroke-width="2"/><line x1="260" y1="262" x2="260" y2="344" stroke="#c39338" stroke-width="3"/><circle cx="260" cy="350" r="12" fill="url(#brass)" stroke="#3a2808"/>${cluePic('clock',228,136,64,64)}<path d="M216 140 Q260 108 304 140" fill="none" stroke="#c9a05c" stroke-width="2"/>`,'Grandfather Clock')+
+ hs('front',`<path d="M388 400 V200 A92 92 0 0 1 572 200 V400Z" fill="#140b05" stroke="#0a0603" stroke-width="16"/><path d="M398 400 V204 A82 82 0 0 1 562 204 V400Z" fill="#4a2c12" stroke="#120a04" stroke-width="3"/><path d="M480 400 V122" stroke="#120a04" stroke-width="4"/><path d="M410 186 A70 70 0 0 1 550 186 H410Z" fill="#2a4a6a" stroke="#120a04" stroke-width="3"/>${[0,1,2,3,4].map(i=>`<path d="M480 186 L${410+i*35} ${186-Math.sin(i*Math.PI/4)*66}" stroke="#120a04" stroke-width="2"/>`).join('')}<path d="M410 186 A70 70 0 0 1 550 186" fill="none" stroke="#c9a05c" stroke-width="2"/>${[230,300].map(y=>`<rect x="412" y="${y}" width="56" height="60" rx="4" fill="rgba(0,0,0,.18)" stroke="rgba(0,0,0,.45)" stroke-width="4"/><rect x="492" y="${y}" width="56" height="60" rx="4" fill="rgba(0,0,0,.18)" stroke="rgba(0,0,0,.45)" stroke-width="4"/>`).join('')}<circle cx="480" cy="290" r="16" fill="url(#silver)" stroke="#3a3a40" stroke-width="2"/><path d="M484 280 A10 10 0 1 0 484 300 A8 8 0 1 1 484 280Z" fill="#1a2a3a"/><rect x="398" y="248" width="164" height="8" fill="url(#iron)"/><rect x="398" y="350" width="164" height="8" fill="url(#iron)"/>`,'Front Door')+
+ hs('gate',`<path d="M620 400 V150 H780 V400Z" fill="#1c1008"/>${Array.from({length:9},(_,i)=>`<rect x="${620+i*8}" y="${370-i*26}" width="${160-i*8}" height="30" fill="${i%2?'#4a2c14':'#553218'}" stroke="#1a0e06"/><rect x="${620+i*8}" y="${370-i*26}" width="${160-i*8}" height="5" fill="#6a4020"/>`).join('')}<path d="M630 400 L700 160" stroke="#3a2210" stroke-width="6"/>${f.stairOpen?`<g class="${A('gate','a-swL')}">${Array.from({length:4},(_,i)=>`<line x1="${786+i*7}" y1="160" x2="${786+i*7}" y2="400" stroke="#1a1a1e" stroke-width="5"/>`).join('')}</g>`:`${Array.from({length:10},(_,i)=>`<line x1="${626+i*17}" y1="160" x2="${626+i*17}" y2="400" stroke="#1a1a1e" stroke-width="5"/><polygon points="${620+i*17},162 ${626+i*17},146 ${632+i*17},162" fill="#1a1a1e"/>`).join('')}<rect x="618" y="260" width="166" height="8" fill="#1a1a1e"/><rect x="618" y="380" width="166" height="8" fill="#1a1a1e"/>${padlock(700,280,1.3)}`}<rect x="612" y="148" width="8" height="252" fill="#1a1a1e"/><rect x="780" y="148" width="8" height="252" fill="#1a1a1e"/>`,'Grand Staircase')+
+ hs('toDining',door(820,160,124,240,{arch:1}),'Dining Room')+
+ `${V('dining')?`<text x="882" y="150" text-anchor="middle" font-size="13" fill="#c9a05c" opacity=".8">DINING</text>`:''}`+
+ `<g><line x1="480" y1="22" x2="480" y2="64" stroke="#2a1a0a" stroke-width="3"/><path d="M400 82 Q480 110 560 82" stroke="url(#brass)" stroke-width="5" fill="none"/><ellipse cx="480" cy="72" rx="20" ry="10" fill="url(#brass)"/>${[410,445,480,515,550].map((x,i)=>`<rect x="${x-4}" y="${(i==2?92:84)-14}" width="8" height="14" fill="#efe6d0"/>${flame(x,(i==2?92:84)-14,.8)}`).join('')}</g>`+
+ sconce(340,200)+sconce(600,200)+
+ fx([[480,90,240],[340,186,110],[600,186,110]]);},
+ hs:{toParlor:EX('parlor'),toDining:EX('dining'),
+  clock:{look(){SFX.click();addClue('clock');toast('The grandfather clock has stopped. Its hands haven\'t moved in years.')}},
+  gate:{nav:1,lock:1,isOpen:()=>S.f.stairOpen,look(){if(S.f.stairOpen)return go('landing');locked('It\'s locked. The keyhole is shaped for a large, old-fashioned key.')},use:{brassKey(){take('brassKey');S.f.stairOpen=1;opened('gate');SFX.unlock();SFX.creak();toast('The brass skeleton key turns with a heavy clunk. The gate swings open.');render()}}},
+  front:{lock:1,look(){locked('It\'s locked tight. A crescent-moon keyhole gleams at its centre.')},use:{moonKey(){take('moonKey');SFX.unlock();setTimeout(()=>SFX.creak(),300);toast('The Master Moon Key slides home…');setTimeout(victory,1400)}}},
+ }},
+/* ---------- 2 PARLOR ---------- */
+parlor:{name:'Parlor',zone:1,draw(){const f=S.f;
+ return base('url(#wpGreen)','url(#woodFloor)')+rug(480,480,320,46,'#1f3a2a')+
+ hs('painting',frame(380,62,200,130,planetsArt()),'Oil Painting of Planets')+
+ `<rect x="340" y="226" width="280" height="18" fill="#2a1a0e" stroke="#120a04" stroke-width="2"/><rect x="330" y="220" width="300" height="10" fill="#4a2c14"/><path d="M356 244 V400 H604 V244Z" fill="#3a2a22" stroke="#120a04" stroke-width="3"/><path d="M400 400 V290 A80 70 0 0 1 560 290 V400Z" fill="#0c0603"/><ellipse cx="480" cy="388" rx="70" ry="26" fill="url(#fireG)" class="glow"/><path d="M440 390 Q450 340 470 360 Q480 320 495 358 Q510 336 520 390Z" fill="#ff9a2e" class="fl"/><path d="M458 390 Q468 360 480 372 Q492 352 502 390Z" fill="#ffe08a" class="fl"/><rect x="430" y="384" width="100" height="10" rx="5" fill="#2a1408"/>`+
+ (f.got_poker?'':hs('poker',`<path d="M616 398 L646 254" stroke="#222226" stroke-width="7" stroke-linecap="round"/><path d="M646 254 L656 240 M646 254 L660 260" stroke="#2a2a30" stroke-width="5" stroke-linecap="round"/><circle cx="614" cy="402" r="9" fill="none" stroke="url(#brass)" stroke-width="4"/>`,'Fireplace Poker'))+
+ hs('case',`${shadow(150,404,90,8)}<rect x="70" y="150" width="160" height="252" fill="#3a1e0c" stroke="#120a04" stroke-width="4"/><rect x="84" y="166" width="132" height="206" fill="#1c0f06"/>${[230,300].map(y=>`<rect x="84" y="${y}" width="132" height="6" fill="#5a3418"/>`).join('')}<rect x="90" y="198" width="26" height="30" fill="#e8dcc0" opacity=".7"/><circle cx="185" cy="214" r="12" fill="#9a8ab8" opacity=".6"/><rect x="100" y="262" width="40" height="36" fill="#7a5a3a" opacity=".7"/>${f.caseOpen?`<path class="${A('case','a-swR')}" d="M84 166 L44 180 V362 L84 372Z" fill="url(#glass)" stroke="#5a3418" stroke-width="3"/>`:`<svg x="160" y="250" width="44" height="44" viewBox="100 0 100 100">${pic()}</svg><rect x="160" y="250" width="44" height="44" fill="none" stroke="#c9a05c" stroke-width="2"/><rect x="84" y="166" width="132" height="206" fill="url(#glass)"/><path d="M96 176 L130 210 M100 300 L140 340" stroke="#fff" stroke-width="2" opacity=".35"/>${padlock(150,382,.7)}`}<rect x="64" y="140" width="172" height="14" fill="#4a2a12"/>`,'Mahogany Display Case')+
+ (f.caseOpen?loot('tile1',160,250,44,'case'):'')+
+ `<g>${shadow(800,406,110,10)}<path d="M710 400 V300 Q710 250 760 250 H840 Q890 250 890 300 V400" fill="#5a1a1a" stroke="#1a0606" stroke-width="3"/><rect x="700" y="320" width="200" height="60" rx="16" fill="#6a2222" stroke="#1a0606" stroke-width="3"/><rect x="722" y="340" width="156" height="34" rx="8" fill="#7a2a2a"/><path d="M716 400 v10 M884 400 v10" stroke="#2a1408" stroke-width="6"/></g>`+
+ hs('toFoyer',arrow(480,470,'down','Foyer'))+sconce(300,170)+sconce(660,170)+
+ fx([[480,370,230],[300,156,100],[660,156,100]]);},
+ hs:{toFoyer:EX('foyer'),
+  poker:pick('poker','You take the iron fireplace poker. Its hooked tip could snag something.'),
+  painting:{look(){SFX.click();addClue('planets');toast('An oil painting of a strange cosmos, full of coloured planets.')}},
+  case:{lock:1,isOpen:()=>S.f.caseOpen,look(){if(S.f.caseOpen)return emptyOr('tile1');locked('It\'s locked. A picture tile sits behind the glass, and the keyhole is tiny.')},use:{silverKey(){take('silverKey');S.f.caseOpen=1;opened('case');SFX.unlock();SFX.creak();toast('The little silver key turns. The glass door swings open.');render()}}},
+ }},
+/* ---------- 3 DINING ---------- */
+dining:{name:'Dining Room',zone:1,draw(){const f=S.f;
+ return base('url(#wpBlue)','url(#woodFloor)')+
+ frame(40,120,90,120,`<rect width="90" height="120" fill="#2a2018"/><ellipse cx="45" cy="50" rx="18" ry="22" fill="#c8a882"/><path d="M14 120 Q16 78 45 74 Q74 78 76 120Z" fill="#1a1410"/><path d="M27 42 Q45 18 63 42 Q60 30 45 28 Q30 30 27 42Z" fill="#3a2a1a"/><circle cx="38" cy="50" r="2" fill="#2a1a10"/><circle cx="52" cy="50" r="2" fill="#2a1a10"/>`)+
+ win(196,90,130,170,5)+
+ hs('toKitchen',door(560,170,110,230,{col:'#4a2e14',extra:`<circle cx="615" cy="240" r="20" fill="#1a1006" stroke="url(#brass)" stroke-width="4"/><circle cx="615" cy="240" r="16" fill="#ffcf7a" opacity=".25"/>`}),'Kitchen')+
+ `${V('kitchen')?`<text x="615" y="160" text-anchor="middle" font-size="13" fill="#c9a05c" opacity=".8">KITCHEN</text>`:''}`+
+ hs('hutch',`${shadow(820,404,110,8)}<rect x="720" y="120" width="200" height="140" fill="#3a2010" stroke="#120a04" stroke-width="4"/><rect x="732" y="132" width="176" height="116" fill="#1a0e06"/>${[0,1,2].map(i=>`<ellipse cx="${770+i*50}" cy="180" rx="18" ry="18" fill="#e8e0d0" stroke="#7a8aa0" stroke-width="3"/>`).join('')}<rect x="732" y="208" width="176" height="6" fill="#5a3418"/><rect x="732" y="132" width="176" height="116" fill="url(#glass)"/><rect x="708" y="258" width="224" height="14" fill="#4a2a12"/>${f.hutchOpen?`<rect x="722" y="272" width="196" height="128" fill="#140a04" stroke="#120a04" stroke-width="4"/><rect x="730" y="336" width="180" height="5" fill="#3a2410"/><path class="${A('hutch','a-swR')}" d="M722 272 L690 282 V392 L722 400Z" fill="#4a2810" stroke="#120a04" stroke-width="3"/><path class="${A('hutch','a-swL')}" d="M918 272 L950 282 V392 L918 400Z" fill="#4a2810" stroke="#120a04" stroke-width="3"/>`:`<rect x="722" y="272" width="196" height="128" fill="#4a2810" stroke="#120a04" stroke-width="4"/><rect x="734" y="284" width="80" height="104" rx="4" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="4"/><rect x="826" y="284" width="80" height="104" rx="4" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="4"/><rect x="792" y="316" width="56" height="40" rx="5" fill="url(#brass)" stroke="#3a2808" stroke-width="2"/>${['#b8312a','#2f5fa8','#3f8a3a'].map((c,i)=>`<circle cx="${804+i*16}" cy="336" r="6" fill="${c}" stroke="#1a1006"/>`).join('')}<path d="M806 316 V304 a14 14 0 0 1 28 0 V316" fill="none" stroke="#8a8a90" stroke-width="4"/>`}`,'Sideboard Hutch')+
+ (f.hutchOpen?loot('brassKey',792,280,56,'hutch'):'')+
+ `<g>${shadow(470,450,250,16)}<path d="M240 350 L700 350 L716 384 L224 384Z" fill="url(#clothG)" stroke="#5a4a30" stroke-width="2"/><path d="M224 384 L716 384 L716 412 Q470 424 224 412Z" fill="#c8b890"/><path d="M260 412 v40 M680 412 v40" stroke="#2a1408" stroke-width="10"/>${[300,400,540,640].map(x=>`<ellipse cx="${x}" cy="366" rx="22" ry="6" fill="#f0ece0" stroke="#9a9070"/>`).join('')}${[280,660].map(x=>`<path d="M${x-30} 470 V330 Q${x} 300 ${x+30} 330 V470" fill="none" stroke="#3a1e0c" stroke-width="9"/>`).join('')}</g>`+
+ (f.got_candle?`<ellipse cx="470" cy="364" rx="18" ry="6" fill="url(#brass)"/>`:hs('candle',`<ellipse cx="470" cy="364" rx="20" ry="7" fill="url(#brass)" stroke="#5a3a08"/><rect x="462" y="318" width="16" height="46" rx="2" fill="#f2ead6" stroke="#8a7a5a"/><line x1="470" y1="318" x2="470" y2="308" stroke="#1a1a1a" stroke-width="2"/>`,'Unlit Candle'))+
+ hs('toFoyer',arrow(80,488,'down','Foyer'))+
+ sconce(160,300)+sconce(470,130)+
+ fx([[160,286,110],[470,116,150]],[[262,175,150]]);},
+ hs:{toFoyer:EX('foyer'),toKitchen:EX('kitchen'),
+  candle:pick('candle','You take the unlit candle from the table.'),
+  hutch:{lock:1,isOpen:()=>S.f.hutchOpen,look(){if(S.f.hutchOpen)return emptyOr('brassKey');openDial('hutch')}},
+ }},
+/* ---------- 4 KITCHEN ---------- */
+kitchen:{name:'Kitchen',zone:1,draw(){const f=S.f;
+ return base('url(#tileWall)','url(#checker)')+`<rect y="22" width="960" height="70" fill="url(#brick)" opacity=".8"/>`+
+ `<g>${shadow(80,404,60,6)}<rect x="28" y="170" width="104" height="230" fill="#5a3a1e" stroke="#1a0e06" stroke-width="4"/>${[210,260,310].map(y=>`<rect x="36" y="${y}" width="88" height="6" fill="#3a2410"/>`).join('')}${[[46,186,'#c8a040'],[70,190,'#7a3a2a'],[96,184,'#5a6a2a'],[48,236,'#e8e0d0'],[80,232,'#e8e0d0'],[52,284,'#8a5a2a'],[90,286,'#6a2a4a']].map(([x,y,c])=>`<rect x="${x}" y="${y}" width="18" height="24" rx="3" fill="${c}" stroke="#111"/>`).join('')}<rect x="36" y="330" width="88" height="62" fill="#4a2c14" stroke="#1a0e06"/></g>`+
+ `<g>${shadow(225,404,90,8)}<rect x="150" y="260" width="150" height="140" fill="#1e1e22" stroke="#0a0a0a" stroke-width="4"/><rect x="164" y="300" width="122" height="70" rx="4" fill="#2a2a30" stroke="#0a0a0a" stroke-width="3"/><rect x="176" y="312" width="98" height="46" fill="#140804"/><ellipse cx="225" cy="350" rx="30" ry="6" fill="#ff7a2a" opacity=".5" class="glow"/><rect x="144" y="252" width="162" height="12" fill="#3a3a40"/><rect x="200" y="22" width="50" height="232" fill="#26262c"/><path d="M190 222 h70 v30 h-70z" fill="#2e2e34"/><path d="M180 252 q14 -24 40 -22 q30 2 34 22z" fill="#5a5a60" stroke="#111"/></g>`+
+ `<rect x="320" y="290" width="250" height="110" fill="#5a3a1e" stroke="#1a0e06" stroke-width="4"/><rect x="312" y="280" width="266" height="14" fill="#c8bca0" stroke="#5a5040"/><path d="M400 280 q0 -40 30 -40 q14 0 14 14" fill="none" stroke="url(#silver)" stroke-width="5"/><rect x="380" y="276" width="110" height="8" rx="3" fill="#8a8a90"/>`+
+ (f.got_crowbar?`<rect x="336" y="304" width="104" height="86" fill="#100804" stroke="#1a0e06" stroke-width="3"/><path d="M336 304 L300 314 V384 L336 390Z" fill="#6a4424" stroke="#1a0e06" stroke-width="3"/>`:hs('crowbar',`<rect x="336" y="304" width="104" height="86" fill="#100804" stroke="#1a0e06" stroke-width="3"/><path d="M336 304 L300 314 V384 L336 390Z" fill="#6a4424" stroke="#1a0e06" stroke-width="3"/><path d="M350 378 L420 330 Q432 322 436 332" stroke="#8a3a1a" stroke-width="7" fill="none" stroke-linecap="round"/>`,'Under the Sink'))+
+ `<rect x="452" y="304" width="104" height="86" rx="3" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="4"/><circle cx="462" cy="347" r="4" fill="url(#brass)"/>`+
+ hs('spice',`<rect x="370" y="110" width="150" height="120" fill="#4a2a12" stroke="#120a04" stroke-width="4"/>${f.spiceOpen?`<rect x="380" y="120" width="130" height="100" fill="#1a0e06"/>${[0,1,2,3].map(i=>`<rect x="${388+i*30}" y="132" width="20" height="30" rx="3" fill="${['#8a3a1a','#5a6a2a','#c8a040','#6a2a4a'][i]}" stroke="#111"/><rect x="${386+i*30}" y="128" width="24" height="6" fill="#3a2414"/>`).join('')}<rect x="380" y="168" width="130" height="5" fill="#5a3418"/><path class="${A('spice','a-swR')}" d="M380 120 L340 128 V214 L380 220Z" fill="#5a3418" stroke="#120a04" stroke-width="3"/>`:`<rect x="382" y="122" width="60" height="96" rx="3" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="4"/><rect x="448" y="122" width="60" height="96" rx="3" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="4"/><circle cx="436" cy="170" r="4" fill="url(#brass)"/><circle cx="454" cy="170" r="4" fill="url(#brass)"/><text x="445" y="146" text-anchor="middle" font-size="11" fill="#c9a05c">SPICES</text>`}`,'Spice Cabinet')+
+ (f.spiceOpen?loot('matches',428,176,44,'spice'):'')+
+ `<g>${[640,690,740].map((x,i)=>`<line x1="${x}" y1="110" x2="${x}" y2="${140+i*8}" stroke="#333" stroke-width="2"/><path d="M${x-20} ${140+i*8} h40 l-4 24 h-32z" fill="url(#copperG)" stroke="#4a2008"/>`).join('')}<rect x="610" y="104" width="160" height="8" fill="#3a2414"/></g>`+
+ hs('hatch',f.hatchOpen?`<path d="M600 440 L780 440 L800 510 L580 510Z" fill="#050302" stroke="#3a2414" stroke-width="5"/><path d="M660 446 L650 510 M720 446 L730 510" stroke="#5a3a1e" stroke-width="5"/>${[460,480,500].map(y=>`<line x1="${652+(y-446)*-.15}" y1="${y}" x2="${728+(y-446)*.15}" y2="${y}" stroke="#5a3a1e" stroke-width="4"/>`).join('')}<g class="${A('hatch','a-fade')}">${[0,1,2].map(i=>`<path d="M${806+i*6} ${470+i*12} l70 -8 l3 12 l-70 8z" fill="#6a4a2a" stroke="#1a0e06" stroke-width="2"/>`).join('')}</g>`:`<path d="M600 440 L780 440 L800 510 L580 510Z" fill="#2a1a0c" stroke="#1a0e06" stroke-width="5"/>${[0,1,2].map(i=>`<path d="M${586+i*4} ${452+i*20} L${796-i*4} ${448+i*22} L${798-i*4} ${464+i*22} L${584+i*4} ${468+i*20}Z" fill="#6a4a2a" stroke="#1a0e06" stroke-width="2"/><circle cx="${604}" cy="${460+i*21}" r="2.5" fill="#222"/><circle cx="${776}" cy="${458+i*21}" r="2.5" fill="#222"/>`).join('')}`,'Pantry Cellar Hatch')+
+ hs('toCourtyard',door(822,160,116,240,{col:'#3e2a16',extra:`<rect x="840" y="182" width="80" height="80" fill="url(#sky)"/>${stars(840,182,80,60,8,4)}<path d="M880 182v80M840 222h80" stroke="#2a1a0c" stroke-width="5"/>`}),'Courtyard')+
+ `${V('courtyard')?`<text x="880" y="150" text-anchor="middle" font-size="13" fill="#4a3018" opacity=".9">COURTYARD</text>`:''}`+
+ `<line x1="480" y1="22" x2="480" y2="60" stroke="#222" stroke-width="2"/><path d="M455 60 h50 l-8 18 h-34z" fill="#3a3a40"/><ellipse cx="480" cy="80" rx="14" ry="6" fill="#ffe2a0"/>`+
+ hs('toDining',arrow(80,490,'down','Dining Room'))+
+ fx([[480,90,230],[225,340,90]],[[880,222,120]]);},
+ hs:{toDining:EX('dining'),toCourtyard:EX('courtyard'),
+  crowbar:pick('crowbar','Under the sink, behind the pipes: a rusty crowbar.'),
+  spice:{look(){if(S.f.spiceOpen)return emptyOr('matches');S.f.spiceOpen=1;opened('spice');SFX.creak();toast('The spice cabinet creaks open. Something is tucked among the jars.');render()}},
+  hatch:{nav:1,isOpen:()=>S.f.hatchOpen,look(){if(S.f.hatchOpen)return go('cellar');locked('The boards are nailed down tight. I can\'t quite pull them apart.')},use:{crowbar(){take('crowbar');S.f.hatchOpen=1;opened('hatch');SFX.thud();SFX.creak();toast('With a groan of nails, the boards come free. Stone steps lead down into the dark.');render()}}},
+ }},
+/* ---------- 5 COURTYARD ---------- */
+courtyard:{name:'Courtyard',zone:1,draw(){const f=S.f;
+ return`<rect width="960" height="540" fill="url(#sky)"/>${stars(0,0,960,200,90,21)}<circle cx="760" cy="80" r="110" fill="url(#moonHalo)"/><circle cx="760" cy="80" r="38" fill="url(#moonG)"/><rect y="180" width="960" height="230" fill="url(#stone)"/><rect y="180" width="960" height="230" fill="url(#wallShade)"/><rect y="172" width="960" height="14" fill="#4a4640"/><rect y="400" width="960" height="140" fill="url(#grass)"/><rect y="400" width="960" height="140" fill="url(#floorShade)"/><path d="M0 410 Q200 400 480 420 T960 404" stroke="#0c1610" stroke-width="10" fill="none"/>`+
+ `<path d="M240 180 Q230 120 250 90 Q220 70 248 40 Q270 10 300 34 Q330 20 336 60 Q360 80 330 104 Q344 140 320 180Z" fill="#0b120c"/>`+
+ `<rect x="40" y="210" width="96" height="84" fill="#24160b" stroke="#0e0804" stroke-width="3"/><rect x="48" y="218" width="80" height="68" fill="#ffcf7a" opacity=".55"/><path d="M88 218v68M48 252h80" stroke="#2a1a0c" stroke-width="4"/><g>${shadow(150,410,70,6)}<rect x="90" y="370" width="130" height="14" rx="3" fill="#5a5650" stroke="#222"/><rect x="100" y="384" width="16" height="24" fill="#4a4640"/><rect x="194" y="384" width="16" height="24" fill="#4a4640"/></g>`+
+ hs('well',`${shadow(470,430,110,14)}<path d="M392 300 V180 M548 300 V180" stroke="#3a2210" stroke-width="10"/><path d="M370 186 L470 130 L570 186Z" fill="#3a2414" stroke="#120a04" stroke-width="3"/><rect x="392" y="200" width="156" height="8" fill="#5a3a1e"/>${f.wellDone?`<clipPath id="wellClip"><rect x="380" y="208" width="180" height="92"/></clipPath><g clip-path="url(#wellClip)"><g class="${A('well','a-rise')}"><line x1="470" y1="0" x2="470" y2="256" stroke="#a88a5a" stroke-width="2"/><path d="M454 256 h32 l-4 26 h-24z" fill="#5a3a1e" stroke="#120a04" stroke-width="2"/><path d="M456 256 q14 -16 28 0" fill="none" stroke="#333" stroke-width="2"/><rect x="452" y="262" width="36" height="3" fill="url(#iron)"/></g></g>`:`<line x1="470" y1="208" x2="470" y2="300" stroke="#a88a5a" stroke-width="2"/>`}<path d="M380 300 V410 Q470 440 560 410 V300Z" fill="url(#stone)" stroke="#111" stroke-width="3"/><ellipse cx="470" cy="300" rx="90" ry="22" fill="#4a4640" stroke="#111" stroke-width="3"/><ellipse cx="470" cy="300" rx="72" ry="15" fill="#050505"/>${f.wellDone?`<path d="M454 296 h32" stroke="#5a3a1e" stroke-width="3" opacity="0"/>`:''}<g class="${A('well','a-spin')}"><circle cx="566" cy="212" r="12" fill="none" stroke="#2a2a2e" stroke-width="4"/><path d="M566 212 L578 222" stroke="#2a2a2e" stroke-width="4" stroke-linecap="round"/><circle cx="580" cy="224" r="3" fill="#5a3a1e"/></g><path d="M548 204 h18" stroke="#2a2a2e" stroke-width="4"/>`,'Dry Stone Well')+
+ (f.wellDone?loot('silverKey',452,214,36,'well','a-pop2'):'')+
+ hs('vines',`<path d="M700 400 V250 A90 90 0 0 1 880 250 V400Z" fill="#141210" stroke="#3a3632" stroke-width="10"/>${f.vinesCut?`<g class="${A('vines','a-fade')}"><path d="M700 400 q20 -30 10 -60 M880 400 q-20 -20 -6 -50" stroke="#1f3a20" stroke-width="5" fill="none"/>${[[690,404],[720,410],[850,406],[880,412]].map(([x,y])=>`<path d="M${x} ${y} q20 -6 40 2" stroke="#2c4a28" stroke-width="5" fill="none"/>`).join('')}</g>`:(()=>{const r=rng(55);let s='';for(let i=0;i<26;i++){const x=700+r()*180,y=180+r()*220;s+=`<path d="M${x} ${y} q${r()*60-30} ${r()*-40} ${r()*80-40} ${r()*-60}" stroke="${r()>.5?'#1f3a20':'#2c4a28'}" stroke-width="${3+r()*4}" fill="none"/>`;for(let k=0;k<3;k++){const tx=x+r()*30-15,ty=y-r()*30;s+=`<path d="M${tx} ${ty} l4 -6 l2 7z" fill="#5a4a2a"/>`}s+=`<ellipse cx="${x}" cy="${y}" rx="7" ry="4" fill="#2a4a24" transform="rotate(${r()*180} ${x} ${y})"/>`}return s})()}`,'Stone Alcove')+
+ (f.vinesCut?loot('tile2',768,330,44,'vines'):'')+
+ hs('toKitchen',arrow(480,494,'down','Kitchen'))+
+ fx([[88,252,120]],[[760,80,380]]);},
+ hs:{toKitchen:EX('kitchen'),
+  well:{look(){const f=S.f;if(f.wellDone){SFX.click();toast(got('silverKey')?'The bucket is empty. The well is bone dry.':'Something glints in the bucket.');return}toast('It\'s too deep to reach. Something glints on the bucket rope far below.')},use:{poker(){take('poker');S.f.wellDone=1;opened('well');SFX.creak();for(let i=0;i<6;i++)setTimeout(()=>SFX.click(),i*200);toast('You hook the rope with the poker and wind the crank. The bucket rises…');render()}}},
+  vines:{look(){if(S.f.vinesCut){SFX.click();toast(got('tile2')?'The stone alcove is empty.':'Something is sitting in the alcove.');return}toast('The thorny vines are too thick to push through.')},use:{shears(){take('shears');S.f.vinesCut=1;opened('vines');SFX.scratch();toast('Snip, snip! The vines fall away from the alcove.');render()}}},
+ }},
+/* ---------- 6 LANDING ---------- */
+landing:{name:'Grand Staircase Landing',zone:2,draw(){const f=S.f;
+ const missing={1:'tile1',5:'tile2',6:'tile3'};
+ let grid='';for(let i=0;i<9;i++){const x=406+(i%3)*50,y=170+Math.floor(i/3)*50;const ok=i!==8&&(!missing[i]||f['ins_'+missing[i]]);grid+=ok?`<svg x="${x}" y="${y}" width="48" height="48" viewBox="${(i%3)*100} ${Math.floor(i/3)*100} 100 100">${pic()}</svg>`:`<rect x="${x}" y="${y}" width="48" height="48" fill="#0e0804" stroke="#3a2414"/>`}
+ return base('url(#wpPlum)','url(#woodFloor)')+rug(480,470,280,40,'#3a1428')+
+ hs('toBedroom',door(26,170,112,230,{col:'#4a2412'}),'Master Bedroom')+`${V('bedroom')?`<text x="82" y="160" text-anchor="middle" font-size="12" fill="#c9a05c" opacity=".8">MASTER BEDROOM</text>`:''}`+
+ hs('toNursery',door(170,170,112,230,{col:'#6a5a7a'}),'Nursery')+`${V('nursery')?`<text x="226" y="160" text-anchor="middle" font-size="12" fill="#c9a05c" opacity=".8">NURSERY</text>`:''}`+
+ hs('bookcase',f.slideSolved?`<rect x="350" y="100" width="260" height="300" fill="#050302"/><path class="${A('bookcase','a-swR')}" d="M350 100 L300 116 V390 L350 400Z" fill="#3a1e0c" stroke="#120a04" stroke-width="3"/><path d="M380 400 L420 300 H540 L580 400Z" fill="#1a0e06"/>${V('library')?`<text x="480" y="250" text-anchor="middle" font-size="14" fill="#c9a05c" opacity=".7">SECRET LIBRARY</text>`:''}`:`${books(350,100,260,300,5,12)}<rect x="396" y="160" width="168" height="168" fill="url(#brass)" stroke="#3a2808" stroke-width="3"/><rect x="402" y="166" width="156" height="156" fill="#1a0e06"/>${grid}`,'Bookcase')+
+ (f.got_tile3?`<g>${shadow(680,404,40,6)}<rect x="660" y="300" width="40" height="100" fill="#d8ccb0" stroke="#6a5a40" stroke-width="2"/><rect x="650" y="290" width="60" height="14" fill="#e8dcc0" stroke="#6a5a40"/><rect x="652" y="392" width="56" height="10" fill="#c8bca0"/></g>`:hs('pedestal',`${shadow(680,404,40,6)}<rect x="660" y="300" width="40" height="100" fill="#d8ccb0" stroke="#6a5a40" stroke-width="2"/><rect x="650" y="290" width="60" height="14" fill="#e8dcc0" stroke="#6a5a40"/><rect x="652" y="392" width="56" height="10" fill="#c8bca0"/><svg x="658" y="248" width="44" height="44" viewBox="0 200 100 100">${pic()}</svg><rect x="658" y="248" width="44" height="44" fill="none" stroke="#c9a05c" stroke-width="2"/>`,'Hallway Pedestal'))+
+ hs('toBathroom',door(760,170,112,230,{col:'#3a4a4a'}),'Bathroom')+`${V('bathroom')?`<text x="816" y="160" text-anchor="middle" font-size="12" fill="#c9a05c" opacity=".8">BATHROOM</text>`:''}`+
+ `<g>${Array.from({length:22},(_,i)=>`<rect x="${10+i*44}" y="470" width="8" height="60" fill="#3a1e0c"/>`).join('')}<rect x="0" y="462" width="960" height="12" fill="#4a2a14" stroke="#1a0e06"/></g>`+
+ hs('toFoyer',arrow(905,500,'down','Foyer'))+sconce(320,150)+sconce(640,150)+sconce(900,150)+
+ fx([[320,136,110],[640,136,110],[900,136,90]]);},
+ hs:{toBedroom:EX('bedroom'),toNursery:EX('nursery'),toBathroom:EX('bathroom'),toFoyer:EX('foyer'),
+  pedestal:pick('tile3','On the pedestal: Missing Tile Piece #3.'),
+  bookcase:{nav:1,isOpen:()=>S.f.slideSolved,look(){const f=S.f;if(f.slideSolved)return go('library');const left=3-(f.tilesIn||0);if(left>0){SFX.err();toast(`Something is missing. The picture frame has ${left} empty slot${left===1?'':'s'}.`);return}openSlide()},
+   use:Object.fromEntries(['tile1','tile2','tile3'].map(t=>[t,()=>{take(t);S.f['ins_'+t]=1;S.f.tilesIn=(S.f.tilesIn||0)+1;SFX.click();render();if(S.f.tilesIn>=3){toast('The last tile clicks into place. The picture is scrambled — the tiles slide!');setTimeout(openSlide,900)}else toast(`The tile slots into the frame. ${3-S.f.tilesIn} more to go.`)}]))},
+ }},
+/* ---------- 7 BEDROOM ---------- */
+bedroom:{name:'Master Bedroom',zone:2,draw(){const f=S.f;
+ return base('url(#wpPurple)','url(#woodFloor)')+win(320,80,120,160,8,'#3a1a4a')+
+ `<g>${shadow(720,440,200,16)}<path d="M540 120 V430 M900 120 V430" stroke="#2a1408" stroke-width="14"/><path d="M528 110 h384 v26 h-384z" fill="#3a1e0c" stroke="#120a04" stroke-width="2"/><path d="M548 136 Q560 300 552 380 H580 Q574 260 590 136Z M892 136 Q880 300 888 380 H860 Q866 260 850 136Z" fill="#5a1a3a"/><rect x="548" y="220" width="344" height="110" fill="#3a1e0c" stroke="#120a04" stroke-width="3"/><path d="M560 300 h320 l30 100 h-380z" fill="#7a2a4a" stroke="#2a0a1a" stroke-width="3"/><path d="M570 300 q30 -30 80 -4 q40 -26 80 0 q40 -26 80 0 q30 -20 60 4" fill="#e8dcc8" stroke="#a89a80"/><path d="M540 400 h380 v26 h-380z" fill="#4a1a30"/></g>`+
+ `<g>${shadow(150,404,95,8)}<rect x="60" y="270" width="180" height="130" fill="#3e2212" stroke="#120a04" stroke-width="4"/>${[290,330,370].map(y=>`<rect x="72" y="${y}" width="156" height="30" rx="3" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="3"/><circle cx="150" cy="${y+15}" r="4" fill="url(#brass)"/>`).join('')}<rect x="52" y="260" width="196" height="12" fill="#4a2a14"/><rect x="80" y="140" width="140" height="110" rx="50" fill="url(#brass)"/><rect x="88" y="148" width="124" height="94" rx="44" fill="#7a8ab0" opacity=".5"/></g>`+
+ hs('jewel',`<rect x="104" y="228" width="92" height="34" rx="3" fill="#5a1a2a" stroke="#1a0606" stroke-width="2"/>${f.jewelOpen?`<rect x="110" y="232" width="80" height="12" fill="#2a0a12"/><path class="${A('jewel','a-lid')}" d="M104 228 L112 198 H188 L196 228Z" fill="#6a2232" stroke="#1a0606" stroke-width="2"/><circle cx="130" cy="238" r="4" fill="#9ad0ff"/><circle cx="172" cy="238" r="3" fill="#ff6a8a"/>`:`<path d="M100 228 Q150 210 200 228" fill="#6a2232" stroke="#1a0606" stroke-width="2"/><circle cx="150" cy="245" r="12" fill="#f2e6c4" stroke="url(#brass)" stroke-width="3"/><line x1="150" y1="245" x2="150" y2="237" stroke="#222" stroke-width="2"/><line x1="150" y1="245" x2="156" y2="245" stroke="#222" stroke-width="1.5"/>`}`,'Jewelry Box')+
+ (f.jewelOpen?loot('valve',126,192,48,'jewel'):'')+
+ `<g>${shadow(380,404,90,8)}<rect x="290" y="300" width="180" height="16" fill="#4a2a14" stroke="#120a04" stroke-width="2"/><path d="M300 316 V400 M460 316 V400" stroke="#3a1e0c" stroke-width="10"/><rect x="310" y="316" width="70" height="40" fill="#3e2212" stroke="#120a04"/></g>`+
+ hs('music',`<g transform="rotate(-4 400 286)">${cluePic('music',340,262,104,52)}</g>`,'Torn Sheet Music')+
+ `<rect x="446" y="272" width="10" height="26" fill="#efe6d0"/>`+flame(451,272,.9)+
+ hs('toLanding',arrow(480,500,'down','Landing'))+sconce(500,170)+
+ fx([[451,256,130],[500,156,110]],[[380,160,140]]);},
+ hs:{toLanding:EX('landing'),
+  jewel:{look(){if(S.f.jewelOpen)return emptyOr('valve');openDial('jewel')}},
+  music:{look(){SFX.page();addClue('music');toast('A torn page of sheet music. Someone has pencilled the note names underneath.')}},
+ }},
+/* ---------- 8 NURSERY ---------- */
+nursery:{name:'Nursery',zone:2,draw(){const f=S.f;const b=S.dial.blocks||DIALS.blocks.init;
+ const blockArt=[0,1,2].map(i=>{const x=380+i*62,y=420;return`<rect x="${x}" y="${y}" width="52" height="46" rx="4" fill="${['#e8c27a','#9ad0a0','#e8a0a0'][i]}" stroke="#3a2010" stroke-width="3"/><path d="M${x} ${y} l8 -10 h52 l-8 10z" fill="#f4e4c0" stroke="#3a2010" stroke-width="2"/><path d="M${x+52} ${y} l8 -10 v46 l-8 10z" fill="#c8a070" stroke="#3a2010" stroke-width="2"/>${symAt(TOY[b[i]],x+26,y+23,34,'#3a2010')}`}).join('');
+ return base('url(#wpNursery)','url(#woodFloor)')+
+ hs('wallpaper',`<rect x="610" y="80" width="190" height="130" fill="rgba(0,0,0,0)" stroke="#e8c27a" stroke-width="3" stroke-dasharray="8 5" rx="4"/><path d="M790 80 q10 30 -4 50 l14 -6" fill="#3a4a60" stroke="#e8dcb4"/>`,'Wallpaper Pattern')+
+ win(300,90,110,140,13,'#4a5a7a')+
+ `<g>${shadow(860,420,70,8)}<path d="M800 420 Q860 440 920 420" stroke="#6a3a1a" stroke-width="8" fill="none"/><path d="M820 418 L834 360 M900 418 L886 360" stroke="#6a3a1a" stroke-width="7"/><path d="M820 360 Q860 330 900 360 L896 372 Q860 350 824 372Z" fill="#c8a070" stroke="#3a2010" stroke-width="2"/><path d="M888 356 Q910 320 896 300 Q880 290 872 312 Q868 330 880 350Z" fill="#c8a070" stroke="#3a2010" stroke-width="2"/><path d="M896 300 q14 -6 20 4 q-10 4 -20 -4" fill="#8a3a1a"/><circle cx="890" cy="312" r="2.5" fill="#111"/></g>`+
+ hs('jack',`${shadow(170,404,60,6)}${f.jackOpen?`<path d="M120 320 L100 280 H200 L220 320Z" fill="#a8301a" stroke="#3a0a04" stroke-width="2"/><g class="${A('jack','a-up')}"><path d="M170 320 q-12 -10 0 -20 q12 -10 0 -20 q-12 -10 0 -20" stroke="#aaa" stroke-width="3" fill="none"/><circle cx="170" cy="240" r="20" fill="#f0e0c8" stroke="#3a1a0a" stroke-width="2"/><path d="M150 232 L140 212 L160 224 L170 204 L180 224 L200 212 L190 232Z" fill="#6a2aa8" stroke="#2a0a4a"/><circle cx="163" cy="238" r="2.5" fill="#111"/><circle cx="177" cy="238" r="2.5" fill="#111"/><path d="M162 248 q8 6 16 0" stroke="#a8201a" stroke-width="2.5" fill="none"/><circle cx="170" cy="244" r="3" fill="#e83a2a"/><path d="M186 254 L200 244" stroke="#6a2aa8" stroke-width="6" stroke-linecap="round"/></g>`:`<rect x="116" y="312" width="108" height="12" fill="#a8301a" stroke="#3a0a04" stroke-width="2"/><path d="M220 360 h20 v-20 h10" stroke="#8a5a3a" stroke-width="5" fill="none"/><circle cx="252" cy="340" r="6" fill="#8a3a1a"/>`}<rect x="120" y="320" width="100" height="80" fill="#c8402a" stroke="#3a0a04" stroke-width="3"/><path d="M120 320 l100 0 l0 80 l-100 0z" fill="none" stroke="#e8c27a" stroke-width="2" stroke-dasharray="6 4"/>${symAt('ball',150,360,28,'#e8c27a')}${symAt('heart',190,360,26,'#e8c27a')}`,'Jack-in-the-Box')+
+ (f.jackOpen?loot('starLens',194,222,36,'jack','a-pop2'):'')+
+ rug(470,450,170,36,'#6a7aa0')+
+ (f.blocksSolved?`<g>${blockArt}</g>`:hs('blocks',blockArt,'Toy Blocks'))+
+ (f.blocksSolved?`<path d="M640 480 h136 l6 22 h-148z" fill="#0a0603"/><path class="${A('blocks','a-up')}" d="M640 480 l10 -30 h136 l-10 30z" fill="#6a4424" stroke="#1a0e06" stroke-width="2"/>${loot('shears',682,456,44,'blocks')}`:`<rect x="640" y="480" width="136" height="20" fill="#5a3a1e" stroke="#2a180b" stroke-width="2"/><circle cx="648" cy="490" r="2" fill="#222"/><circle cx="768" cy="490" r="2" fill="#222"/>`)+
+ hs('toLanding',arrow(70,490,'down','Landing'))+sconce(560,160)+
+ fx([[560,146,130]],[[355,160,150]]);},
+ hs:{toLanding:EX('landing'),
+  wallpaper:{look(){SFX.click();addClue('wallpaper');toast('The wallpaper repeats the same three toys, always in the same order.')}},
+  jack:{look(){const f=S.f;if(f.jackOpen){SFX.click();toast(got('starLens')?'The jester grins at you. Its hands are empty now.':'The jester is holding something out to you.');return}locked('It\'s stuck. The crank is rusted solid.')},use:{oilCan(){take('oilCan');SFX.creak();toast('You oil the crank and turn it… a tinkling tune plays…');setTimeout(()=>{S.f.jackOpen=1;opened('jack');SFX.pop();toast('POP! The jester springs out, holding something shiny.');render()},900)}}},
+  blocks:{look(){openDial('blocks')}},
+ }},
+/* ---------- 9 BATHROOM ---------- */
+bathroom:{name:'Bathroom',zone:2,draw(){const f=S.f;
+ return base('url(#bathTile)','url(#checker)')+
+ `<g>${shadow(700,440,200,14)}<path d="M520 330 H880 Q880 430 780 430 H620 Q520 430 520 330Z" fill="#f2efe6" stroke="#6a6a60" stroke-width="4"/><rect x="510" y="320" width="380" height="16" rx="8" fill="#fbf8f0" stroke="#6a6a60" stroke-width="2"/><path d="M560 428 l-10 24 M840 428 l10 24" stroke="url(#brass)" stroke-width="8" stroke-linecap="round"/><path d="M860 320 v-50 q0 -16 -16 -16 h-20" fill="none" stroke="url(#silver)" stroke-width="6"/></g>`+
+ `<g>${shadow(280,404,50,6)}<path d="M260 400 L268 320 H292 L300 400Z" fill="#f2efe6" stroke="#6a6a60" stroke-width="2"/><path d="M210 300 H350 Q350 330 280 330 Q210 330 210 300Z" fill="#f2efe6" stroke="#6a6a60" stroke-width="3"/><path d="M280 300 v-16 h10" fill="none" stroke="url(#silver)" stroke-width="5"/></g>`+
+ hs('mirror',`${cluePic('mirror',214,106,132,168)}${f.mirrorClear?(A('mirror','x')?`<g class="a-fadeout"><ellipse cx="280" cy="190" rx="54" ry="70" fill="#e8eef0" opacity=".9"/></g>`:''):`<ellipse cx="280" cy="190" rx="55" ry="72" fill="#e8eef0" opacity=".93"/><path d="M240 160 q20 -10 40 4 M260 220 q20 10 44 -6" stroke="#fff" stroke-width="6" opacity=".6" fill="none"/>`}`,'Mirror')+
+ hs('cabinet',`<rect x="380" y="120" width="96" height="120" fill="#e8e4d8" stroke="#6a6a60" stroke-width="3"/>${f.cabOpen?`<rect x="388" y="128" width="80" height="104" fill="#3a3a36"/><rect x="388" y="178" width="80" height="4" fill="#9a968a"/><rect x="396" y="150" width="12" height="26" rx="2" fill="#7a3a2a"/><rect x="414" y="156" width="10" height="20" rx="2" fill="#2a5a7a"/><path class="${A('cab','a-swR')}" d="M380 120 L346 132 V230 L380 240Z" fill="#dcd8cc" stroke="#6a6a60" stroke-width="2"/>`:`<rect x="388" y="128" width="80" height="104" fill="#9ab0c0" opacity=".45"/><path d="M396 136 L430 170" stroke="#fff" stroke-width="3" opacity=".5"/><circle cx="462" cy="180" r="4" fill="url(#silver)"/>`}`,'Medicine Cabinet')+
+ (f.cabOpen?loot('oilCan',406,184,46,'cab'):'')+
+ `<g><rect x="60" y="230" width="110" height="6" rx="3" fill="url(#silver)"/><circle cx="64" cy="233" r="6" fill="url(#silver)"/><circle cx="166" cy="233" r="6" fill="url(#silver)"/></g>`+
+ (f.got_towel?'':hs('towel',`<path d="M74 233 h82 v66 h-82z" fill="#e8e0cc" stroke="#8a8270" stroke-width="2"/><path d="M74 252 h82 M74 284 h82" stroke="#7aa0b8" stroke-width="5"/><path d="M74 233 q41 10 82 0" fill="#d8d0bc" stroke="#8a8270"/>`,'Hand Towel'))+
+ hs('toLanding',arrow(480,500,'down','Landing'))+sconce(170,120)+sconce(520,120)+
+ fx([[170,106,110],[520,106,110]]);},
+ hs:{toLanding:EX('landing'),
+  towel:pick('towel','You take a soft hand towel from the rack.'),
+  cabinet:{look(){if(S.f.cabOpen)return emptyOr('oilCan');S.f.cabOpen=1;opened('cab');SFX.creak();toast('The medicine cabinet swings open.');render()}},
+  mirror:{look(){if(S.f.mirrorClear){addClue('mirror');toast('Three symbols are traced on the glass.');return}toast('It\'s too fogged up to see anything. Something seems to be drawn underneath.')},
+   use:{litCandle(){clearMirror('You hold the candle close. The fog melts away, revealing symbols traced on the glass.')},towel(){take('towel');clearMirror('You wipe the mirror clean. Symbols are traced on the glass beneath the fog.')}}},
+ }},
+/* ---------- 10 CELLAR STAIRS ---------- */
+cellar:{name:'Cellar Stairs',zone:3,draw(){const f=S.f;const lit=!!f.cellarLit;
+ return base('url(#stone)','url(#flagstone)',420)+
+ `<g>${Array.from({length:8},(_,i)=>`<path d="M${30+i*40} ${80+i*42} h140 v42 h-140z" fill="${i%2?'#4a4640':'#55504a'}" stroke="#1a1816" stroke-width="2"/><rect x="${30+i*40}" y="${80+i*42}" width="140" height="6" fill="#6a665e"/>`).join('')}<path d="M20 60 L340 420" stroke="#2a1a0c" stroke-width="8"/><rect x="0" y="30" width="200" height="50" fill="#d8c8a0" opacity=".35"/></g>`+
+ hs('toKitchen',arrow(110,60,'up','Kitchen'))+
+ (f.got_copperPipe?'':hs('pipe',`<g transform="translate(330 400) rotate(-8)"><rect x="0" y="0" width="90" height="14" rx="4" fill="url(#copperG)" stroke="#4a2008" stroke-width="2"/><rect x="-6" y="-3" width="12" height="20" rx="3" fill="#a85a30" stroke="#4a2008"/><rect x="84" y="-3" width="12" height="20" rx="3" fill="#a85a30" stroke="#4a2008"/></g>`,'Copper Pipe Segment'))+
+ hs('arch',`<path d="M620 420 V220 A120 120 0 0 1 860 220 V420Z" fill="#3a3632" stroke="#1a1816" stroke-width="12"/><path d="M640 420 V230 A100 100 0 0 1 840 230 V420Z" fill="${lit?'#1a120a':'#000'}"/>${lit?`<path d="M680 420 L700 300 H780 L800 420Z" fill="#2a1e14"/><circle cx="740" cy="330" r="70" fill="url(#glowG)" opacity=".6"/><g class="${A('cellar','a-fade')}"><path d="M846 262 h-18 v12" stroke="#2a2a2e" stroke-width="4" fill="none"/><path d="M818 274 h20 l-3 8 h-14z" fill="url(#brass)"/><rect x="822" y="252" width="12" height="22" fill="#efe6d0"/>${flame(828,252,1)}<circle cx="828" cy="250" r="60" fill="url(#glowG)" class="glow"/></g><ellipse cx="700" cy="380" rx="22" ry="30" fill="url(#caskG)" opacity=".7"/><ellipse cx="780" cy="380" rx="22" ry="30" fill="url(#caskG)" opacity=".7"/>`:`<text x="740" y="330" text-anchor="middle" font-size="14" fill="#4a4036" font-style="italic">pitch black…</text>`}`,'Wine Cellar')+
+ fx([[100,60,220]].concat(lit?[[740,330,200]]:[]))+`<rect width="960" height="540" fill="#000" opacity="${lit?.15:.35}" class="nopt"/>`;},
+ hs:{toKitchen:EX('kitchen'),
+  pipe:pick('copperPipe','You pick up a short segment of copper pipe from the bottom step.'),
+  arch:{nav:1,isOpen:()=>S.f.cellarLit,look(){if(S.f.cellarLit)return go('wine');tooDark()},use:{litCandle(){take('litCandle');S.f.cellarLit=1;opened('cellar');SFX.chime();toast('You carry the candle into the darkness and set it in an iron bracket. Warm light floods the archway.');render()},candle(){SFX.err();toast('Your candle isn\'t lit. It won\'t help in the dark like this.')}}},
+ }},
+/* ---------- 11 WINE CELLAR ---------- */
+wine:{name:'Wine Cellar',zone:3,draw(){const f=S.f;
+ const cask=(i,x,y)=>{const n=i+1;const drained=n===4&&f.caskDone;return`${shadow(x,y+56,52,8)}<ellipse cx="${x}" cy="${y}" rx="48" ry="56" fill="url(#caskG)" stroke="#1a0e06" stroke-width="3"/><ellipse cx="${x}" cy="${y}" rx="38" ry="46" fill="none" stroke="#3a3a3e" stroke-width="5"/><ellipse cx="${x}" cy="${y}" rx="20" ry="25" fill="none" stroke="#3a3a3e" stroke-width="4"/><circle cx="${x}" cy="${y+28}" r="6" fill="${drained?'#0a0603':'#8a6a3a'}" stroke="#1a0e06" stroke-width="2"/><text x="${x}" y="${y-8}" text-anchor="middle" font-size="18" fill="#e8dcc0" font-family="Georgia" opacity=".85">${n}</text>`};
+ return`<rect width="960" height="420" fill="url(#brick)"/><rect width="960" height="420" fill="url(#wallShade)"/><path d="M0 0 H960 V60 Q480 -20 0 60Z" fill="#120806"/><rect y="420" width="960" height="120" fill="url(#flagstone)"/><rect y="420" width="960" height="120" fill="url(#floorShade)"/>`+
+ `<rect x="30" y="230" width="580" height="12" fill="#3a2210"/><rect x="30" y="360" width="580" height="12" fill="#3a2210"/>${[40,600].map(x=>`<rect x="${x-10}" y="230" width="20" height="200" fill="#2a1808"/>`).join('')}`+
+ [0,1,2,3,4,5].map(i=>{const x=90+(i%3)*190+(i>2?95:0),y=i>2?310:180;const c=cask(i,x,y);return i===3?hs('cask4',c,'Wine Cask #4'):hs('cask',c,'Wine Cask')}).join('')+
+ (f.caskDone?`<ellipse class="${A('cask','a-fade')}" cx="185" cy="444" rx="90" ry="15" fill="#3a0a14" opacity=".85"/>`+loot('ironKey',162,416,46,'cask','a-pop2'):'')+
+ hs('tally',cluePic('tally',640,100,170,110),'Chalk Tally Marks')+
+ hs('toBoiler',`<path d="M830 420 V230 A60 60 0 0 1 950 230 V420Z" fill="#000" stroke="#2a160f" stroke-width="10"/><circle cx="890" cy="330" r="40" fill="url(#glowG)" opacity=".5"/>${V('boiler')?`<text x="890" y="215" text-anchor="middle" font-size="12" fill="#c9a05c" opacity=".8">BOILER</text>`:''}`,'Boiler Room')+
+ hs('toCellar',arrow(480,500,'down','Cellar Stairs'))+
+ `<g transform="translate(740 270)"><rect x="-6" y="-14" width="12" height="20" fill="#efe6d0"/>${flame(0,-14,1)}<path d="M-14 6 h28 l-4 8 h-20z" fill="url(#brass)"/></g>`+
+ fx([[740,250,240],[480,60,180]]);},
+ hs:{toCellar:EX('cellar'),toBoiler:{nav:1,isOpen:()=>S.f.cellarLit,look(){if(S.f.cellarLit)return go('boiler');tooDark()}},
+  cask:{look(){SFX.thud();toast('It\'s full and sealed tight.')},use:{mallet(){SFX.thud();toast('A dull thunk. This cask is full to the brim.')}}},
+  cask4:{look(){if(S.f.caskDone){SFX.click();toast(got('ironKey')?'Cask #4 is drained dry. It\'s empty.':'Something lies in the puddle beneath the cask.');return}locked('Cask #4 sounds hollow when tapped, but its wooden bung is jammed tight.')},use:{mallet(){take('mallet');SFX.thud();setTimeout(()=>SFX.drain(),250);toast('WHACK! The bung shifts…');setTimeout(()=>{S.f.caskDone=1;opened('cask');SFX.thud();toast('Old wine gushes out — and something heavy clatters onto the floor!');render()},1300)}}},
+  tally:{look(){SFX.click();addClue('tally');toast('Chalk marks scrawled on the wall, like a tally or a code.')}},
+ }},
+/* ---------- 12 BOILER ---------- */
+boiler:{name:'Boiler Room',zone:3,draw(){const f=S.f;
+ const gridArt=`<rect x="330" y="120" width="290" height="200" fill="#2a1a10" stroke="#120a04" stroke-width="5"/><rect x="340" y="130" width="270" height="180" fill="#1a110a"/>${miniPipes()}<rect x="430" y="96" width="100" height="22" rx="4" fill="url(#brass)"/><text x="480" y="112" text-anchor="middle" font-size="12" fill="#3a2808">STEAM VALVES</text>`;
+ return base('url(#brick)','url(#flagstone)')+
+ `<g>${shadow(140,404,110,12)}<rect x="40" y="120" width="200" height="280" rx="40" fill="url(#iron)" stroke="#111" stroke-width="4"/>${[160,230,300,370].map(y=>`<rect x="40" y="${y}" width="200" height="8" fill="#3a3a40"/>${[60,100,140,180,220].map(x=>`<circle cx="${x}" cy="${y+4}" r="3" fill="#7a7a80"/>`).join('')}`).join('')}<rect x="90" y="300" width="100" height="70" rx="6" fill="#1a1a1e" stroke="#555" stroke-width="3"/><rect x="100" y="320" width="80" height="40" fill="${f.pipesSolved?'#ff7a2a':'#3a1a0a'}" opacity=".85"/><circle cx="140" cy="200" r="22" fill="#f2e6c4" stroke="url(#brass)" stroke-width="5"/><line x1="140" y1="200" x2="${f.pipesSolved?156:128}" y2="${f.pipesSolved?190:212}" stroke="#a8201a" stroke-width="3"/><path d="M240 180 H330" stroke="#b8653a" stroke-width="16"/><path d="M240 175 H330" stroke="#f0a070" stroke-width="3"/></g>`+
+ (f.pipesSolved?`<g>${gridArt}</g>`:hs('grid',gridArt,'Steam Pipe Grid'))+
+ `<path d="M620 220 H690 V320" stroke="url(#copperG)" stroke-width="16" fill="none"/><g>${Array.from({length:8},(_,i)=>`<rect x="${640+i*14}" y="320" width="11" height="74" rx="5" fill="${f.pipesSolved?'#c87040':'#6a6a70'}" stroke="#222"/>`).join('')}<rect x="636" y="388" width="120" height="8" fill="#444"/></g>`+
+ hs('door',door(790,170,130,230,{col:f.pipesSolved?'#4a3018':'#9cc8e8',extra:f.pipesSolved?'':`<path d="M790 170 h130 v230 h-130z" fill="url(#frostG)" opacity=".85"/>${[0,1,2,3,4,5].map(i=>`<path d="M${800+i*20} 170 l6 ${20+(i%3)*14} l6 -${20+(i%3)*14}z" fill="#eef8ff"/>`).join('')}<path d="M810 250 l20 20 M850 300 l30 -20 M820 340 l40 10" stroke="#fff" stroke-width="2" opacity=".7"/>`}),'Conservatory Door')+
+ `${V('conserv')?`<text x="855" y="160" text-anchor="middle" font-size="12" fill="#c9a05c" opacity=".8">CONSERVATORY</text>`:''}`+
+ hs('toWine',arrow(480,490,'down','Wine Cellar'))+
+ fx([[140,340,160],[480,90,200]],f.pipesSolved?[]:[[855,280,160]]);},
+ hs:{toWine:EX('wine'),
+  grid:{look(){if(!S.f.pipeIn){SFX.err();toast('Something is missing. One segment of the pipe grid has been removed.');return}openPipes()},use:{copperPipe(){take('copperPipe');S.f.pipeIn=1;S.pipe['0,2']=5;SFX.click();toast('The copper segment fits the gap perfectly.');render();setTimeout(openPipes,600)}}},
+  door:{nav:1,isOpen:()=>S.f.pipesSolved,look(){if(S.f.pipesSolved)return go('conserv');locked('It\'s frozen shut, sheathed in frost. It needs heat from the boiler.')}},
+ }},
+/* ---------- 13 CONSERVATORY ---------- */
+conserv:{name:'Overgrown Conservatory',zone:3,draw(){const f=S.f;
+ return`<rect width="960" height="540" fill="url(#sky)"/>${stars(0,0,960,380,70,31)}<circle cx="600" cy="90" r="110" fill="url(#moonHalo)"/><circle cx="600" cy="90" r="30" fill="url(#moonG)"/>${Array.from({length:13},(_,i)=>`<rect x="${i*80-4}" y="0" width="8" height="410" fill="#1a2a20"/>`).join('')}${[100,210,320].map(y=>`<rect y="${y}" width="960" height="6" fill="#1a2a20"/>`).join('')}<rect width="960" height="410" fill="url(#glass)"/><rect y="400" width="960" height="140" fill="url(#flagstone)"/><rect y="400" width="960" height="140" fill="url(#floorShade)"/>`+
+ (()=>{const r=rng(91);let s='';for(let i=0;i<14;i++){const x=r()*960,h=80+r()*140;s+=`<path d="M${x} 410 q${-30-r()*20} ${-h*.6} ${-50-r()*40} ${-h}" stroke="#1f3a24" stroke-width="5" fill="none"/><path d="M${x} 410 q${30+r()*20} ${-h*.5} ${40+r()*40} ${-h*.9}" stroke="#2a4a2c" stroke-width="4" fill="none"/>`;for(let k=0;k<5;k++)s+=`<ellipse cx="${x+(r()-.5)*90}" cy="${410-r()*h}" rx="${10+r()*10}" ry="5" fill="${r()>.5?'#1f3a24':'#2c5030'}" transform="rotate(${r()*80-40} ${x} ${410-h/2})"/>`}return s})()+
+ `<g>${shadow(80,420,50,8)}<path d="M50 360 H110 L102 416 H58Z" fill="#7a4a2a" stroke="#2a1408" stroke-width="3"/>${[-60,-35,-10,15,40,65].map(a=>`<path d="M80 360 q${a*.6} -70 ${a*1.2} -120" stroke="#2c5a30" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')}</g>`+
+ `<line x1="270" y1="0" x2="270" y2="60" stroke="#2a2a2e" stroke-width="3"/>`+
+ hs('cage',`<path d="M210 250 V120 Q270 50 330 120 V250Z" fill="none" stroke="url(#brass)" stroke-width="3"/>${[225,240,255,270,285,300,315].map(x=>`<line x1="${x}" y1="250" x2="${x}" y2="${120-(30-Math.abs(x-270)*.5)}" stroke="#c39338" stroke-width="2"/>`).join('')}<ellipse cx="270" cy="250" rx="66" ry="12" fill="url(#brass)" stroke="#3a2808"/><circle cx="270" cy="66" r="8" fill="none" stroke="url(#brass)" stroke-width="3"/><path d="M236 214 H304" stroke="#8a6a2a" stroke-width="4"/>${f.cageOpen?`<path class="${A('cage','a-swR')}" d="M240 250 V160 L206 172 V250Z" fill="rgba(200,160,80,.15)" stroke="url(#brass)" stroke-width="3"/>`:`<rect x="246" y="222" width="48" height="24" rx="4" fill="#3a2414" stroke="url(#brass)" stroke-width="2"/>${[0,1,2].map(i=>`<circle cx="${256+i*14}" cy="234" r="6" fill="#f2e6c4"/>`).join('')}`}`,'Ornate Birdcage')+
+ (f.cageOpen?loot('obsKey',250,176,40,'cage'):'')+
+ (f.plantBloom?`<g>${shadow(560,424,80,10)}<path d="M500 340 H620 L604 420 H516Z" fill="#7a4a2a" stroke="#2a1408" stroke-width="3"/><rect x="494" y="330" width="132" height="16" rx="4" fill="#8a5a32" stroke="#2a1408" stroke-width="2"/><g class="${A('plant','a-grow')}"><path d="M560 334 Q540 250 572 200" stroke="#3a7a2a" stroke-width="10" fill="none"/><path d="M560 300 q-60 -10 -70 -50 q40 0 70 40z M560 290 q60 -20 74 -60 q-46 4 -74 54z" fill="#4a8a34" stroke="#1f3a14" stroke-width="2"/><path d="M572 200 q-50 -10 -40 -60 q30 -10 50 30 q20 -40 50 -26 q10 50 -46 60z" fill="#c8304a" stroke="#4a0a1a" stroke-width="3"/><path d="M548 160 l6 10 l6 -10 l6 10 l6 -10 l6 10" stroke="#fff" stroke-width="2" fill="none"/><circle cx="580" cy="146" r="8" fill="#ffd27a"/></g></g>${loot('gear',628,386,40,'plant','a-pop2')}`:
+  hs('plant',`${shadow(560,424,80,10)}<path d="M500 340 H620 L604 420 H516Z" fill="#7a4a2a" stroke="#2a1408" stroke-width="3"/><rect x="494" y="330" width="132" height="16" rx="4" fill="#8a5a32" stroke="#2a1408" stroke-width="2"/><path d="M560 334 Q540 290 520 300 Q500 314 490 340" stroke="#5a5a2a" stroke-width="8" fill="none"/><path d="M490 340 q-20 -10 -30 6 q12 14 30 -6z" fill="#6a4a2a" stroke="#2a1a0a" stroke-width="2"/><path d="M560 330 q20 -40 50 -30 q-10 26 -50 30z" fill="#6a6a3a" stroke="#2a2a0a" stroke-width="2"/>`,'Withered Carnivorous Plant'))+
+ hs('toShed',door(830,190,110,210,{col:'#5a4029'}),'Greenhouse Shed')+`${V('shed')?`<text x="885" y="180" text-anchor="middle" font-size="12" fill="#c9a05c" opacity=".8">SHED</text>`:''}`+
+ hs('toBoiler',arrow(480,494,'down','Boiler Room'))+
+ fx([],[[600,90,420]]);},
+ hs:{toBoiler:EX('boiler'),toShed:EX('shed'),
+  cage:{lock:1,isOpen:()=>S.f.cageOpen,look(){if(S.f.cageOpen)return emptyOr('obsKey');openDial('cage')}},
+  plant:{look(){toast('A withered carnivorous plant. Its jaws are clamped shut around something hard.')},use:{fertilizer(){take('fertilizer');SFX.bubble();toast('You sprinkle the fertilizer. The plant begins to stir…');setTimeout(()=>{S.f.plantBloom=1;opened('plant');SFX.pop();toast('The plant swells into bloom and spits something onto the floor!');render()},1000)}}},
+ }},
+/* ---------- 14 SHED ---------- */
+shed:{name:'Greenhouse Shed',zone:3,draw(){const f=S.f;
+ return base('url(#plank)','url(#woodFloor)',410)+
+ `<rect x="110" y="90" width="300" height="200" fill="#8a6a42" stroke="#3a2410" stroke-width="5"/>${Array.from({length:9},(_,i)=>Array.from({length:6},(_,j)=>`<circle cx="${130+i*33}" cy="${110+j*32}" r="2.5" fill="#3a2410"/>`).join('')).join('')}<path d="M140 110 v120 M136 230 h8" stroke="#555" stroke-width="5"/><path d="M180 104 l0 140 M164 244 l16 -14 16 14" stroke="#6a4424" stroke-width="5" fill="none"/><path d="M300 110 h80 l-10 30 h-60z" fill="url(#silver)"/><path d="M340 140 v100" stroke="#6a4424" stroke-width="5"/>`+
+ (f.got_mallet?'':hs('mallet',`<rect x="218" y="120" width="54" height="30" rx="5" fill="#a87a48" stroke="#3a2410" stroke-width="2"/><path d="M245 150 V260" stroke="#6a4424" stroke-width="8" stroke-linecap="round"/>`,'Wooden Mallet'))+
+ `<g>${shadow(700,412,190,10)}<rect x="510" y="300" width="380" height="18" fill="#6a4a2a" stroke="#2a1408" stroke-width="3"/><path d="M530 318 V410 M870 318 V410" stroke="#4a3018" stroke-width="12"/>${[560,620,820].map(x=>`<path d="M${x-22} 300 l6 -40 h32 l6 40z" fill="#9a5a32" stroke="#3a1a08" stroke-width="2"/><path d="M${x} 262 q-10 -30 -2 -40 M${x} 262 q14 -20 10 -36" stroke="#3a6a2a" stroke-width="3" fill="none"/>`).join('')}</g>`+
+ (f.got_fertilizer?'':hs('fert',`<path d="M680 300 Q680 230 720 230 Q760 230 760 300Z" fill="#a88a5a" stroke="#4a3418" stroke-width="2"/><path d="M690 236 q30 -20 60 0" fill="#8a6c3e" stroke="#4a3418" stroke-width="2"/><path d="M704 270 q16 -18 32 0 q-16 14 -32 0z" fill="#3a6a2a"/><text x="720" y="294" text-anchor="middle" font-size="9" fill="#3a2410">GROW</text>`,'Bag of Fertilizer'))+
+ win(500,90,120,110,17,null)+
+ hs('toConserv',arrow(480,500,'down','Conservatory'))+
+ `<line x1="760" y1="22" x2="760" y2="80" stroke="#222"/><path d="M744 80 h32 l-6 16 h-20z" fill="#3a3a40"/><ellipse cx="760" cy="98" rx="10" ry="5" fill="#ffe2a0"/>`+
+ fx([[760,110,220]],[[560,145,120]]);},
+ hs:{toConserv:EX('conserv'),
+  mallet:pick('mallet','You take the wooden mallet from the pegboard.'),
+  fert:pick('fertilizer','You heft a bag of rich fertilizer.'),
+ }},
+/* ---------- 15 LIBRARY ---------- */
+library:{name:'Library',zone:4,draw(){const f=S.f;
+ const pianoArt=`${shadow(440,450,190,16)}<path d="M270 300 Q260 230 360 230 L560 250 Q620 260 620 320 L600 380 H290Z" fill="#0c0c0e" stroke="#000" stroke-width="3"/><path d="M300 236 Q380 180 480 200 L560 250" fill="none" stroke="#1a1a1e" stroke-width="4"/><path d="M360 230 L420 130 L430 134 L372 232" fill="#111" stroke="#000"/><rect x="290" y="330" width="250" height="26" fill="#f2ede0" stroke="#111" stroke-width="2"/>${Array.from({length:14},(_,i)=>`<line x1="${290+i*17.8}" y1="330" x2="${290+i*17.8}" y2="356" stroke="#555"/>`).join('')}${[1,2,4,5,6,8,9,11,12,13].map(i=>`<rect x="${290+i*17.8-5}" y="330" width="10" height="15" fill="#111"/>`).join('')}<path d="M300 380 v60 M520 380 v60 M600 380 v40" stroke="#0c0c0e" stroke-width="12"/><rect x="380" y="400" width="100" height="16" rx="4" fill="#3a1a1a" stroke="#111"/>`;
+ return base('url(#woodPanel)','url(#woodFloor)')+books(150,40,520,340,6,44)+rug(440,470,300,46,'#3a1a1a')+
+ hs('studyDoor',door(20,170,110,230,{col:'#3a2414',lock:!f.studyOpen,extra:`<rect x="20" y="210" width="110" height="8" fill="url(#iron)"/><rect x="20" y="330" width="110" height="8" fill="url(#iron)"/>`}),'Study')+`${V('study')?`<text x="75" y="160" text-anchor="middle" font-size="12" fill="#c9a05c" opacity=".8">STUDY</text>`:''}`+
+ hs('toAlchemy',door(690,180,110,220,{arch:1,open:1,inner:`<circle cx="745" cy="320" r="60" fill="url(#greenG)" class="glow"/>`}),'Alchemy Lab')+`${V('alchemy')?`<text x="745" y="170" text-anchor="middle" font-size="12" fill="#c9a05c" opacity=".8">ALCHEMY</text>`:''}`+
+ hs('obsDoor',door(830,170,112,230,{arch:1,col:'#2a2a4a',lock:!f.obsOpen,extra:symAt('star',886,250,40,'#e8c27a')}),'Observatory Stairs')+`${V('observatory')?`<text x="886" y="160" text-anchor="middle" font-size="12" fill="#c9a05c" opacity=".8">OBSERVATORY</text>`:''}`+
+ (f.pianoSolved?`<g>${pianoArt}<g class="${A('piano','a-slide')}"><rect x="540" y="288" width="64" height="34" fill="#1a1006" stroke="url(#brass)" stroke-width="3"/><rect x="540" y="318" width="64" height="6" fill="url(#brass)"/></g></g>${loot('fuse',552,276,40,'piano','a-pop2')}`:hs('piano',pianoArt,'Grand Piano'))+
+ hs('toLanding',arrow(150,500,'down','Landing'))+sconce(140,120)+sconce(680,120)+
+ `<g transform="translate(440 300)"><rect x="-4" y="-50" width="8" height="18" fill="#efe6d0"/>${flame(0,-50,.8)}</g>`+
+ fx([[140,106,120],[680,106,120],[440,240,170]]);},
+ hs:{toLanding:EX('landing'),toAlchemy:EX('alchemy'),
+  piano:{look(){openPiano()}},
+  studyDoor:{nav:1,lock:1,isOpen:()=>S.f.studyOpen,look(){if(S.f.studyOpen)return go('study');locked('It\'s locked. The door is banded with iron.')},use:{ironKey(){take('ironKey');S.f.studyOpen=1;SFX.unlock();SFX.creak();toast('The heavy iron key grinds in the lock. The door swings open.');render()}}},
+  obsDoor:{nav:1,lock:1,isOpen:()=>S.f.obsOpen,look(){if(S.f.obsOpen)return go('observatory');locked('It\'s locked. A star is carved around the keyhole.')},use:{obsKey(){take('obsKey');S.f.obsOpen=1;SFX.unlock();SFX.creak();toast('The star-bowed key fits perfectly. The door unlocks.');render()}}},
+ }},
+/* ---------- 16 STUDY ---------- */
+study:{name:'Study',zone:4,draw(){const f=S.f;
+ return base('url(#woodPanel)','url(#woodFloor)')+win(560,80,120,150,23,'#2a3a1a')+
+ hs('safe',`<rect x="110" y="140" width="160" height="150" fill="#1a1a1e" stroke="#000" stroke-width="4"/>${f.safeOpen?`<rect x="120" y="150" width="140" height="130" fill="#050505"/><rect x="120" y="226" width="140" height="5" fill="#333"/><path class="${A('safe','a-swR')}" d="M120 150 L70 164 V272 L120 280Z" fill="url(#iron)" stroke="#000" stroke-width="3"/>`:`<rect x="120" y="150" width="140" height="130" fill="url(#iron)" stroke="#000" stroke-width="2"/><circle cx="190" cy="215" r="34" fill="#2a2a2e" stroke="url(#silver)" stroke-width="4"/>${ROMAN.map((r,i)=>{const a=i*Math.PI/6-Math.PI/2;return`<text x="${190+Math.cos(a)*24}" y="${219+Math.sin(a)*24}" font-size="6.5" text-anchor="middle" fill="#ccc">${r}</text>`}).join('')}<circle cx="190" cy="215" r="10" fill="url(#silver)"/><rect x="236" y="200" width="16" height="30" rx="3" fill="url(#silver)"/>`}`,'Wall Safe')+
+ (f.safeOpen?loot('fork',156,160,66,'safe'):'')+
+ `<g>${shadow(600,410,190,12)}<rect x="420" y="300" width="360" height="22" fill="#4a2a14" stroke="#120a04" stroke-width="3"/><rect x="430" y="322" width="110" height="80" fill="#3e2212" stroke="#120a04" stroke-width="2"/><rect x="660" y="322" width="110" height="80" fill="#3e2212" stroke="#120a04" stroke-width="2"/>${[350,375].map(y=>`<circle cx="485" cy="${y}" r="3" fill="url(#brass)"/><circle cx="715" cy="${y}" r="3" fill="url(#brass)"/>`).join('')}<circle cx="740" cy="270" r="26" fill="#2a4a6a" stroke="url(#brass)" stroke-width="3"/><path d="M720 262 q20 -8 40 4 M716 278 q24 8 48 -2" stroke="#4a7a4a" stroke-width="5" fill="none"/><path d="M740 296 v6 M726 302 h28" stroke="url(#brass)" stroke-width="4"/></g>`+
+ hs('chart',`<g transform="rotate(-2 560 284)">${cluePic('starchart',492,226,136,82)}</g>`,'Star Chart')+
+ `<rect x="440" y="268" width="10" height="30" fill="#efe6d0"/>`+flame(445,268,1)+
+ hs('toLibrary',arrow(480,495,'down','Library'))+
+ fx([[445,250,170],[190,140,100]],[[620,150,120]]);},
+ hs:{toLibrary:EX('library'),
+  safe:{lock:1,isOpen:()=>S.f.safeOpen,look(){if(S.f.safeOpen)return emptyOr('fork');openDial('safe')}},
+  chart:{look(){SFX.page();addClue('starchart');toast('A star chart. One constellation is circled in red ink.')}},
+ }},
+/* ---------- 17 OBSERVATORY ---------- */
+observatory:{name:'Observatory',zone:4,draw(){const f=S.f;
+ const scopeArt=`${shadow(480,450,110,14)}<path d="M480 300 L400 450 M480 300 L560 450 M480 300 L480 455" stroke="#3a2410" stroke-width="10"/><circle cx="480" cy="300" r="14" fill="url(#brass)"/><g transform="rotate(-28 480 290)"><rect x="380" y="270" width="230" height="40" rx="10" fill="url(#brass)" stroke="#3a2808" stroke-width="3"/><rect x="330" y="278" width="60" height="24" rx="6" fill="url(#brass)" stroke="#3a2808" stroke-width="2"/><rect x="600" y="262" width="34" height="56" rx="8" fill="url(#brass)" stroke="#3a2808" stroke-width="3"/><ellipse cx="634" cy="290" rx="6" ry="24" fill="${f.lensIn?'#9ad0ff':'#111'}" stroke="#3a2808"/>${[440,520].map(x=>`<rect x="${x}" y="268" width="10" height="44" fill="#8a6a2a"/>`).join('')}</g><circle cx="520" cy="350" r="18" fill="#2a1a0a" stroke="url(#brass)" stroke-width="4"/>${f.gearIn?`<g transform="translate(520 350) scale(.5)">${Array.from({length:10},(_,i)=>`<rect x="-4" y="-24" width="8" height="10" fill="url(#brass)" transform="rotate(${i*36})"/>`).join('')}<circle r="16" fill="url(#brass)"/></g>`:''}<circle cx="440" cy="350" r="14" fill="#2a1a0a" stroke="url(#brass)" stroke-width="3"/><text x="440" y="354" font-size="10" text-anchor="middle" fill="#e8c27a">N</text>`;
+ return`<rect width="960" height="540" fill="#1a1612"/><path d="M0 400 V200 Q480 -120 960 200 V400Z" fill="url(#stone)"/><path d="M0 400 V200 Q480 -120 960 200 V400Z" fill="url(#wallShade)"/><path d="M420 46 Q480 40 540 46 L560 400 H400Z" fill="url(#sky)"/>${stars(400,40,160,300,30,61)}<circle cx="480" cy="110" r="60" fill="url(#moonHalo)"/><circle cx="486" cy="104" r="20" fill="url(#moonG)"/><path d="M420 46 L400 400 M540 46 L560 400" stroke="#2a2420" stroke-width="10"/>${Array.from({length:7},(_,i)=>`<path d="M${i*160} 400 Q480 ${-80+Math.abs(i-3)*60} ${960-i*160} 400" fill="none" stroke="#2a2420" stroke-width="5" opacity=".6"/>`).join('')}<rect y="400" width="960" height="140" fill="url(#woodFloor)"/><rect y="400" width="960" height="140" fill="url(#floorShade)"/><ellipse cx="480" cy="440" rx="200" ry="30" fill="none" stroke="url(#brass)" stroke-width="4" opacity=".6"/>`+
+ (f.scopeDone?`<g class="${A('scope','a-fade')}"><path d="M470 120 L800 280" stroke="#e8f0ff" stroke-width="10" opacity=".35"/><path d="M470 120 L800 280" stroke="#fff" stroke-width="3" opacity=".8"/></g>`:'')+
+ (f.scopeDone?`<g>${scopeArt}</g>`:hs('scope',scopeArt,'Brass Telescope'))+
+ hs('stone',`<rect x="770" y="250" width="90" height="56" rx="4" fill="${f.scopeDone?'#2a2420':'#4a4640'}" stroke="#1a1816" stroke-width="3"/>${f.scopeDone?`<rect x="780" y="258" width="70" height="40" fill="#050505"/><circle cx="815" cy="278" r="40" fill="url(#coolG)"/><rect class="${A('scope','a-slide')}" x="862" y="252" width="80" height="52" rx="4" fill="#4a4640" stroke="#1a1816" stroke-width="3"/>`:`<path d="M780 270 h70" stroke="#5a5650" stroke-width="2"/>`}`,'Loose Wall Stone')+
+ (f.scopeDone?loot('pullHook',790,250,52,'scope','a-pop2'):'')+
+ hs('toLibrary',arrow(140,490,'down','Library'))+
+ fx([[200,380,140]],[[480,110,300]].concat(f.scopeDone?[[815,278,120]]:[]));},
+ hs:{toLibrary:EX('library'),
+  scope:{look(){const f=S.f;if(!f.lensIn&&!f.gearIn){SFX.err();toast('Something is missing. The telescope has no lens, and its alignment dial is missing a gear.');return}if(!f.lensIn){SFX.err();toast('Something is missing. The telescope has no lens.');return}if(!f.gearIn){SFX.err();toast('Something is missing. The alignment dial spins freely — a gear is gone from its mechanism.');return}openDial('scope')},
+   use:{starLens(){take('starLens');S.f.lensIn=1;SFX.click();toast(S.f.gearIn?'The Star Lens clicks into the eyepiece. The telescope is ready to align.':'The Star Lens clicks into the telescope. The alignment dial still needs a gear.');render()},gear(){take('gear');S.f.gearIn=1;SFX.click();toast(S.f.lensIn?'The brass gear meshes with the dial. The telescope is ready to align.':'The gear meshes with the alignment dial. Now the telescope needs a lens.');render()}}},
+  stone:{look(){if(S.f.scopeDone){SFX.click();toast(got('pullHook')?'The hollow behind the stone is empty.':'Something hangs in the hollow behind the stone.');return}locked('One wall stone looks loose, but it won\'t budge.')}},
+ }},
+/* ---------- 18 ALCHEMY ---------- */
+alchemy:{name:'Alchemy Lab',zone:4,draw(){const f=S.f;
+ const appArt=`${shadow(470,404,170,12)}<rect x="330" y="300" width="130" height="100" fill="#2a2a2e" stroke="#000" stroke-width="3"/><rect x="345" y="315" width="56" height="30" rx="4" fill="#111" stroke="#555"/>${f.fuseIn?`<rect x="352" y="322" width="42" height="16" rx="7" fill="#f0ece0"/>`:`<text x="373" y="335" font-size="10" text-anchor="middle" fill="#777">FUSE</text>`}<rect x="410" y="320" width="36" height="66" fill="${f.acidMade?'#ff7a2a':'#1a0806'}" opacity="${f.acidMade?.7:1}"/><ellipse cx="428" cy="290" rx="40" ry="10" fill="#555"/><circle cx="428" cy="250" r="40" fill="#cfe8d0" fill-opacity=".25" stroke="#8aa08a" stroke-width="3"/><path d="M398 262 q30 16 60 0 a40 40 0 0 1 -60 0z" fill="#8a3ac8" opacity=".6"/><path d="M440 212 Q470 150 520 160 L580 200" fill="none" stroke="#9ab0a0" stroke-width="8"/><circle cx="520" cy="160" r="${f.valveIn?20:12}" fill="${f.valveIn?'none':'#1a1a1a'}" stroke="${f.valveIn?'url(#brass)':'#555'}" stroke-width="5"/>${f.valveIn?[0,60,120].map(a=>`<rect x="518" y="140" width="4" height="40" fill="url(#brass)" transform="rotate(${a} 520 160)"/>`).join(''):''}<path d="M580 200 q20 10 10 30 q-20 10 -10 30 q20 10 10 30" fill="none" stroke="#c8885a" stroke-width="6"/><path d="M576 300 h40 l14 60 a8 8 0 0 1 -8 10 h-52 a8 8 0 0 1 -8 -10z" fill="#cfe8d0" fill-opacity=".25" stroke="#8aa08a" stroke-width="3"/>`;
+ const swArt=`<rect x="660" y="300" width="50" height="70" rx="5" fill="#3a3a40" stroke="#000" stroke-width="3"/><path d="M685 336 L${f.acidMade?700:672} ${f.acidMade?310:312}" stroke="#a8201a" stroke-width="7" stroke-linecap="round"/><circle cx="685" cy="336" r="7" fill="#222"/><circle cx="685" cy="358" r="5" fill="${f.acidMade?'#6aff4a':'#3a1a0a'}"/><text x="685" y="296" font-size="10" text-anchor="middle" fill="#c9a05c">IGNITE</text>`;
+ return base('url(#stone)','url(#flagstone)')+
+ `<g>${[110,180].map(y=>`<rect x="40" y="${y}" width="200" height="8" fill="#3a2414"/>`).join('')}${[[60,80,'#8a2a6a'],[100,86,'#2a8a6a'],[140,78,'#c8a040'],[190,84,'#4a6ac8'],[70,150,'#6ac84a'],[120,156,'#c84a2a'],[180,148,'#8a8a2a']].map(([x,y,c])=>`<path d="M${x-8} ${y+30} h16 v-14 l-4 -8 v-8 h-8 v8 l-4 8z" fill="${c}" opacity=".75" stroke="#111"/>`).join('')}</g>`+
+ `<g>${f.atticOpen?`<path d="M760 28 L900 28 L880 68 L780 68Z" fill="#050302" stroke="#3a2414" stroke-width="4"/><g class="${A('hatch2','a-rise')}" style="animation-direction:reverse">${''}</g><path d="M800 50 L790 400 M860 50 L870 400" stroke="#6a4424" stroke-width="8"/>${Array.from({length:10},(_,i)=>`<line x1="${800-i*1}" x2="${860+i*1}" y1="${80+i*34}" y2="${80+i*34}" stroke="#6a4424" stroke-width="6"/>`).join('')}`:`<path d="M760 28 L900 28 L880 68 L780 68Z" fill="#4a3018" stroke="#1a0e06" stroke-width="4"/><circle cx="830" cy="76" r="9" fill="none" stroke="url(#iron)" stroke-width="4"/>`}</g>`+
+ hs('hatch',`<rect x="750" y="26" width="160" height="${f.atticOpen?380:64}" fill="rgba(0,0,0,0)"/>`,f.atticOpen?'Climb to the Attic':'Attic Ceiling Hatch')+
+ (f.acidMade?`<g>${appArt}</g>`:hs('app',appArt,'Distillation Apparatus'))+
+ (f.acidMade?`<g>${swArt}</g>`:hs('switch',swArt,'Ignition Switch'))+
+ (f.acidMade?`<path class="${A('acid','a-fade')}" d="M566 340 h60 l6 22 a8 8 0 0 1 -8 8 h-56 a8 8 0 0 1 -8 -8z" fill="#8aff5a" opacity="${got('acid')?.0:.8}"/>`+loot('acid',572,300,46,'acid','a-pop2'):'')+
+ hs('toLibrary',arrow(130,490,'down','Library'))+
+ fx([[400,340,150]]) + `<circle cx="428" cy="250" r="120" fill="url(#greenG)" class="glow nopt" opacity=".5"/>`;},
+ hs:{toLibrary:EX('library'),
+  hatch:{nav:1,isOpen:()=>S.f.atticOpen,look(){if(S.f.atticOpen)return go('attic');SFX.err();toast('It\'s out of reach. The hatch\'s iron ring is far too high to grab.')},use:{pullHook(){take('pullHook');S.f.atticOpen=1;SFX.creak();setTimeout(()=>SFX.thud(),500);toast('You hook the ring and pull. A folding ladder slides down from the ceiling!');render()}}},
+  app:{look(){const f=S.f;const need=[];if(!f.valveIn)need.push('a valve wheel on the condenser');if(!f.fuseIn)need.push('a fuse in the burner box');SFX.err();toast(need.length?`Something is missing: ${need.join(' and ')}.`:'Everything is attached. The ignition switch should start it.')},
+   use:{valve(){take('valve');S.f.valveIn=1;SFX.click();toast('The alembic valve wheel screws onto the condenser.');render()},fuse(){take('fuse');S.f.fuseIn=1;SFX.click();toast('The ceramic fuse slots into the burner box.');render()}}},
+  switch:{look(){const f=S.f;if(!f.valveIn||!f.fuseIn){SFX.err();toast('The switch clicks, but nothing happens. Something is missing from the apparatus.');return}f.acidMade=1;opened('acid');SFX.click();SFX.bubble();setTimeout(()=>SFX.hiss(),900);toast('The burner roars. Bubbling and hissing, the apparatus distils something green…');render()}},
+ }},
+/* ---------- 19 ATTIC ---------- */
+attic:{name:'Attic Storage',zone:4,draw(){const f=S.f;
+ return`<rect width="960" height="540" fill="#1a120a"/><path d="M0 420 L0 220 L480 20 L960 220 L960 420Z" fill="url(#plank)"/><path d="M0 420 L0 220 L480 20 L960 220 L960 420Z" fill="url(#wallShade)"/>${Array.from({length:6},(_,i)=>`<path d="M${480-(i+1)*80} ${20+(i+1)*33} L480 20 L${480+(i+1)*80} ${20+(i+1)*33}" fill="none" stroke="#2a1a0c" stroke-width="3" opacity=".5"/>`).join('')}<path d="M0 220 L480 20 L960 220" fill="none" stroke="#2a180b" stroke-width="22"/><path d="M0 300 H960" stroke="#2a180b" stroke-width="14"/><rect y="420" width="960" height="120" fill="url(#woodFloor)"/><rect y="420" width="960" height="120" fill="url(#floorShade)"/><circle cx="480" cy="150" r="46" fill="#120a04"/><circle cx="480" cy="150" r="40" fill="url(#sky)"/>${stars(440,110,80,80,8,71)}<path d="M480 110 V190 M440 150 H520" stroke="#120a04" stroke-width="6"/>`+
+ `<g>${shadow(150,430,100,10)}<rect x="60" y="330" width="110" height="94" fill="#7a5a3a" stroke="#2a1a0a" stroke-width="3"/><rect x="140" y="360" width="90" height="64" fill="#8a6a42" stroke="#2a1a0a" stroke-width="3"/><rect x="80" y="290" width="70" height="44" fill="#6a4a2a" stroke="#2a1a0a" stroke-width="3"/><path d="M60 330 l110 94 M170 330 l-110 94" stroke="#5a3a1a" stroke-width="2" opacity=".5"/><path d="M190 300 q20 -60 60 -40 q20 30 0 60z" fill="#d8d0c0" opacity=".25"/></g>`+
+ hs('chest',`${shadow(480,436,110,12)}<rect x="380" y="340" width="200" height="94" fill="#4a3018" stroke="#1a0e06" stroke-width="3"/>${f.chestOpen?`<rect x="390" y="344" width="180" height="20" fill="#120a04"/><path class="${A('chest','a-lid')}" d="M380 340 L396 286 H564 L580 340Z" fill="#5a3a1e" stroke="#1a0e06" stroke-width="3"/>`:`<path d="M376 340 Q480 300 584 340Z" fill="#5a3a1e" stroke="#1a0e06" stroke-width="3"/><g transform="translate(480 360)"><path d="M-12 0V-10a12 12 0 0 1 24 0V0" fill="none" stroke="#7a3a1a" stroke-width="5"/><rect x="-16" y="-2" width="32" height="26" rx="4" fill="#8a4a1e" stroke="#3a1a06" stroke-width="2"/><circle cx="-6" cy="8" r="3" fill="#a85a2a"/><circle cx="6" cy="16" r="2" fill="#6a2a0a"/></g>`}${[400,560].map(x=>`<rect x="${x-6}" y="340" width="12" height="94" fill="url(#iron)" opacity=".9"/>`).join('')}<rect x="380" y="380" width="200" height="10" fill="url(#iron)" opacity=".8"/>`,'Corroded Iron Chest')+
+ (f.chestOpen?loot('clapper',452,296,56,'chest'):'')+
+ hs('toBell',`<path d="M800 420 L820 60 M880 420 L860 60" stroke="#6a4424" stroke-width="10"/>${Array.from({length:10},(_,i)=>`<line x1="${818-i*2+2}" x2="${862+i*2-2}" y1="${90+i*34}" y2="${90+i*34}" stroke="#6a4424" stroke-width="7"/>`).join('')}<rect x="780" y="30" width="120" height="30" fill="#050302" stroke="#2a180b" stroke-width="4"/>${V('bell')?`<text x="840" y="80" text-anchor="middle" font-size="12" fill="#c9a05c">BELL TOWER</text>`:''}`,'Bell Tower Ladder')+
+ hs('toAlchemy',arrow(240,495,'down','Alchemy Lab'))+
+ `<g transform="translate(640 400)"><rect x="-5" y="-16" width="10" height="20" fill="#efe6d0"/>${flame(0,-16,.9)}<path d="M-12 4 h24 l-3 6 h-18z" fill="url(#brass)"/></g>`+
+ fx([[640,380,200],[480,150,120]]);},
+ hs:{toBell:EX('bell'),toAlchemy:EX('alchemy'),
+  chest:{lock:1,isOpen:()=>S.f.chestOpen,look(){if(S.f.chestOpen)return emptyOr('clapper');locked('It\'s rusted shut. The padlock has corroded into one solid lump.')},use:{acid(){take('acid');SFX.hiss();toast('You pour the acid over the padlock. It fizzes and smokes…');setTimeout(()=>{S.f.chestOpen=1;opened('chest');SFX.creak();toast('The padlock crumbles away and the lid creaks open.');render()},1200)}}},
+ }},
+/* ---------- 20 BELL TOWER ---------- */
+bell:{name:'Bell Tower',zone:4,draw(){const f=S.f;
+ const bellArt=`<path d="M480 54 V80" stroke="#3a3a40" stroke-width="10"/><path d="M400 300 Q404 120 480 96 Q556 120 560 300 Q590 320 600 340 H360 Q370 320 400 300Z" fill="url(#bellG)" stroke="#2a1806" stroke-width="3"/><path d="M372 330 H588" stroke="#e8c27a" stroke-width="3" opacity=".6"/><path d="M420 200 H540" stroke="#6a4a14" stroke-width="3" opacity=".6"/><path d="M452 110 L470 160 L458 200 L480 250 L470 300" fill="none" stroke="#1a0e02" stroke-width="3"/>${f.clapperIn?`<path d="M480 120 V300" stroke="#3a3a40" stroke-width="7"/><circle cx="480" cy="316" r="16" fill="url(#iron)" stroke="#111" stroke-width="2"/>`:''}`;
+ return`<rect width="960" height="540" fill="url(#sky)"/>${stars(0,0,960,420,100,81)}<circle cx="150" cy="120" r="90" fill="url(#moonHalo)"/><circle cx="150" cy="120" r="30" fill="url(#moonG)"/><path d="M0 0 H960 V420 H900 V180 A110 110 0 0 0 680 180 V420 H600 V160 A120 120 0 0 0 360 160 V420 H280 V180 A110 110 0 0 0 60 180 V420 H0Z" fill="url(#stone)"/><path d="M0 0 H960 V420 H900 V180 A110 110 0 0 0 680 180 V420 H600 V160 A120 120 0 0 0 360 160 V420 H280 V180 A110 110 0 0 0 60 180 V420 H0Z" fill="url(#wallShade)"/><rect y="410" width="960" height="130" fill="url(#plank)"/><rect y="410" width="960" height="130" fill="url(#floorShade)"/><rect x="330" y="30" width="300" height="24" fill="#3a2414" stroke="#120a04" stroke-width="3"/>`+
+ (f.bellRung?`<g>${bellArt}<g class="${A('bell','a-fade')}">${[1,2,3].map(i=>`<ellipse cx="480" cy="220" rx="${120+i*40}" ry="${130+i*40}" fill="none" stroke="#e8c27a" stroke-width="2" opacity="${.5/i}"/>`).join('')}</g></g>`:hs('bellObj',bellArt,'Cracked Tower Bell'))+
+ hs('case',`${shadow(830,412,80,8)}<rect x="760" y="330" width="140" height="80" fill="#3a2414" stroke="#120a04" stroke-width="3"/>${f.caseBroken?`<path d="M770 330 L780 300 L800 316 L820 280 L840 312 L870 290 L890 330Z" fill="url(#glass)" stroke="#cfe8ff" stroke-width="1.5"/><g class="${A('bellcase','a-fade')}">${[790,830,870,810,850].map((x,i)=>`<path d="M${x} ${420+i%3*8} l8 -4 l-2 8z" fill="#cfe8ff" opacity=".8"/>`).join('')}</g>`:`<rect x="770" y="230" width="120" height="100" fill="url(#glass)" stroke="#cfe8ff" stroke-width="2"/><path d="M780 240 l30 30" stroke="#fff" stroke-width="2" opacity=".5"/>${got('moonKey')?'':`<svg x="800" y="250" width="60" height="60" viewBox="0 0 60 60">${ITEMS.moonKey.i}</svg>`}`}`,'Glass Display Case')+
+ (f.caseBroken?loot('moonKey',800,262,60):'')+
+ hs('toAttic',arrow(120,490,'down','Attic'))+
+ fx([],[[150,120,360],[830,300,120]]);},
+ hs:{toAttic:EX('attic'),
+  bellObj:{look(){const f=S.f;if(!f.clapperIn){SFX.err();toast('Something is missing. The great cracked bell has no clapper.');return}SFX.thud();toast('The clapper clanks against the cracked bronze with a dull thud. Perhaps a purer tone could set it singing.')},
+   use:{clapper(){take('clapper');S.f.clapperIn=1;SFX.click();SFX.thud();toast('You hang the clapper inside the bell. It swings with a dull clank.');render()},
+    fork(){const f=S.f;if(!f.clapperIn){SFX.err();toast('You strike the fork against the bell, but without a clapper the cracked bronze just rattles.');return}take('fork');f.bellRung=1;opened('bell');SFX.tone(880,2,{v:.15});setTimeout(()=>SFX.bell(),400);toast('You strike the tuning fork and hold it to the bell. It begins to sing…');render();setTimeout(()=>{S.f.caseBroken=1;opened('bellcase');SFX.shatter();toast('The bell rings out a perfect note — and the glass case in the corner shatters!');render()},1700)}}},
+  case:{look(){const f=S.f;if(!f.caseBroken){locked('A silver key gleams inside, but the glass is far too thick to break by hand.');return}SFX.click();toast(got('moonKey')?'Only shards of glass remain. It\'s empty.':'The glass has shattered. The key is free for the taking.')}},
+ }},
+};
+
+/* ---------- mirror helper ---------- */
+function clearMirror(msg){S.f.mirrorClear=1;opened('mirror');SFX.chime();toast(msg);render();setTimeout(()=>addClue('mirror'),700)}
+
+/* ================= PUZZLE DEFINITIONS (dials) ================= */
+const DIALS={
+ hutch:{title:'Colour Padlock',sub:'It\'s locked. A padlock with three brass wheels: red, blue and green.',slots:[{label:'Red',n:10,col:'#b8312a'},{label:'Blue',n:10,col:'#2f5fa8'},{label:'Green',n:10,col:'#3f8a3a'}],sol:[3,2,5],r:(s,v)=>`<div class="digit" style="background:${s.col}">${v}</div>`,
+  done(){S.f.hutchOpen=1;opened('hutch');SFX.creak();toast('The padlock springs open and the hutch doors swing wide. Something glints inside.')}},
+ jewel:{title:'Jewelry Box Clock Dial',sub:'It\'s locked. A tiny clock face is set into the lid.',slots:[{label:'Hour',n:12},{label:'Minute',n:12}],sol:[3,3],r:(s,v,i)=>i===0?String(v+1).padStart(2,'0'):String(v*5).padStart(2,'0'),
+  preview:v=>{const h=v[0]+1,m=v[1]*5,ha=((h%12)+m/60)*30-90,ma=m*6-90,rad=Math.PI/180;return`<svg width="130" height="130" viewBox="0 0 130 130"><circle cx="65" cy="65" r="58" fill="#f6ebcc" stroke="#6a4a26" stroke-width="5"/>${ROMAN.map((r,i)=>{const a=((i+1)*30-90)*rad;return`<text x="${65+Math.cos(a)*45}" y="${69+Math.sin(a)*45}" font-size="10" text-anchor="middle" fill="#3a210d">${r}</text>`}).join('')}<line x1="65" y1="65" x2="${65+Math.cos(ha*rad)*26}" y2="${65+Math.sin(ha*rad)*26}" stroke="#2b1a0b" stroke-width="5" stroke-linecap="round"/><line x1="65" y1="65" x2="${65+Math.cos(ma*rad)*40}" y2="${65+Math.sin(ma*rad)*40}" stroke="#2b1a0b" stroke-width="3" stroke-linecap="round"/><circle cx="65" cy="65" r="4" fill="#2b1a0b"/></svg>`},
+  done(){S.f.jewelOpen=1;opened('jewel');SFX.creak();toast('The lid clicks open. Something is nestled in the velvet.')}},
+ blocks:{title:'Toy Blocks',sub:'Turn each block to show the right symbol.',slots:[{n:5},{n:5},{n:5}],sol:[1,0,2],r:(s,v)=>symHTML(TOY[v]),key:'blocks',init:[3,4,0],
+  done(){S.f.blocksSolved=1;opened('blocks');SFX.thud();toast('Click! A loose floorboard pops up beside the rug.')}},
+ cage:{title:'Birdcage Dial',sub:'It\'s locked. Three celestial rings turn on the cage door.',slots:[{n:5},{n:5},{n:5}],sol:[0,1,2],r:(s,v)=>symHTML(CEL[v]),init:[3,4,3],
+  done(){S.f.cageOpen=1;opened('cage');SFX.creak();toast('The cage door swings open. Something sits on the perch.')}},
+ safe:{title:'Roman Numeral Safe',sub:'It\'s locked. Three tumblers marked I to XII.',slots:[{n:12},{n:12},{n:12}],sol:[3,1,5],r:(s,v)=>`<span style="font-size:${v>8?24:30}px">${ROMAN[v]}</span>`,
+  done(){S.f.safeOpen=1;opened('safe');SFX.creak();toast('The tumblers fall into place and the safe door swings open.')}},
+ scope:{title:'Telescope Alignment',sub:'Turn the brass dials to aim the telescope.',slots:[{label:'North',n:9},{label:'East',n:9}],sol:[6,3],r:(s,v,i)=>`<span style="font-size:28px">${i?'E':'N'}-${v+1}</span>`,
+  preview:v=>{const x=20+(v[1]+1)*17.7,y=148-(v[0]+1)*14;return`<svg width="200" height="150" viewBox="0 0 200 150"><rect width="200" height="150" rx="75" fill="#0b1024"/>${stars(0,0,200,150,40,5)}<circle cx="${20+4*17.7}" cy="${148-7*14}" r="3" fill="#fff"/><polyline points="${20+4*17.7-30},${148-7*14+20} ${20+4*17.7-12},${148-7*14+8} ${20+4*17.7},${148-7*14} ${20+4*17.7+18},${148-7*14+6}" stroke="#8aa0d8" fill="none"/><circle cx="${x}" cy="${y}" r="14" fill="none" stroke="#ff6a5a" stroke-width="2"/><line x1="${x-20}" y1="${y}" x2="${x+20}" y2="${y}" stroke="#ff6a5a"/><line x1="${x}" y1="${y-20}" x2="${x}" y2="${y+20}" stroke="#ff6a5a"/></svg>`},
+  done(){S.f.scopeDone=1;opened('scope');SFX.chime();toast('A moonbeam focuses onto a loose wall stone, and it slides out of the wall!')}},
+};
+function openDial(key){
+ const D=DIALS[key];if(!S.dial[key])S.dial[key]=(D.init||D.slots.map(()=>0)).slice();const v=S.dial[key];let solved=false;
+ openModal(D.title,`<p class="sub">${D.sub}</p>${D.preview?`<div class="preview" id="pv"></div>`:''}<div class="dials">${D.slots.map((s,i)=>`<div class="dcol"><div class="dlabel">${s.label||''}</div><button class="dbtn" data-i="${i}" data-d="1">▲</button><div class="dval" data-i="${i}" data-d="1" id="dv${i}"></div><button class="dbtn" data-i="${i}" data-d="-1">▼</button></div>`).join('')}</div><div class="solvedMsg" id="sm"></div>`,mb=>{
+  const upd=()=>{D.slots.forEach((s,i)=>mb.querySelector('#dv'+i).innerHTML=D.r(s,v[i],i));if(D.preview)mb.querySelector('#pv').innerHTML=D.preview(v)};upd();
+  mb.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(solved)return;const i=+b.dataset.i,s=D.slots[i];v[i]=(v[i]+(+b.dataset.d)+s.n)%s.n;SFX.click();upd();if(key==='blocks')render();
+   if(v.every((x,i)=>x===D.sol[i])){solved=true;mb.querySelector('#sm').textContent='Click! It opens.';SFX.unlock();setTimeout(()=>SFX.fanfare(),250);setTimeout(()=>{closeModal();D.done();render()},900)}});
+ });
+}
+
+/* ================= SLIDING PUZZLE ================= */
+function slideAdj(a,b){return(Math.abs(a%3-b%3)+Math.abs(Math.floor(a/3)-Math.floor(b/3)))===1}
+function openSlide(){
+ if(!S.slide){let a=[0,1,2,3,4,5,6,7,8];const r=rng(Date.now()%100000+7);let last=-1;for(let k=0;k<120;k++){const bi=a.indexOf(8);const nb=[0,1,2,3,4,5,6,7,8].filter(p=>slideAdj(p,bi)&&p!==last);const p=nb[Math.floor(r()*nb.length)];last=bi;[a[bi],a[p]]=[a[p],a[bi]]}if(a.every((x,i)=>x===i)){[a[7],a[8]]=[a[8],a[7]]}S.slide=a;S.slideMoves=0}
+ let done=false;
+ openModal('Sliding Picture Puzzle',`<p class="sub">Slide the tiles to restore the moonlit manor. The faint numbers can guide you.</p><div class="slide" id="sl"></div><div class="prow"><span>Moves: <b id="mv">0</b></span><button class="pbtn" id="auto" style="display:none" title="Prototype helper">Auto-Align</button></div><div class="solvedMsg" id="sm"></div>`,mb=>{
+  const draw=()=>{mb.querySelector('#sl').innerHTML=S.slide.map((t,p)=>t===8?`<div class="tile blank"></div>`:`<div class="tile" data-p="${p}"><svg viewBox="${(t%3)*100} ${Math.floor(t/3)*100} 100 100">${pic()}</svg></div>`).join('');mb.querySelector('#mv').textContent=S.slideMoves;mb.querySelector('#auto').style.display=S.slideMoves>=15&&!done?'inline-block':'none';mb.querySelectorAll('.tile[data-p]').forEach(el=>el.onclick=()=>move(+el.dataset.p))};
+  const check=()=>{if(S.slide.every((x,i)=>x===i)){done=true;draw();mb.querySelector('#sl').innerHTML=`<div style="grid-column:1/4;grid-row:1/4"><svg viewBox="0 0 300 300" width="338" height="338">${pic()}</svg></div>`;mb.querySelector('#sm').textContent='The picture is whole. Something clicks behind the bookcase…';SFX.fanfare();setTimeout(()=>{closeModal();S.f.slideSolved=1;opened('bookcase');SFX.creak();toast('With a deep rumble, the bookcase swings inward, revealing a hidden passage!');render()},1500)}};
+  const move=p=>{if(done)return;const bi=S.slide.indexOf(8);if(!slideAdj(p,bi)){SFX.err();return}[S.slide[bi],S.slide[p]]=[S.slide[p],S.slide[bi]];S.slideMoves++;SFX.click();draw();check()};
+  mb.querySelector('#auto').onclick=()=>{S.slide=[0,1,2,3,4,5,6,7,8];draw();check()};
+  draw();
+ });
+}
+
+/* ================= PIPE PUZZLE ================= */
+const PSOL={'1,0':10,'1,1':9,'0,1':6,'0,2':10,'0,3':12,'1,3':3,'1,4':10};
+const rot=m=>((m<<1)|(m>>3))&15;
+function initPipes(){const r=rng(4242);const g={};for(let y=0;y<3;y++)for(let x=0;x<5;x++){const k=y+','+x;let m=PSOL[k]||[5,10,3,6,12,9][Math.floor(r()*6)];const turns=1+Math.floor(r()*3);for(let t=0;t<turns;t++)m=rot(m);g[k]=m}g['0,2']=null;return g}
+function pipeFlow(){const g=S.pipe,seen=new Set();const D=[[1,-1,0,4],[2,0,1,8],[4,1,0,1],[8,0,-1,2]];if(!g['1,0']||!(g['1,0']&8))return{seen,ok:false};const st=['1,0'];seen.add('1,0');while(st.length){const k=st.pop(),[y,x]=k.split(',').map(Number),m=g[k];for(const[b,dy,dx,opp]of D){if(!(m&b))continue;const ny=y+dy,nx=x+dx,nk=ny+','+nx;if(ny<0||ny>2||nx<0||nx>4)continue;const nm=g[nk];if(nm&&(nm&opp)&&!seen.has(nk)){seen.add(nk);st.push(nk)}}}const e=g['1,4'];return{seen,ok:seen.has('1,4')&&e&&(e&2)}}
+function pipeSVG(m,cx,cy,sz,lit,col){if(m==null)return`<rect x="${cx-sz/2+6}" y="${cy-sz/2+6}" width="${sz-12}" height="${sz-12}" fill="none" stroke="#7a5a3a" stroke-dasharray="6 4" stroke-width="2"/>`;const h=sz/2;let s='';const c=lit?'#d27a44':(col||'#6a6a70'),w=sz*.22;[[1,0,-h],[2,h,0],[4,0,h],[8,-h,0]].forEach(([b,dx,dy])=>{if(m&b)s+=`<line x1="${cx}" y1="${cy}" x2="${cx+dx}" y2="${cy+dy}" stroke="${c}" stroke-width="${w}" stroke-linecap="${'butt'}"/>`});s+=`<circle cx="${cx}" cy="${cy}" r="${w*.62}" fill="${lit?'#d88a50':'#555'}"/>`;if(lit)s+=`<circle cx="${cx}" cy="${cy}" r="${sz*.3}" fill="url(#glowG)" opacity=".5"/>`;return s}
+function miniPipes(){if(!S.pipe)S.pipe=initPipes();const fl=pipeFlow();let s='';for(let y=0;y<3;y++)for(let x=0;x<5;x++){const k=y+','+x;s+=pipeSVG(S.pipe[k],367+x*54,160+y*60,48,fl.seen.has(k)&&S.f.pipesSolved,'#5a5a60')}return s}
+function openPipes(){
+ let done=false;
+ openModal('Broken Steam Pipe Grid',`<p class="sub">Click tiles to rotate them. Carry steam from the Boiler (left) to the Radiator (right).</p><div id="pg"></div><div class="solvedMsg" id="sm"></div>`,mb=>{
+  const SZ=86,ox=80,oy=10;
+  const draw=()=>{const fl=pipeFlow();let s=`<svg class="pipes" width="600" height="280" viewBox="0 0 600 280"><rect x="${ox-6}" y="${oy-6}" width="${SZ*5+12}" height="${SZ*3+12}" fill="#2a1a0c" rx="6"/>`;
+   s+=`<rect x="4" y="${oy+SZ}" width="64" height="${SZ}" rx="10" fill="url(#iron)" stroke="#111"/><text x="36" y="${oy+SZ+48}" text-anchor="middle" font-size="12" fill="#f6e3b0">BOILER</text><line x1="64" y1="${oy+SZ*1.5}" x2="${ox}" y2="${oy+SZ*1.5}" stroke="#d27a44" stroke-width="${SZ*.22}"/>`;
+   s+=`<rect x="${ox+SZ*5+12}" y="${oy+SZ}" width="70" height="${SZ}" rx="6" fill="${fl.ok?'#c87040':'#6a6a70'}" stroke="#111"/>${Array.from({length:5},(_,i)=>`<line x1="${ox+SZ*5+22+i*12}" y1="${oy+SZ+8}" x2="${ox+SZ*5+22+i*12}" y2="${oy+SZ*2-8}" stroke="#222" stroke-width="2"/>`).join('')}<text x="${ox+SZ*5+47}" y="${oy+SZ*2+16}" text-anchor="middle" font-size="12" fill="#3a210d">RADIATOR</text><line x1="${ox+SZ*5}" y1="${oy+SZ*1.5}" x2="${ox+SZ*5+12}" y2="${oy+SZ*1.5}" stroke="${fl.ok?'#d27a44':'#6a6a70'}" stroke-width="${SZ*.22}"/>`;
+   for(let y=0;y<3;y++)for(let x=0;x<5;x++){const k=y+','+x,X=ox+x*SZ,Y=oy+y*SZ;s+=`<g class="pcell" data-k="${k}"><rect class="bg" x="${X+2}" y="${Y+2}" width="${SZ-4}" height="${SZ-4}" rx="4" fill="#3a2614"/>${pipeSVG(S.pipe[k],X+SZ/2,Y+SZ/2,SZ,fl.seen.has(k))}</g>`}
+   s+='</svg>';mb.querySelector('#pg').innerHTML=s;
+   mb.querySelectorAll('.pcell').forEach(c=>c.onclick=()=>{if(done)return;const k=c.dataset.k;if(S.pipe[k]==null)return;S.pipe[k]=rot(S.pipe[k]);SFX.click();draw();if(pipeFlow().ok){done=true;mb.querySelector('#sm').textContent='Steam surges through to the radiator!';SFX.hiss();setTimeout(()=>SFX.fanfare(),300);setTimeout(()=>{closeModal();S.f.pipesSolved=1;toast('The radiator roars with heat. The frost on the door melts away.');render()},1300)}})};
+  draw();
+ });
+}
+
+/* ================= PIANO ================= */
+function openPiano(){
+ const notes=[['C',261.63],['D',293.66],['E',329.63],['F',349.23],['G',392],['A',440],['B',493.88]];let seq=[],done=false;
+ openModal('Grand Piano',`<p class="sub">The keys are cool and slightly dusty. Perhaps a particular melody…</p><div class="seq" id="sq">· · · ·</div><div class="piano" id="pn">${notes.map(([n],i)=>`<div class="wk" data-i="${i}" style="left:${10+i*67}px">${n}</div>`).join('')}${[0,1,3,4,5].map(i=>`<div class="bk" style="left:${10+i*67+47}px"></div>`).join('')}</div><div class="solvedMsg" id="sm"></div>`,mb=>{
+  mb.querySelectorAll('.wk').forEach(k=>k.onclick=()=>{if(done)return;const [n,f]=notes[+k.dataset.i];SFX.note(f);k.classList.add('down');setTimeout(()=>k.classList.remove('down'),160);seq.push(n);seq=seq.slice(-4);mb.querySelector('#sq').textContent=seq.join(' ')+' ·'.repeat(4-seq.length);
+   if(seq.join('')==='CEGB'){done=true;mb.querySelector('#sm').textContent='A hidden compartment clicks open!';setTimeout(()=>SFX.fanfare(),500);setTimeout(()=>{closeModal();S.f.pianoSolved=1;opened('piano');toast('A small drawer slides out from beneath the keyboard.');render()},1500)}});
+ });
+}
+
+/* ================= DIARY ================= */
+function openDiary(){SFX.page();const ids=Object.keys(CLUES);
+ openModal('Clue Diary',`<p class="sub">${S.clues.length} of ${ids.length} clues sketched · click a picture to enlarge it</p><div class="cards">${ids.map(id=>{if(!clue(id))return`<div class="card lock"><svg viewBox="0 0 200 120"><text x="100" y="72" font-size="40" text-anchor="middle" fill="#8a6a3a">?</text></svg><div class="cap">Not yet discovered</div></div>`;const u=CLUES[id].used();return`<div class="card open${u?' used':''}" data-clue="${id}">${clueSVG(id)}<div class="cap"><b>${CLUES[id].t}</b>${u?'Solved — no longer needed':CLUES[id].c}</div>${u?'<span class="stamp">SOLVED</span>':''}</div>`}).join('')}</div>`,mb=>{
+  mb.querySelectorAll('.card.open').forEach(c=>c.onclick=()=>{const id=c.dataset.clue;SFX.page();$('#mt').textContent=CLUES[id].t;
+   mb.innerHTML=`<div class="bigclue">${clueSVG(id)}</div><p class="sub">${CLUES[id].c}${CLUES[id].used()?' · solved':''}</p><div class="prow"><button class="pbtn" id="dback">← Back to diary</button></div>`;
+   mb.querySelector('#dback').onclick=openDiary})});
+}
+
+/* ================= MAP ================= */
+const MAPPOS={observatory:[1,0],attic:[2,0],bell:[3,0],study:[0,1],library:[1,1],alchemy:[2,1],bedroom:[0,2],landing:[1,2],nursery:[2,2],bathroom:[3,2],parlor:[0,3],foyer:[1,3],dining:[2,3],kitchen:[3,3],courtyard:[4,3],cellar:[3,4],wine:[4,4],boiler:[5,4],shed:[4,5],conserv:[5,5]};
+const MAPEDGES=[['foyer','parlor'],['foyer','dining'],['foyer','landing'],['dining','kitchen'],['kitchen','courtyard'],['kitchen','cellar'],['landing','bedroom'],['landing','nursery'],['landing','bathroom'],['landing','library'],['cellar','wine'],['wine','boiler'],['boiler','conserv'],['conserv','shed'],['library','study'],['library','observatory'],['library','alchemy'],['alchemy','attic'],['attic','bell']];
+const EDGE_OPEN={'foyer|landing':()=>S.f.stairOpen,'kitchen|cellar':()=>S.f.hatchOpen,'cellar|wine':()=>S.f.cellarLit,'boiler|conserv':()=>S.f.pipesSolved,'landing|library':()=>S.f.slideSolved,'library|study':()=>S.f.studyOpen,'library|observatory':()=>S.f.obsOpen,'alchemy|attic':()=>S.f.atticOpen};
+const edgeOpen=(a,b)=>!!(EDGE_OPEN[a+'|'+b]||(()=>true))();
+function reachable(r){const seen=new Set(['foyer']),q=['foyer'];while(q.length){const a=q.shift();for(const[x,y]of MAPEDGES){const b=x===a?y:y===a?x:null;if(!b||seen.has(b)||!edgeOpen(x,y))continue;seen.add(b);q.push(b)}}return seen.has(r)}
+const SHORT={landing:'Staircase Landing',conserv:'Conservatory',shed:'Greenhouse Shed',bell:'Bell Tower',attic:'Attic Storage',bedroom:'Master Bedroom'};
+const ZCOL={1:'#c9955a',2:'#a47ab8',3:'#6f9a78',4:'#7a8ec8'};
+const FLOORS=['Tower & Attic','Secret Wing','Upper Hall','Ground Floor','Basement','Conservatory'];
+function openMap(){
+ const LW=104,CW=106,CH=64,BW=100,BH=46,cx=id=>LW+MAPPOS[id][0]*CW+CW/2,cy=id=>12+MAPPOS[id][1]*CH+CH/2,ids=Object.keys(ROOMS);
+ let s=`<svg viewBox="0 0 ${LW+6*CW+6} ${12+6*CH+8}">`;
+ FLOORS.forEach((f,i)=>{s+=`<rect x="2" y="${12+i*CH+4}" width="${LW+6*CW}" height="${CH-8}" rx="6" fill="${i%2?'rgba(90,60,30,.07)':'rgba(90,60,30,.14)'}"/><text x="10" y="${12+i*CH+CH/2+4}" font-size="12" fill="#6a4a26" font-style="italic">${f}</text>`});
+ MAPEDGES.forEach(([a,b])=>{const va=V(a),vb=V(b);if(!va&&!vb)return;const open=edgeOpen(a,b);if(!(va&&vb)&&!open)return;
+  let [p,q]=va?[a,b]:[b,a];const x1=cx(p),y1=cy(p),x2=cx(q),y2=cy(q),skip=Math.abs(MAPPOS[a][0]-MAPPOS[b][0])>1;
+  if(va&&vb){s+=skip?`<path d="M${x1} ${y1-BH/2} Q${(x1+x2)/2} ${y1-BH/2-34} ${x2} ${y2-BH/2}" fill="none" stroke="#5a3a1a" stroke-width="4"/>`:`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5a3a1a" stroke-width="5" stroke-linecap="round"/>`;return}
+  /* accessible but unvisited: a passage that trails off into the unknown */
+  let ex,ey,path;
+  if(skip){const t=.42,p0=[x1,y1-BH/2],c=[(x1+x2)/2,y1-BH/2-34],p2=[x2,y2-BH/2],c1=[p0[0]+(c[0]-p0[0])*t,p0[1]+(c[1]-p0[1])*t],c2=[c[0]+(p2[0]-c[0])*t,c[1]+(p2[1]-c[1])*t];ex=c1[0]+(c2[0]-c1[0])*t;ey=c1[1]+(c2[1]-c1[1])*t;path=`<path d="M${p0[0]} ${p0[1]} Q${c1[0]} ${c1[1]} ${ex} ${ey}" fill="none" stroke="#5a3a1a" stroke-width="4" stroke-dasharray="6 5"/>`}
+  else{const L=Math.hypot(x2-x1,y2-y1),k=(L/2+4)/L;ex=x1+(x2-x1)*k;ey=y1+(y2-y1)*k;path=`<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="#5a3a1a" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>`}
+  s+=path+`<circle cx="${ex}" cy="${ey}" r="9" fill="#efe0bd" stroke="#5a3a1a" stroke-width="2"/><text x="${ex}" y="${ey+4}" font-size="11" text-anchor="middle" fill="#5a3a1a" font-weight="bold">?</text>`});
+ ids.forEach((id,n)=>{if(!V(id))return;const R=ROOMS[id],x=cx(id)-BW/2,y=cy(id)-BH/2,cur=S.room===id,name=SHORT[id]||R.name,two=name.length>11&&name.includes(' ');
+  s+=`<g class="mroom${cur?' cur':''}" data-room="${id}"><title>${cur?'You are here':'Travel to '+R.name}</title><rect x="${x}" y="${y}" width="${BW}" height="${BH}" rx="6" fill="${cur?'#fff3cf':'#f4e6c4'}" stroke="${cur?'#c8342a':'#3a2410'}" stroke-width="${cur?3:2}"/><rect x="${x}" y="${y}" width="8" height="${BH}" rx="3" fill="${ZCOL[R.zone]}"/><circle cx="${x+21}" cy="${y+BH/2}" r="10" fill="#3a2410"/><text x="${x+21}" y="${y+BH/2+4}" font-size="11" text-anchor="middle" fill="#f6e3b0">${n+1}</text><text x="${x+35}" y="${y+BH/2+(two?-2:4)}" font-size="10.5" fill="#2b1a0b">${two?name.split(' ').slice(0,-1).join(' '):name}</text>${two?`<text x="${x+35}" y="${y+BH/2+11}" font-size="10.5" fill="#2b1a0b">${name.split(' ').slice(-1)}</text>`:''}${cur?`<polygon points="${starPts(x+BW-9,y+9,7,3)}" fill="#c8342a"/>`:''}</g>`});
+ s+='</svg>';
+ openModal('Manor Map',`<p class="sub">${S.visited.length} of 20 rooms explored. Click a room you've visited to travel there.</p><div class="mapwrap">${s}</div><div class="mlegend">${[1,2,3,4].map(z=>`<span><i style="background:${ZCOL[z]}"></i>${ZONES[z]}</span>`).join('')}<span><i style="background:#c8342a"></i>You are here</span><span><b>?</b> Open passage, not yet explored</span></div>`,mb=>{
+  mb.querySelectorAll('.mroom').forEach(g=>g.onclick=()=>{const id=g.dataset.room;if(id===S.room){SFX.err();return}closeModal();hideInspect();go(id)})});
+ SFX.page();
+}
+
+/* ================= MODAL ================= */
+function openModal(title,html,mount){$('#mt').textContent=title;$('#mb').innerHTML=html;$('#modal').classList.remove('hidden');mount&&mount($('#mb'))}
+function closeModal(){$('#modal').classList.add('hidden');$('#mb').innerHTML=''}
+$('#mx').onclick=closeModal;
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+
+/* ================= COMBINATIONS ================= */
+const COMBOS=[{a:'candle',b:'matches',out:'litCandle',msg:'You strike a match and light the candle. A warm glow surrounds you.'}];
+function combine(a,b){const c=COMBOS.find(c=>(c.a===a&&c.b===b)||(c.a===b&&c.b===a));if(!c)return false;take(c.a);take(c.b);SFX.scratch();give(c.out,c.msg);S.sel=null;render();return true}
+
+/* ================= HINTS ================= */
+/* The full solution route, in order. A hint names the first step that is not done yet but can be done now. */
+const V=r=>S.visited.includes(r);
+const HP=(room,item,cond=()=>true)=>({t:'pick',room,done:()=>got(item),avail:cond});
+const HU=(room,item,flag,cond=()=>true)=>({t:'use',room,done:()=>!!S.f[flag],avail:()=>has(item)&&cond()});
+const HZ=(room,flag,cond=()=>true)=>({t:'puzzle',room,done:()=>!!S.f[flag],avail:cond});
+const HC=(room,id)=>({t:'clue',room,done:()=>clue(id),avail:()=>true});
+const ROUTE=[
+ HC('foyer','clock'),HC('parlor','planets'),HP('parlor','poker'),HP('dining','candle'),
+ HZ('dining','hutchOpen',()=>clue('planets')),HP('dining','brassKey',()=>S.f.hutchOpen),
+ HP('kitchen','crowbar'),HP('kitchen','matches'),
+ {t:'combine',done:()=>got('litCandle'),avail:()=>has('candle')&&has('matches')},
+ HU('courtyard','poker','wellDone'),HP('courtyard','silverKey',()=>S.f.wellDone),
+ HU('parlor','silverKey','caseOpen'),HP('parlor','tile1',()=>S.f.caseOpen),
+ HU('foyer','brassKey','stairOpen'),
+ HP('landing','tile3'),HC('bedroom','music'),HZ('bedroom','jewelOpen',()=>clue('clock')),HP('bedroom','valve',()=>S.f.jewelOpen),
+ HP('bathroom','oilCan'),
+ HP('bathroom','towel',()=>!S.f.mirrorClear&&!has('litCandle')),{t:'use',room:'bathroom',done:()=>!!S.f.mirrorClear,avail:()=>has('litCandle')||has('towel')},
+ HC('nursery','wallpaper'),HZ('nursery','blocksSolved',()=>clue('wallpaper')),HP('nursery','shears',()=>S.f.blocksSolved),
+ HU('nursery','oilCan','jackOpen'),HP('nursery','starLens',()=>S.f.jackOpen),
+ HU('courtyard','shears','vinesCut'),HP('courtyard','tile2',()=>S.f.vinesCut),
+ {t:'use',room:'landing',done:()=>(S.f.tilesIn||0)>=3,avail:()=>has('tile1')||has('tile2')||has('tile3')},
+ HZ('landing','slideSolved',()=>(S.f.tilesIn||0)>=3),
+ HU('kitchen','crowbar','hatchOpen'),HP('cellar','copperPipe'),HU('cellar','litCandle','cellarLit'),
+ HC('wine','tally'),HU('boiler','copperPipe','pipeIn'),HZ('boiler','pipesSolved',()=>S.f.pipeIn),
+ HP('shed','mallet'),HP('shed','fertilizer'),HU('conserv','fertilizer','plantBloom'),HP('conserv','gear',()=>S.f.plantBloom),
+ HZ('conserv','cageOpen',()=>clue('mirror')),HP('conserv','obsKey',()=>S.f.cageOpen),
+ HU('wine','mallet','caskDone'),HP('wine','ironKey',()=>S.f.caskDone),
+ HZ('library','pianoSolved',()=>clue('music')),HP('library','fuse',()=>S.f.pianoSolved),
+ HU('library','ironKey','studyOpen'),HC('study','starchart'),HZ('study','safeOpen',()=>clue('tally')),HP('study','fork',()=>S.f.safeOpen),
+ HU('library','obsKey','obsOpen'),HU('observatory','starLens','lensIn'),HU('observatory','gear','gearIn'),
+ HZ('observatory','scopeDone',()=>S.f.lensIn&&S.f.gearIn&&clue('starchart')),HP('observatory','pullHook',()=>S.f.scopeDone),
+ HU('alchemy','valve','valveIn'),HU('alchemy','fuse','fuseIn'),HZ('alchemy','acidMade',()=>S.f.valveIn&&S.f.fuseIn),HP('alchemy','acid',()=>S.f.acidMade),
+ HU('alchemy','pullHook','atticOpen'),HU('attic','acid','chestOpen'),HP('attic','clapper',()=>S.f.chestOpen),
+ HU('bell','clapper','clapperIn'),HU('bell','fork','bellRung',()=>S.f.clapperIn),HP('bell','moonKey',()=>S.f.caseBroken),
+ {t:'use',room:'foyer',done:()=>S.won,avail:()=>has('moonKey')},
+];
+function hintText(){
+ const step=ROUTE.find(h=>!h.done()&&h.avail()&&(!h.room||reachable(h.room)));
+ if(!step)return'Keep exploring. Look closely at everything in the rooms you can reach.';
+ if(step.t==='combine')return'Two of the items you\'re carrying can be combined.';
+ const here=step.room===S.room,where=here?'here in the '+ROOMS[step.room].name:V(step.room)?'in the '+ROOMS[step.room].name:'in a room you haven\'t explored yet';
+ return{pick:`An object can be found ${where}.`,use:`You can use an object ${where}.`,puzzle:`You can solve a puzzle ${where}.`,clue:`There's something worth examining ${where}.`}[step.t];
+}
+function hint(){hideInspect();openModal('A Whisper from the Manor',`<div class="hintbox"><svg viewBox="0 0 60 60" width="64" height="64"><circle cx="30" cy="26" r="22" fill="url(#glowG)"/><path d="M22 44 h16 l-2 8 h-12z" fill="url(#brass)"/><path d="M30 6 C20 6 14 14 14 22 C14 30 22 34 22 42 H38 C38 34 46 30 46 22 C46 14 40 6 30 6Z" fill="#ffe7a8" stroke="#8a6538" stroke-width="2"/></svg><p>${hintText()}</p></div><div class="prow"><button class="pbtn" id="hok">Thanks</button></div>`,mb=>{mb.querySelector('#hok').onclick=closeModal});try{SFX.chime()}catch(e){}}
+
+/* ================= NAV & RENDER ================= */
+let busy=false;
+function go(id,silent){if(busy||!ROOMS[id])return;hideInspect();busy=true;if(!silent)SFX.step();$('#fade').classList.add('on');setTimeout(()=>{S.room=id;if(!V(id))S.visited.push(id);render();$('#fade').classList.remove('on');busy=false;renderDev()},230)}
+function render(){$('#scene').innerHTML=`<svg viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg">${ROOMS[S.room].draw()}</svg>`;renderHUD();renderInv()}
+function renderHUD(){const R=ROOMS[S.room];$('#roomName').textContent=R.name;$('#zoneName').textContent=ZONES[R.zone];$('#badge').textContent=S.clues.length;$('#muteBtn').textContent=SFX.muted?'✕':'♪'}
+function renderInv(){$('#inv').innerHTML=S.inv.length?S.inv.map(id=>`<button class="slot${S.sel===id?' sel':''}" data-item="${id}" title="${ITEMS[id].n}">${icon(id)}</button>`).join(''):'<div class="empty">Your pockets are empty.</div>';$('#selName').textContent=S.sel?`${ITEMS[S.sel].n} — click something to use it, another item to combine, or click it again to examine`:''}
+function handle(id){
+ if(id.startsWith('loot_')){const it=id.slice(5);S.sel=null;give(it,`You take the ${ITEMS[it].n}.`);render();return}
+ const h=ROOMS[S.room].hs[id];if(!h)return;
+ if(S.sel){
+  if(h.use&&h.use[S.sel]){h.use[S.sel]();return}
+  if(h.lock&&KEYS.includes(S.sel)&&!(h.isOpen&&h.isOpen())){SFX.locked();toast("It doesn't fit.");return}
+  if(h.nav&&(!h.isOpen||h.isOpen())){S.sel=null;renderInv();h.look();return}
+  refuse();return}
+ h.look()}
+$('#scene').addEventListener('click',e=>{if(swallow){swallow=false;return}const r=$('#game').getBoundingClientRect();lastPt={x:(e.clientX-r.left)/SC,y:(e.clientY-r.top)/SC};const g=e.target.closest('[data-hs]');if(!g){if(S.sel){S.sel=null;renderInv()}return}handle(g.dataset.hs)});
+$('#inv').addEventListener('click',e=>{const b=e.target.closest('[data-item]');if(!b)return;const id=b.dataset.item;SFX.click();
+ const open=$('#inspect').classList.contains('show');
+ if(S.sel===id){if(open){S.sel=null;hideInspect()}else showInspect(id)}
+ else if(S.sel&&combine(S.sel,id)){hideInspect()}
+ else{S.sel=id;hideInspect()}
+ renderInv()});
+$('#diaryBtn').onclick=openDiary;
+$('#hintBtn').onclick=hint;
+$('#mapBtn').onclick=openMap;
+$('#muteBtn').onclick=()=>{SFX.muted=!SFX.muted;renderHUD()};
+
+/* ================= VICTORY ================= */
+function victory(){S.won=true;SFX.fanfare();setTimeout(()=>SFX.bell(),600);const t=Math.floor((Date.now()-S.t0)/1000);$('#stats').innerHTML=`<div>Rooms visited</div><div>${S.visited.length} / 20</div><div>Diary clues found</div><div>${S.clues.length} / ${Object.keys(CLUES).length}</div><div>Time elapsed</div><div>${Math.floor(t/60)}m ${String(t%60).padStart(2,'0')}s</div>`;$('#victory').classList.remove('hidden')}
+$('#againBtn').onclick=()=>{S=newState();hideInspect();$('#victory').classList.add('hidden');closeModal();render();renderDev();SFX.step()};
+
+/* ================= DEV MAP ================= */
+const LOCKS={landing:()=>S.f.stairOpen,cellar:()=>S.f.hatchOpen,wine:()=>S.f.cellarLit,conserv:()=>S.f.pipesSolved,library:()=>S.f.slideSolved,study:()=>S.f.studyOpen,observatory:()=>S.f.obsOpen,attic:()=>S.f.atticOpen};
+function renderDev(){const d=$('#dev');if(d.classList.contains('hidden'))return;let s=`<div class="note">Prototype tool: click a room to teleport (ignores locks).</div>`;for(const z of[1,2,3,4]){s+=`<h4>Zone ${z}: ${ZONES[z]}</h4>`;Object.entries(ROOMS).forEach(([id,r],i)=>{if(r.zone!==z)return;const lk=LOCKS[id]?(LOCKS[id]()?'🔓':'🔒'):'';s+=`<div class="r${S.room===id?' cur':''}" data-room="${id}"><span>${Object.keys(ROOMS).indexOf(id)+1}. ${r.name} ${lk}</span><small>${V(id)?'visited':''}</small></div>`})}s+=`<h4>Exits</h4><div class="note">Foyer ⇄ Parlor, Dining, Gate→Landing, Front Door · Dining ⇄ Kitchen · Kitchen ⇄ Courtyard, Hatch→Cellar · Landing ⇄ Bedroom, Nursery, Bathroom, Bookcase→Library · Cellar ⇄ Wine (light) · Wine ⇄ Boiler · Boiler ⇄ Conservatory (pipes) · Conservatory ⇄ Shed · Library ⇄ Study (iron key), Observatory (obs key), Alchemy · Alchemy ⇄ Attic (hook) · Attic ⇄ Bell Tower</div>`;d.innerHTML=s;d.querySelectorAll('[data-room]').forEach(el=>el.onclick=()=>go(el.dataset.room))}
+$('#devBtn').onclick=()=>{$('#dev').classList.toggle('hidden');renderDev()};
+
+/* ================= BOOT ================= */
+function fit(){const s=Math.min(innerWidth/960,innerHeight/640)*.98;SC=s;$('#game').style.transform=`scale(${s})`}
+addEventListener('resize',fit);fit();
+document.addEventListener('pointerdown',()=>SFX.init(),{once:true});
+$('#startBtn').onclick=()=>{SFX.init();SFX.creak();$('#intro').classList.add('hidden');S.t0=Date.now();toast('The front door slams shut behind you. You\'ll need to find another way out…',4200)};
+for(const k of Object.keys(SFX)){const f=SFX[k];if(typeof f==='function'&&k!=='ok')SFX[k]=function(...a){try{return f.apply(SFX,a)}catch(e){console.warn('sound',k,e)}}}
+addEventListener('error',e=>{try{toast('⚠ Something went wrong: '+(e.message||'unknown error'),6000)}catch(_){}});
+S=newState();render();
+window.GAME={get S(){return S},handle,go,ROOMS,combine,openDial,DIALS,victory,openMap,hintText,openDiary};
+}
+</script>
+<script src="/jrzhome.js"></script>
+</body>
+</html>
