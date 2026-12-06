@@ -74,7 +74,7 @@ button{font-family:inherit}
 .hbtn.small{flex:0 0 40px;padding:0}
 .hbtn.saved{background:linear-gradient(#e6ffe0,#9ee88e)}
 /* toast */
-#toast{z-index:19;position:absolute;left:50%;bottom:118px;transform:translate(-50%,12px);max-width:720px;background:#fff;border:3px solid #4a2f4f;color:#4a2f4f;padding:10px 22px;border-radius:22px;font-size:16px;font-weight:bold;text-align:center;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;box-shadow:0 5px 0 rgba(74,47,79,.55);line-height:1.35}
+#toast{z-index:19;position:absolute;left:50%;top:26px;transform:translate(-50%,-12px);max-width:640px;background:#fff;border:3px solid #4a2f4f;color:#4a2f4f;padding:10px 22px;border-radius:22px;font-size:16px;font-weight:bold;text-align:center;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;box-shadow:0 5px 0 rgba(74,47,79,.55);line-height:1.35}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 /* modal */
 #modal{position:absolute;inset:0;background:rgba(90,50,110,.55);display:flex;align-items:center;justify-content:center;z-index:20}
@@ -152,6 +152,13 @@ button{font-family:inherit}
 #dev .r.cur{background:#ffd2e6}
 #dev .r small{color:#8a5a9a}
 #dev .note{color:#8a5a9a;font-style:italic;margin:4px 0}
+#dev{width:390px;max-height:500px;z-index:21}#devBtn{z-index:21}
+#dev .tabs{display:flex;gap:6px;margin-bottom:6px}#dev .tabs button{flex:1;padding:5px;border:2px solid #4a2f4f;border-radius:8px;background:#fff;color:#4a2f4f;font-weight:bold;cursor:pointer}#dev .tabs button.on{background:#ffd2e6}
+#dev .code{display:flex;gap:4px;margin:4px 0}#dev .code input{flex:1;min-width:0;font:12px/1.2 ui-monospace,Menlo,Consolas,monospace;padding:5px;border:2px solid #c9a8ff;border-radius:6px;color:#4a2f4f}
+#dev .code button,#dev .jump button,#dev .jump select{padding:4px 7px;border:2px solid #4a2f4f;border-radius:6px;background:#fff;color:#4a2f4f;font-weight:bold;cursor:pointer;font-size:11px}
+#dev .jump{display:flex;gap:4px;align-items:center;margin:6px 0}#dev .jump select{flex:1;min-width:0;font-weight:normal}
+#dev .bits{display:grid;grid-template-columns:1fr 1fr;gap:1px 8px}#dev .bits label{display:flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 2px;border-radius:4px}#dev .bits label:hover{background:#ffe6f1}
+#dev .bits input{margin:0;accent-color:#e0558f}#dev h4 small{float:right;color:#8a5a9a;font-weight:normal}
 /* opening animations */
 .a-pop{animation:aPop .6s .5s both;transform-box:fill-box;transform-origin:50% 50%}
 .a-pop2{animation:aPop .6s 1.3s both;transform-box:fill-box;transform-origin:50% 50%}
@@ -1161,15 +1168,15 @@ function combine(a,b){const c=COMBOS.find(c=>(c.a===a&&c.b===b)||(c.a===b&&c.b==
 
 /* ================= HINTS ================= */
 /* The full solution route, in order. A hint names the first step that is not done yet but can be done now. */
-const HP=(room,item,cond=()=>true)=>({t:'pick',room,done:()=>got(item),avail:cond});
-const HU=(room,item,flag,cond=()=>true)=>({t:'use',room,done:()=>!!S.f[flag],avail:()=>has(item)&&cond()});
-const HZ=(room,flag,cond=()=>true)=>({t:'puzzle',room,done:()=>!!S.f[flag],avail:cond});
-const HC=(room,id,cond=()=>true)=>({t:'clue',room,done:()=>clue(id),avail:cond});
+const HP=(room,item,cond=()=>true)=>({t:'pick',room,item,done:()=>got(item),avail:cond});
+const HU=(room,item,flag,cond=()=>true)=>({t:'use',room,item,flag,done:()=>!!S.f[flag],avail:()=>has(item)&&cond()});
+const HZ=(room,flag,cond=()=>true)=>({t:'puzzle',room,flag,done:()=>!!S.f[flag],avail:cond});
+const HC=(room,id,cond=()=>true)=>({t:'clue',room,id,done:()=>clue(id),avail:cond});
 const ROUTE=[
  HC('foyer','clock'),HC('lounge','tapestry'),HP('lounge','wand'),HP('kitchen','pitcher'),
  HZ('kitchen','jarOpen',()=>clue('tapestry')),HP('kitchen','brassKey',()=>S.f.jarOpen),
  HP('kitchen','sardines'),HP('kitchen','opener'),
- {t:'combine',done:()=>got('openSardines'),avail:()=>has('sardines')&&has('opener')},
+ {t:'combine',uses:['sardines','opener'],fx(){drop('sardines');drop('opener');grant('openSardines')},done:()=>got('openSardines'),avail:()=>has('sardines')&&has('opener')},
  HU('catio','openSardines','calicoFed'),HP('catio','net',()=>S.f.calicoFed),
  HU('lounge','net','shelfDone'),HP('lounge','tile1',()=>S.f.shelfDone),
  HU('foyer','brassKey','stairOpen'),
@@ -1179,7 +1186,7 @@ const ROUTE=[
  HZ('nursery','blocksSolved',()=>clue('crayon')),HP('nursery','windKey',()=>S.f.blocksSolved),
  HU('nursery','windKey','mouseGo'),HP('nursery','clippers',()=>S.f.mouseGo),HP('nursery','windMouse',()=>S.f.mouseGo),
  HU('catio','clippers','vinesCut'),HP('catio','tile2',()=>S.f.vinesCut),
- {t:'use',room:'landing',done:()=>(S.f.tilesIn||0)>=3,avail:()=>has('tile1')||has('tile2')||has('tile3')},
+ {t:'use',room:'landing',uses:['tile1','tile2','tile3'],fx(){['tile1','tile2','tile3'].forEach(t=>{if(has(t)){drop(t);S.f['ins_'+t]=1}});S.f.tilesIn=['tile1','tile2','tile3'].filter(t=>S.f['ins_'+t]).length},done:()=>(S.f.tilesIn||0)>=3,avail:()=>has('tile1')||has('tile2')||has('tile3')},
  HZ('landing','slideSolved',()=>(S.f.tilesIn||0)>=3),
  HU('kitchen','windMouse','trapOpen'),HC('pantry','stamps'),HP('pantry','pipe'),
  HU('boiler','pipe','pipeIn'),HZ('boiler','pipesSolved',()=>S.f.pipeIn),
@@ -1188,15 +1195,26 @@ const ROUTE=[
  HZ('purrbrary','pianoSolved',()=>clue('music')),HP('purrbrary','whisk',()=>S.f.pianoSolved),
  HZ('study','safeOpen',()=>clue('stamps')),HC('study','starmap',()=>!!S.f.safeOpen),
  HU('purrbrary','starKey','obsOpen'),HU('observatory','lens','lensIn'),HZ('observatory','scopeDone',()=>S.f.lensIn&&clue('starmap')),
- {t:'use',room:'bakery',done:()=>!!(S.f.pIn&&S.f.cIn&&S.f.wIn),avail:()=>has('pitcher')||has('cup')||has('whisk')},
+ {t:'use',room:'bakery',uses:['pitcher','cup','whisk'],fx(){[['pitcher','pIn'],['cup','cIn'],['whisk','wIn']].forEach(([i,f])=>{if(has(i)){drop(i);S.f[f]=1}})},done:()=>!!(S.f.pIn&&S.f.cIn&&S.f.wIn),avail:()=>has('pitcher')||has('cup')||has('whisk')},
  HZ('bakery','baked',()=>S.f.pIn&&S.f.cIn&&S.f.wIn),HP('bakery','biscuits',()=>S.f.baked),
- {t:'clue',room:'bakery',done:()=>!!S.f.hatchOpen,avail:()=>!!S.f.scopeDone},
+ {t:'clue',room:'bakery',fx(){S.f.hatchOpen=1},done:()=>!!S.f.hatchOpen,avail:()=>!!S.f.scopeDone},
  HU('attic','biscuits','gingerFed'),HP('attic','mallet',()=>S.f.gingerFed),
  HU('chime','mallet','chimeRung'),HP('chime','fishKey',()=>S.f.chimeRung),
- {t:'use',room:'foyer',done:()=>!!S.f.feastOpen,avail:()=>has('fishKey')},
+ {t:'use',room:'foyer',uses:['fishKey'],fx(){drop('fishKey');S.f.feastOpen=1},done:()=>!!S.f.feastOpen,avail:()=>has('fishKey')},
 ];
+/* silent state helpers used by the dev tools and the hint checker */
+const CONTAINER={sardines:'fridgeOpen',opener:'drawerOpen',soap:'vanityOpen'};
+function grant(id){if(!S.inv.includes(id))S.inv.push(id);S.f['got_'+id]=1;if(CONTAINER[id])S.f[CONTAINER[id]]=1}
+function drop(id){S.inv=S.inv.filter(x=>x!==id);if(S.sel===id)S.sel=null}
+function applyStep(h){if(h.fx)h.fx();else if(h.t==='pick')grant(h.item);else if(h.t==='use'){drop(h.item);S.f[h.flag]=1;if(h.flag==='pipeIn'){if(!S.pipe)S.pipe=initPipes();S.pipe['1,1']=3}}else if(h.t==='puzzle')S.f[h.flag]=1;else if(h.t==='clue'){if(!S.clues.includes(h.id))S.clues.push(h.id)}
+ if(h.room&&!S.visited.includes(h.room))S.visited.push(h.room)}
+/* Hint order: walkthrough order, except a pick-up is hinted just before the step that uses it.
+   So a skipped item (e.g. the pitcher on the kitchen counter) never hides the step that moves you forward now. */
+function consumer(item){return ROUTE.find(x=>(x.t==='use'&&x.item===item)||(x.uses&&x.uses.includes(item)))}
+function hintKey(h){const i=ROUTE.indexOf(h);if(h.t!=='pick')return i;const u=consumer(h.item);const j=u?ROUTE.indexOf(u):-1;return j>i?j-.5:i}
+function hintStep(){const ready=ROUTE.filter(h=>!h.done()&&h.avail()&&(!h.room||reachable(h.room)));if(!ready.length)return null;return ready.reduce((m,h)=>hintKey(h)<hintKey(m)?h:m)}
 function hintText(){
- const step=ROUTE.find(h=>!h.done()&&h.avail()&&(!h.room||reachable(h.room)));
+ const step=hintStep();
  if(!step)return'Keep exploring. Look closely at everything in the rooms you can reach.';
  if(step.t==='combine')return'Two of the items you\'re carrying can be combined.';
  const here=step.room===S.room,where=here?'here in the '+ROOMS[step.room].name:V(step.room)?'in the '+ROOMS[step.room].name:'in a room you haven\'t explored yet';
@@ -1223,7 +1241,7 @@ function render(){
  renderHUD();renderInv()}
 /* touch: every hotspot gets an invisible tap target of at least 64x64 game pixels */
 function padHotspots(){const NS='http://www.w3.org/2000/svg';for(const g of document.querySelectorAll('#sv .hs')){try{const b=g.getBBox();if(!b.width&&!b.height)continue;const MIN=64,P=8,w=Math.max(b.width+P*2,MIN),h=Math.max(b.height+P*2,MIN),r=document.createElementNS(NS,'rect');r.setAttribute('x',b.x+b.width/2-w/2);r.setAttribute('y',b.y+b.height/2-h/2);r.setAttribute('width',w);r.setAttribute('height',h);r.setAttribute('fill','#000');r.setAttribute('fill-opacity','0');g.insertBefore(r,g.firstChild)}catch(e){}}}
-function renderHUD(){const R=ROOMS[S.room];$('#roomName').textContent=R.name;$('#zoneName').textContent=ZONES[R.zone];$('#badge').textContent=S.clues.length;$('#muteBtn').textContent=SFX.muted?'✕':'♪'}
+function renderHUD(){try{if(!$('#dev').classList.contains('hidden')&&devTab==='state'&&!$('#dev').contains(document.activeElement))renderDev()}catch(e){}const R=ROOMS[S.room];$('#roomName').textContent=R.name;$('#zoneName').textContent=ZONES[R.zone];$('#badge').textContent=S.clues.length;$('#muteBtn').textContent=SFX.muted?'✕':'♪'}
 /* ================= SAVE / LOAD (localStorage, one browser) ================= */
 const SAVE_KEY='kitten-manor-save-v1';
 let saveOn=false;
@@ -1259,8 +1277,63 @@ $('#partyBtn').onclick=()=>{$('#victory').classList.add('hidden');SFX.meow(1.3);
 $('#againBtn').onclick=()=>{clearSave();S=newState();hideInspect();$('#victory').classList.add('hidden');closeModal();render();renderDev();SFX.step()};
 
 /* ================= DEV MAP (testing only: remove before sharing widely) ================= */
+/* Game state as one binary number. Every bit is one fact: room visited, item picked up, item used,
+   puzzle solved, clue found, container opened. 89 bits -> 2^89 combinations, written as a hex code. */
+const USEFX={};ROUTE.forEach(h=>{if(h.t==='use'&&h.item&&h.flag)USEFX[h.item]=[h.flag]});
+Object.assign(USEFX,{tile1:['ins_tile1'],tile2:['ins_tile2'],tile3:['ins_tile3'],pitcher:['pIn'],cup:['cIn'],whisk:['wIn'],fishKey:['feastOpen'],sardines:[],opener:[]});
+const PUZZLES=ROUTE.filter(h=>h.t==='puzzle').map(h=>h.flag);
+const PUZNAME={jarOpen:'Cookie jar',chestOpen:'Jewelry chest',blocksSolved:'Alphabet blocks',slideSolved:'Sliding portrait',pipesSolved:'Heating pipes',cageOpen:'Birdcage',pianoSolved:'Toy piano',safeOpen:'Curtain safe',scopeDone:'Telescope',baked:'Baking mixer'};
+const EVENTS={fridgeOpen:'Fridge opened',drawerOpen:'Drawer opened',vanityOpen:'Vanity opened',hatchOpen:'Bakery hatch opened'};
+const BITS=[...Object.keys(ROOMS).map(r=>({g:'Rooms explored',k:'room:'+r,n:ROOMS[r].name})),
+ ...Object.keys(ITEMS).map(i=>({g:'Items picked up',k:'got:'+i,n:ITEMS[i].n})),
+ ...Object.keys(ITEMS).map(i=>({g:'Items used',k:'used:'+i,n:ITEMS[i].n})),
+ ...PUZZLES.map(f=>({g:'Puzzles solved',k:'pz:'+f,n:PUZNAME[f]||f})),
+ ...Object.keys(CLUES).map(c=>({g:'Clues found',k:'clue:'+c,n:CLUES[c].t})),
+ ...Object.keys(EVENTS).map(e=>({g:'Opened',k:'ev:'+e,n:EVENTS[e]}))];
+function bitOn(k){const[t,v]=k.split(':');if(t==='room')return V(v);if(t==='got')return got(v);if(t==='used')return got(v)&&!has(v);if(t==='pz')return!!S.f[v];if(t==='clue')return clue(v);if(t==='ev')return!!S.f[v]}
+function stateCode(){let n=0n;BITS.forEach((b,i)=>{if(bitOn(b.k))n|=1n<<BigInt(i)});return'KM-'+n.toString(16).toUpperCase().padStart(Math.ceil(BITS.length/4),'0').replace(/(.{4})(?=.)/g,'$1-')}
+function setBits(on,room){/* rebuild the whole state from a set of bit keys */
+ const keep={t0:S.t0,dial:S.dial,slide:S.slide,slideMoves:S.slideMoves};S=Object.assign(newState(),keep);S.visited=[];
+ const has_=k=>on.has(k);
+ Object.keys(ROOMS).forEach(r=>{if(has_('room:'+r))S.visited.push(r)});
+ Object.keys(ITEMS).forEach(i=>{const g=has_('got:'+i)||has_('used:'+i);if(!g)return;S.f['got_'+i]=1;if(CONTAINER[i])S.f[CONTAINER[i]]=1;if(has_('used:'+i))(USEFX[i]||[]).forEach(f=>S.f[f]=1);else S.inv.push(i)});
+ S.f.tilesIn=['tile1','tile2','tile3'].filter(t=>S.f['ins_'+t]).length;
+ PUZZLES.forEach(f=>{if(has_('pz:'+f))S.f[f]=1});Object.keys(EVENTS).forEach(e=>{if(has_('ev:'+e))S.f[e]=1});
+ Object.keys(CLUES).forEach(c=>{if(has_('clue:'+c))S.clues.push(c)});
+ if(S.f.pipeIn){S.pipe=initPipes();S.pipe['1,1']=3;if(S.f.pipesSolved)Object.assign(S.pipe,PSOL)}
+ if(!S.visited.length)S.visited.push('foyer');
+ S.room=ROOMS[room]&&S.visited.includes(room)?room:S.visited[0];
+ render();renderDev()}
+function currentBits(){return new Set(BITS.filter(b=>bitOn(b.k)).map(b=>b.k))}
+function loadCode(code){const hex=String(code).toUpperCase().replace(/^KM/,'').replace(/[^0-9A-F]/g,'');if(!hex)return false;let n;try{n=BigInt('0x'+hex)}catch(e){return false}
+ const on=new Set();BITS.forEach((b,i)=>{if((n>>BigInt(i))&1n)on.add(b.k)});setBits(on,S.room);return true}
+function jumpTo(stepN){devStep=stepN;/* the state after walkthrough step N, standing where step N+1 happens */
+ const keep=S.t0;S=newState();S.t0=keep;for(let i=0;i<stepN;i++)applyStep(ROUTE[i]);
+ const nx=ROUTE[stepN];S.room=(nx&&nx.room)||(ROUTE[stepN-1]&&ROUTE[stepN-1].room)||'foyer';if(!S.visited.includes(S.room))S.visited.push(S.room);render();renderDev()}
+let devTab='rooms',devStep=0;
 const LOCKS={landing:()=>S.f.stairOpen,pantry:()=>S.f.trapOpen,fort:()=>S.f.canopyOpen,conserv:()=>S.f.pipesSolved,purrbrary:()=>S.f.slideSolved,observatory:()=>S.f.obsOpen,attic:()=>S.f.hatchOpen,chime:()=>S.f.gingerFed,banquet:()=>S.f.feastOpen};
-function renderDev(){const d=$('#dev');if(d.classList.contains('hidden'))return;let s=`<div class="note">Testing tool: click a room to teleport (ignores locks).</div>`;for(const z of[1,2,3,4]){s+=`<h4>Zone ${z}: ${ZONES[z]}</h4>`;Object.entries(ROOMS).forEach(([id,r])=>{if(r.zone!==z)return;const lk=LOCKS[id]?(LOCKS[id]()?'🔓':'🔒'):'';s+=`<div class="r${S.room===id?' cur':''}" data-room="${id}"><span>${Object.keys(ROOMS).indexOf(id)+1}. ${r.name} ${lk}</span><small>${V(id)?'visited':''}</small></div>`})}d.innerHTML=s;d.querySelectorAll('[data-room]').forEach(el=>el.onclick=()=>go(el.dataset.room))}
+function renderDev(){const d=$('#dev');if(d.classList.contains('hidden'))return;
+ let s=`<div class="tabs"><button data-tab="rooms" class="${devTab==='rooms'?'on':''}">Rooms</button><button data-tab="state" class="${devTab==='state'?'on':''}">Game State</button></div>`;
+ if(devTab==='rooms'){s+=`<div class="note">Testing tool: click a room to teleport (ignores locks).</div>`;for(const z of[1,2,3,4]){s+=`<h4>Zone ${z}: ${ZONES[z]}</h4>`;Object.entries(ROOMS).forEach(([id,r])=>{if(r.zone!==z)return;const lk=LOCKS[id]?(LOCKS[id]()?'🔓':'🔒'):'';s+=`<div class="r${S.room===id?' cur':''}" data-room="${id}"><span>${Object.keys(ROOMS).indexOf(id)+1}. ${r.name} ${lk}</span><small>${V(id)?'visited':''}</small></div>`})}}
+ else{const on=currentBits(),groups=[...new Set(BITS.map(b=>b.g))];
+  s+=`<div class="note">Each box is one bit of the game state (${BITS.length} bits). The code is that binary number in hex: copy it to save a test state, paste one and press Load.</div>`+
+   `<div class="code"><input id="dcode" value="${stateCode()}" spellcheck="false"><button id="dcopy">Copy</button><button id="dload">Load</button></div>`+
+   `<div class="jump"><select id="dstep"><option value="0">Fresh game (before step 1)</option>${ROUTE.map((h,i)=>`<option value="${i+1}"${devStep===i+1?' selected':''}>After step ${i+1}: ${h.t} · ${h.room?ROOMS[h.room].name:'bag'}${h.item?' · '+ITEMS[h.item].n:h.flag?' · '+(PUZNAME[h.flag]||h.flag):h.id?' · '+CLUES[h.id].t:''}</option>`).join('')}</select><button id="djump">Jump</button></div>`+
+   `<div class="jump"><button id="dall">Everything on</button><button id="dnone">Everything off</button><span class="note" style="margin:0">Hint now: ${hintText().replace(/</g,'&lt;')}</span></div>`;
+  for(const g of groups){const bs=BITS.filter(b=>b.g===g);s+=`<h4>${g}<small>${bs.filter(b=>on.has(b.k)).length} / ${bs.length}</small></h4><div class="bits">${bs.map(b=>`<label title="${b.n}"><input type="checkbox" data-bit="${b.k}"${on.has(b.k)?' checked':''}>${b.n}</label>`).join('')}</div>`}}
+ const top=d.scrollTop;d.innerHTML=s;d.scrollTop=top;
+ d.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{devTab=b.dataset.tab;renderDev()});
+ d.querySelectorAll('[data-room]').forEach(el=>el.onclick=()=>go(el.dataset.room));
+ d.querySelectorAll('[data-bit]').forEach(cb=>cb.onchange=()=>{const on=currentBits(),k=cb.dataset.bit,[t,v]=k.split(':');
+  if(cb.checked){on.add(k);if(t==='used')on.add('got:'+v)}else{on.delete(k);if(t==='got')on.delete('used:'+v)}setBits(on,S.room)});
+ const q=x=>d.querySelector(x);
+ if(q('#dcopy')){q('#dcopy').onclick=()=>{const i=q('#dcode');i.select();try{navigator.clipboard.writeText(i.value)}catch(e){}toast('State code copied.')};
+  q('#dload').onclick=()=>{if(!loadCode(q('#dcode').value))toast('That code could not be read.')};
+  q('#dcode').onkeydown=e=>{if(e.key==='Enter')q('#dload').click()};
+  q('#djump').onclick=()=>jumpTo(+q('#dstep').value);
+  q('#dall').onclick=()=>setBits(new Set(BITS.map(b=>b.k).filter(k=>!k.startsWith('room:banquet'))),S.room);
+  q('#dnone').onclick=()=>setBits(new Set(),'foyer')}
+}
 $('#devBtn').onclick=()=>{$('#dev').classList.toggle('hidden');renderDev()};
 
 /* ================= BOOT ================= */
@@ -1305,7 +1378,7 @@ function openSaves(fromIntro){
 $('#saveBtn').onclick=()=>openSaves(false);
 $('#saveBtn').title='Save, load or restart';
 {const n=savedCount(),cb=$('#continueBtn');if(n){cb.style.display='block';cb.textContent='Continue a saved game';$('#startBtn').textContent='Start a New Game';$('#saveNote').textContent=`${n} saved game${n===1?'':'s'} found.`;cb.onclick=()=>{try{SFX.init()}catch(e){}openSaves(true)}}}
-window.GAME={openSaves,readSlot,get S(){return S},handle,go,ROOMS,combine,openDial,DIALS,victory,openMap,hintText,openDiary,save,loadSave,clearSave,ROUTE,reachable,render};
+window.GAME={stateCode,loadCode,jumpTo,get BITS(){return BITS},openSaves,readSlot,get S(){return S},set S(v){S=v},applyStep,hintStep,COMBOS,closeModal,initPipes,handle,go,ROOMS,combine,openDial,DIALS,victory,openMap,hintText,openDiary,save,loadSave,clearSave,ROUTE,reachable,render};
 }
 </script>
 <script src="/jrzhome.js"></script>
