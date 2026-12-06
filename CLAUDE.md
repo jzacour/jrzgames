@@ -2,6 +2,8 @@
 
 James Zacour's games site. Plain static HTML, CSS and JS: no framework, no build step. Set up the same way as mrzacour.com (`D:\claude\mrzacour`).
 
+**Adding or updating games:** use the `update-site` skill (`D:\claude\.claude\skills\update-site`) and the helper `node D:\claude\site-tools\site.mjs`. `artifacts.json` in this repo maps every game file to its artifact slug and home-button side. The helper's `add` command keeps it current.
+
 ## How it's hosted
 
 - Code: GitHub, `jzacour/jrzgames`, branch `main`.
