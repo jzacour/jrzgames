@@ -1,0 +1,163 @@
+{
+ "site": "jrzgames",
+ "url": "https://jrzgames.com",
+ "home": "jrzhome.js",
+ "sections": [
+  "puzzles",
+  "arcade",
+  "cards",
+  "strategy"
+ ],
+ "items": {
+  "2048": {
+   "file": "games/2048.html",
+   "slug": "d18b0c01-82a6-4d75-a726-e7d94e330ee2"
+  },
+  "axolotl-party": {
+   "file": "games/axolotl-party.html",
+   "slug": "0e84f502-79a3-431b-9f67-60d53b90d65a",
+   "pos": "left"
+  },
+  "backgammon": {
+   "file": "games/backgammon.html",
+   "slug": "1374af1e-d638-4d1a-8d33-bafa78282f7c",
+   "pos": "left"
+  },
+  "battleships-puzzle": {
+   "file": "games/battleships-puzzle.html",
+   "slug": "f30fbf19-63d0-45c1-a831-487447aac4eb"
+  },
+  "chess": {
+   "file": "games/chess.html",
+   "slug": "7b398eaf-5ee8-4d4d-a002-3912fe8dd527",
+   "pos": "left",
+   "note": "artifact \"Chess Online\""
+  },
+  "connect-4": {
+   "file": "games/connect-4.html",
+   "slug": null,
+   "note": "file in a chat, not an artifact"
+  },
+  "cribbage": {
+   "file": "games/cribbage.html",
+   "slug": "d04dcac9-450b-430e-a950-74ad39738ea4"
+  },
+  "crown-of-cloud-peak": {
+   "file": "games/crown-of-cloud-peak.html",
+   "slug": "12df64c7-5371-4b16-972c-81cfec6f1b02"
+  },
+  "drain-baster-chase": {
+   "file": "games/drain-baster-chase.html",
+   "slug": "359849d8-d5b8-4321-9b91-d758623ba076"
+  },
+  "five-letters": {
+   "file": "games/five-letters.html",
+   "slug": "a6f7a9b5-6597-40a7-ae2d-da29c0b577e0"
+  },
+  "flower-power": {
+   "file": "games/flower-power.html",
+   "slug": "5118d80b-e35d-436a-a757-87c460bd43ec"
+  },
+  "freecell": {
+   "file": "games/freecell.html",
+   "slug": "712c40af-8604-4893-82fa-ae97aedd4a08"
+  },
+  "go": {
+   "file": "games/go.html",
+   "slug": null,
+   "note": "file in a chat, not an artifact"
+  },
+  "gomoku": {
+   "file": "games/gomoku.html",
+   "slug": null,
+   "note": "file in a chat, not an artifact"
+  },
+  "gridlock-garage": {
+   "file": "games/gridlock-garage.html",
+   "slug": "fab7b61e-71a0-4113-a52f-9775efb792d1"
+  },
+  "hearts": {
+   "file": "games/hearts.html",
+   "slug": "6edee326-502d-4ad7-a59c-12d0bfe04d4f"
+  },
+  "hexhaven-island": {
+   "file": "games/hexhaven-island.html",
+   "slug": "5f67fb67-ae85-4ab1-b82a-dbce5606dacd"
+  },
+  "hive": {
+   "file": "games/hive.html",
+   "slug": "67885ad7-b4c5-4074-bfe8-97149eae6777"
+  },
+  "hollowmere-manor": {
+   "file": "games/hollowmere-manor.html",
+   "slug": "ed64512f-6a88-45f7-a56a-e8868252c148"
+  },
+  "kitten-manor": {
+   "file": "games/kitten-manor.html",
+   "slug": "e0f82834-6c6b-423c-920f-f6f5fbc34076"
+  },
+  "klondike": {
+   "file": "games/klondike.html",
+   "slug": "efb673d6-9fd1-4175-a382-756d9a1675a9"
+  },
+  "minesweeper": {
+   "file": "games/minesweeper.html",
+   "slug": "c771e77e-ff8e-4067-857c-16cabf2e74da"
+  },
+  "orbit-raiders": {
+   "file": "games/orbit-raiders.html",
+   "slug": "d5899f27-a408-41f2-af33-4ce4aa8af381"
+  },
+  "othello": {
+   "file": "games/othello.html",
+   "slug": null,
+   "note": "file in a chat, not an artifact"
+  },
+  "pipe-link": {
+   "file": "games/pipe-link.html",
+   "slug": "49c73ff7-c542-4252-8cb4-d5629fed3204"
+  },
+  "reef-runner": {
+   "file": "games/reef-runner.html",
+   "slug": "803044cf-49db-4935-8db7-aa124652cd45"
+  },
+  "scattergories": {
+   "file": "games/scattergories.html",
+   "slug": "da7c377e-a9de-4747-b7f0-b4df3012e68a"
+  },
+  "science-trivia": {
+   "file": "games/science-trivia.html",
+   "slug": "2a829fb7-8a92-424a-92df-540ebb6632d0"
+  },
+  "skyscrapers": {
+   "file": "games/skyscrapers.html",
+   "slug": "fe11ba1b-9aa1-4b89-9fa5-673b99c60c21"
+  },
+  "starship-aetheris": {
+   "file": "games/starship-aetheris.html",
+   "slug": "242a2499-464e-4adf-b818-754a1e2c6c04"
+  },
+  "sudoku": {
+   "file": "games/sudoku.html",
+   "slug": "ffdec1ee-a4dc-4b7b-a1f6-e5d9b4b6aee6",
+   "note": "artifact \"Sudoku Generator\""
+  },
+  "sunken-temple": {
+   "file": "games/sunken-temple.html",
+   "slug": "d90019a9-6357-4803-bf66-dacbc09ae917"
+  },
+  "trio": {
+   "file": "games/trio.html",
+   "slug": "cdd2b041-9ab6-45fb-9692-859a3105359a"
+  },
+  "warlocks-warren": {
+   "file": "games/warlocks-warren.html",
+   "slug": "90ff07a2-2b3e-482f-b8ff-b7034d25b3ad"
+  },
+  "yahtzee": {
+   "file": "games/yahtzee.html",
+   "slug": null,
+   "note": "file in a chat, not an artifact"
+  }
+ }
+}
