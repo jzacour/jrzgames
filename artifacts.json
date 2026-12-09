@@ -158,6 +158,12 @@
    "file": "games/yahtzee.html",
    "slug": null,
    "note": "file in a chat, not an artifact"
+  },
+  "capybara-town": {
+   "file": "games/capybara-town/",
+   "slug": "0834811d-b3c4-4c55-a7f5-b0ab6faf72a9",
+   "pos": "left",
+   "folder": true
   }
  }
 }

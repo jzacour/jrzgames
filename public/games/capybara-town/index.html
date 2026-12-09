@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capybara Town</title>
+<meta name="claude:search" content="A cute French vocabulary game where every level you pass brings a new capybara guest and a new building to a little town. Four modes: match a picture to a French word, a word to a picture, an action to a verb, and pick the verb that completes a sentence. Bright illustrated town with strolling capybaras, read-aloud French and star ratings. Similar to a language-learning quiz or Duolingo-style picture game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, playful picture-book town for young French learners
+   IDEA: a little town that grows — every level won is a new capybara and a new building
+   PICTURE: the town itself, four streets filling the screen, capybaras strolling
+   COLOUR and TYPE: sky blue, meadow green, capybara brown, orange accent; Fredoka throughout
+   LAYOUT: town fills the screen, level menu beside it (below on phones); play screen is one big card */
+:root{color-scheme:light dark;
+--sky1:light-dark(#9fd8ff,#0c1733);--sky2:light-dark(#e3f5ff,#26325e);
+--grass:light-dark(#9ad66f,#2c5638);--grass2:light-dark(#86c95c,#244a30);
+--road:light-dark(#f0dcae,#4d4234);--roadline:light-dark(#fff6dd,#6d5f4b);
+--ink:light-dark(#2b1d14,#f7ecdc);--soft:light-dark(#6d5444,#cbb9a5);
+--panel:light-dark(#fffaf0,#1c1824);--panel2:light-dark(#f6ead4,#2a2433);--line:light-dark(#e6d3b3,#3d3448);
+--accent:#ff8a3d;--accent2:light-dark(#e2661b,#ffa465);--good:light-dark(#1f9a55,#4fd18a);--bad:light-dark(#d9442f,#ff7a66);--lock:light-dark(#b9a891,#5d5468)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--panel);color:var(--ink);font:17px/1.45 Fredoka,"Trebuchet MS",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.emo,.ej{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.screen{position:fixed;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<style>
+header{display:flex;align-items:center;gap:14px;padding:10px max(2vw,14px);background:var(--panel);border-bottom:2px solid var(--line);flex:none}
+.logo{width:58px;height:46px;flex:none}
+header h1{margin:0;font-size:clamp(24px,3vw,34px);line-height:1;font-weight:700;letter-spacing:.2px}
+header h1 span{color:var(--accent2)}
+header p{margin:2px 0 0;color:var(--soft);font-size:15px}
+.hgap{flex:1}
+.pill{display:flex;align-items:center;gap:8px;background:var(--panel2);border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;white-space:nowrap}
+.pill b{color:var(--accent2);font-size:20px}
+.tbtn{min-height:44px;border:2px solid var(--line);background:var(--panel2);border-radius:999px;padding:6px 14px;font-weight:600;display:flex;align-items:center;gap:6px}
+.tbtn svg{width:22px;height:22px}
+.vsel{min-height:44px;max-width:210px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:6px 12px;font:500 15px Fredoka,sans-serif;cursor:pointer}
+.vsel:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media(max-width:600px){.vsel{max-width:120px}}
+main.home{flex:1;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(330px,1fr);min-height:0}
+@media(max-width:900px){main.home{grid-template-columns:1fr;grid-template-rows:minmax(300px,52vh) 1fr;overflow:auto}body{overflow:auto}}
+@media(max-width:600px){header p,.pill .lbl{display:none}}
+</style>
+<section id="home" class="screen on">
+<header>
+  <svg class="logo" viewBox="0 0 120 96" aria-hidden="true"><use href="#capy-base" fill="#a86f45"/><text x="90" y="27" font-size="26" text-anchor="middle" class="ej">🍊</text></svg>
+  <div><h1>Capybara <span>Town</span></h1><p>Apprends le français · Learn French with the capybaras</p></div>
+  <div class="hgap"></div>
+  <div class="pill" title="Guests in town"><span class="lbl">Invités</span> <b id="guestCount">0</b>/40</div>
+  <select class="vsel" id="voiceSel" title="Voix française · French voice" aria-label="French voice"></select>
+  <button class="tbtn" id="sndBtn" aria-pressed="true" title="Read French aloud"></button>
+</header>
+<main class="home">
+  <!-- town -->
+  <style>
+  .town{position:relative;display:flex;flex-direction:column;background:linear-gradient(var(--sky1),var(--sky2) 13%,var(--grass) 13.1%);overflow-x:auto;overflow-y:hidden;min-height:0}
+  .skyrow{height:13%;min-height:34px;position:relative;flex:none}
+  .sun{position:absolute;right:5%;top:18%;width:clamp(26px,3.4vw,46px);aspect-ratio:1;border-radius:50%;background:light-dark(#ffd64a,#f3f0d8);box-shadow:0 0 0 8px light-dark(#ffe98a55,#f3f0d822)}
+  .cloud{position:absolute;height:clamp(14px,1.8vw,22px);border-radius:99px;background:light-dark(#fff,#3a4677);opacity:.9;animation:drift 60s linear infinite}
+  .cloud::before{content:"";position:absolute;left:22%;top:-55%;width:42%;height:120%;border-radius:50%;background:inherit}
+  @keyframes drift{from{transform:translateX(-30vw)}to{transform:translateX(110vw)}}
+  .street{position:relative;flex:1;min-width:780px;display:flex;flex-direction:column;border-top:3px solid var(--grass2)}
+  .lots{flex:1;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;padding:4px 6px 0;min-height:0}
+  .lot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:0}
+  .lot svg{width:100%;flex:1;min-height:0}
+  .lot .nm{font-size:clamp(10px,.82vw,13px);line-height:1.1;text-align:center;font-weight:500;color:light-dark(#284a1d,#d9f0cf);padding:1px 0 2px;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .lot.new svg{animation:pop .9s cubic-bezier(.3,1.6,.5,1) both}
+  .lot.new::after{content:"";position:absolute;inset:-4px;border-radius:12px;box-shadow:0 0 0 3px var(--accent);animation:glow 1.2s ease-in-out 4}
+  @keyframes pop{from{transform:scale(0);transform-origin:50% 100%}to{transform:scale(1)}}
+  @keyframes glow{50%{opacity:.2}}
+  .road{position:relative;height:clamp(30px,24%,58px);flex:none;background:var(--road);border-top:3px solid light-dark(#d9bf88,#3a3127)}
+  .road::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:3px dashed var(--roadline)}
+  .sign{position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:1;background:light-dark(#2f6d4f,#1d4a35);color:#fff;font-size:13px;font-weight:600;padding:2px 10px;border-radius:6px;box-shadow:0 2px 0 #0003;white-space:nowrap}
+  .walker{position:absolute;bottom:2px;width:clamp(42px,4.6vw,66px);z-index:2;animation:walk var(--d) linear var(--dl) infinite alternate}
+  .walker .f{animation:flip calc(var(--d)*2) linear var(--dl) infinite}
+  .walker svg{display:block;width:100%;animation:bob .45s ease-in-out infinite alternate}
+  @keyframes walk{from{left:130px}to{left:calc(100% - clamp(42px,4.6vw,66px))}}
+  @keyframes flip{0%,50%{transform:scaleX(1)}50.01%,100%{transform:scaleX(-1)}}
+  @keyframes bob{to{transform:translateY(-3px)}}
+  </style>
+  <div class="town" id="town"></div>
+
+  <!-- menu -->
+  <style>
+  .menu{display:flex;flex-direction:column;background:var(--panel);border-left:2px solid var(--line);min-height:0}
+  @media(max-width:900px){.menu{border-left:0;border-top:2px solid var(--line)}}
+  .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 12px 0}
+  .tab{border:2px solid var(--line);background:var(--panel2);border-radius:14px 14px 0 0;border-bottom:0;padding:8px 4px 10px;line-height:1.15;text-align:center;min-height:56px}
+  .tab b{display:block;font-size:20px}
+  .tab small{font-size:13px;color:var(--soft)}
+  .tab.on{background:var(--accent);border-color:var(--accent);color:#2b1406}
+  .tab.on small{color:#4a2410}
+  .gpanel{flex:1;overflow:auto;border-top:4px solid var(--accent);padding:14px 14px 10px}
+  .gpanel h2{margin:0;font-size:24px;line-height:1.1}
+  .gpanel .how{margin:4px 0 12px;color:var(--soft)}
+  .levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  @media(min-width:1400px){.levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .lv{display:flex;align-items:center;gap:10px;text-align:left;border:2px solid var(--line);background:var(--panel2);border-radius:14px;padding:8px 10px;min-height:58px;transition:transform .15s}
+  .lv:hover:not(:disabled){transform:translateY(-2px);border-color:var(--accent)}
+  .lv .ic{position:relative;flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--panel);border:2px solid var(--line);font-size:30px;line-height:1}
+  .lv .n{position:absolute;left:-7px;top:-7px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#2b1406;font:700 12px/1 Fredoka,sans-serif}
+  .lv:disabled .ic{filter:grayscale(1);opacity:.7}
+  .lv .t{flex:1;line-height:1.15}
+  .lv .t b{display:block;font-weight:600;font-size:16px}
+  .lv .t small{color:var(--soft);font-size:13px}
+  .lv .st{flex:none;color:#f2a900;font-size:15px;letter-spacing:1px;white-space:nowrap}
+  .lv .st i{color:var(--lock);font-style:normal}
+  .lv:disabled{cursor:not-allowed;opacity:.55}
+  .lv:disabled .n{background:var(--lock);color:var(--panel)}
+  .foot{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:2px solid var(--line);font-size:14px}
+  .foot button{border:2px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;min-height:38px}
+  .foot button.warn{border-color:var(--bad);color:var(--bad)}
+  </style>
+  <aside class="menu">
+    <div class="tabs" id="tabs"></div>
+    <div class="gpanel" id="gpanel"></div>
+    <div class="foot"><button id="unlockBtn"></button><button id="resetBtn">Recommencer</button></div>
+  </aside>
+</main>
+</section>
+
+<!-- ============ PLAY ============ -->
+<style>
+#play{background:linear-gradient(var(--sky2),var(--panel) 40%)}
+.pbar{display:flex;align-items:center;gap:12px;padding:10px max(2vw,14px);flex:none}
+.back{min-height:44px;border:2px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 16px;font-weight:600}
+.ptitle{flex:1;line-height:1.15}
+.pic{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--panel);border:2px solid var(--line);font-size:32px;line-height:1}
+.ptitle b{display:block;font-size:20px}
+.ptitle small{color:var(--soft);font-size:14px}
+.dots{display:flex;gap:7px}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--line);border:2px solid var(--line)}
+.dot.cur{border-color:var(--accent);background:var(--panel)}
+.dot.ok{background:var(--good);border-color:var(--good)}
+.dot.no{background:var(--bad);border-color:var(--bad)}
+.stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,230px);gap:2vw;padding:0 max(2vw,14px) 14px;min-height:0}
+@media(max-width:760px){.dots{gap:4px}.dot{width:12px;height:12px}.stage{grid-template-columns:1fr}.buddy{display:none!important}}
+.card{display:flex;flex-direction:column;gap:clamp(10px,2vh,18px);min-height:0}
+.prompt{flex:1;min-height:150px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--panel);border:3px solid var(--line);border-radius:28px;padding:16px;box-shadow:0 6px 0 var(--line);text-align:center}
+.prompt .q{color:var(--soft);font-size:16px}
+.prompt .emo{font-size:clamp(90px,24vh,220px);line-height:1}
+.prompt .word{font-size:clamp(40px,8vh,76px);font-weight:600;line-height:1.05}
+.prompt .sent{font-size:clamp(28px,5.4vh,52px);font-weight:500;line-height:1.25;max-width:22ch;text-wrap:balance}
+.blank{display:inline-block;min-width:3.2em;border-bottom:5px solid var(--accent);color:var(--accent2);font-weight:700;padding:0 .15em}
+.say{position:absolute;right:14px;top:14px;width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--panel2);display:grid;place-items:center}
+.say svg{width:26px;height:26px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1.4vw,16px);flex:none}
+.opt{position:relative;min-height:clamp(64px,11vh,96px);border:3px solid var(--line);background:var(--panel);border-radius:20px;font-size:clamp(20px,3.2vh,30px);font-weight:500;padding:8px 14px 8px 44px;box-shadow:0 5px 0 var(--line);transition:transform .1s,box-shadow .1s}
+.opt:hover:not(:disabled){border-color:var(--accent);transform:translateY(-2px)}
+.opt:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 var(--line)}
+.opt .k{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:var(--panel2);font-size:14px;display:grid;place-items:center;color:var(--soft)}
+.ow{position:relative;display:grid}.ow .opt{padding-right:62px}
+.lis{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:2px solid var(--line);background:var(--panel2);color:var(--ink);display:grid;place-items:center;z-index:1}
+.lis svg{width:22px;height:22px}.lis:hover{border-color:var(--accent);color:var(--accent2)}
+.opt.pic{min-height:clamp(96px,17vh,160px);padding:6px}
+.opt.pic .emo{font-size:clamp(54px,11vh,100px);line-height:1}
+.opt .sw{display:inline-block;width:clamp(60px,11vh,100px);aspect-ratio:1;border-radius:50%;border:3px solid #0002;vertical-align:middle}
+.svgpic{display:inline-block;aspect-ratio:1;vertical-align:middle}.svgpic svg{display:block;width:100%;height:100%}
+.prompt .svgpic{width:clamp(110px,27vh,240px)}.opt .svgpic{width:clamp(60px,12vh,104px)}
+.opt .num,.prompt .num{font-weight:700;font-size:clamp(50px,10vh,92px);line-height:1;color:var(--accent2)}
+.opt.right{border-color:var(--good);background:light-dark(#e3f7ea,#183a28);box-shadow:0 5px 0 var(--good)}
+.opt.wrong{border-color:var(--bad);background:light-dark(#fde6e2,#45201c);box-shadow:0 5px 0 var(--bad);animation:shake .35s}
+.opt:disabled{cursor:default}
+.opt.dim{opacity:.45}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.fb{flex:none;min-height:58px;display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--panel2);border-radius:16px;padding:8px 10px 8px 18px}
+.fb .msg{font-size:18px;line-height:1.25}
+.fb .msg b{font-size:20px}
+.fb .msg .ok{color:var(--good);font-weight:700}.fb .msg .no{color:var(--bad);font-weight:700}
+.next{min-height:48px;border:0;border-radius:999px;background:var(--accent);color:#2b1406;font-weight:700;padding:8px 24px;font-size:18px;white-space:nowrap;visibility:hidden}
+.next.show{visibility:visible}
+.buddy{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;gap:6px;padding-bottom:70px}
+.buddy .bub{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:8px 12px;font-size:15px;line-height:1.3;position:relative}
+.buddy .bub::after{content:"";position:absolute;left:50%;bottom:-10px;border:9px solid transparent;border-top-color:var(--line);border-bottom:0;transform:translateX(-50%)}
+.buddy svg{width:100%;max-width:200px}
+.buddy.yay svg{animation:hop .5s ease 2}
+.buddy.sad svg{animation:sway .6s ease}
+@keyframes hop{50%{transform:translateY(-22px)}}
+@keyframes sway{30%{transform:rotate(-6deg)}70%{transform:rotate(4deg)}}
+</style>
+<section id="play" class="screen">
+  <div class="pbar">
+    <button class="back" id="backBtn">← Ville</button>
+    <div class="pic ej" id="pIc" aria-hidden="true"></div>
+    <div class="ptitle"><b id="pTitle"></b><small id="pSub"></small></div>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="stage">
+    <div class="card">
+      <div class="prompt" id="prompt"></div>
+      <div class="opts" id="opts"></div>
+      <div class="fb"><div class="msg" id="msg"></div><button class="next" id="nextBtn">Suivant →</button></div>
+    </div>
+    <div class="buddy" id="buddy"></div>
+  </div>
+</section>
+
+<!-- ============ OVERLAY (celebration / retry) ============ -->
+<style>
+.ov{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;background:#1a0f0899;padding:16px}
+.ov.on{display:flex}
+.box{position:relative;width:min(760px,100%);max-height:100%;overflow:auto;background:var(--panel);border-radius:28px;border:3px solid var(--line);text-align:center;padding:0 0 22px}
+.scene{position:relative;height:clamp(200px,38vh,320px);background:linear-gradient(var(--sky1),var(--sky2) 62%,var(--grass) 62.2%);overflow:hidden;border-radius:25px 25px 0 0}
+.scene .bld{position:absolute;left:54%;bottom:20%;width:clamp(120px,26%,190px);animation:rise 1s .3s cubic-bezier(.3,1.5,.5,1) both}
+.scene .cap{position:absolute;bottom:8%;width:clamp(100px,20%,150px);left:20%;animation:enter 1.8s ease-out both}
+.scene .cap svg{animation:bob .4s ease-in-out infinite alternate}
+@keyframes rise{from{transform:scale(0);transform-origin:50% 100%}to{transform:scale(1)}}
+@keyframes enter{from{left:-30%}to{left:20%}}
+.conf{position:absolute;top:-12px;width:10px;height:14px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(420px) rotate(540deg);opacity:.2}}
+.box h2{margin:16px 16px 4px;font-size:clamp(28px,4.5vw,42px);line-height:1.05}
+.box p{margin:4px 18px;color:var(--soft);font-size:18px}
+.box .stars{font-size:40px;color:#f2a900;letter-spacing:6px}
+.box .stars i{color:var(--lock);font-style:normal}
+.box .new{display:inline-flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.box .new span{background:var(--panel2);border:2px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:500}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px;padding:0 16px}
+.btns button{min-height:50px;border-radius:999px;padding:8px 22px;font-weight:700;font-size:18px;border:2px solid var(--line);background:var(--panel2)}
+.btns button.main{background:var(--accent);border-color:var(--accent);color:#2b1406}
+</style>
+<div class="ov" id="ov"><div class="box" id="ovBox"></div></div>
+
+<!-- shared capybara drawing -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="capy-base">
+      <ellipse cx="58" cy="90" rx="44" ry="5" fill="#0002"/>
+      <rect x="24" y="66" width="11" height="24" rx="5" fill="inherit" style="filter:brightness(.82)"/>
+      <rect x="66" y="66" width="11" height="24" rx="5" fill="inherit" style="filter:brightness(.82)"/>
+      <ellipse cx="52" cy="58" rx="44" ry="27"/>
+      <rect x="34" y="70" width="11" height="20" rx="5"/>
+      <rect x="76" y="70" width="11" height="20" rx="5"/>
+      <rect x="72" y="26" width="44" height="38" rx="15"/>
+      <ellipse cx="50" cy="66" rx="30" ry="12" fill="#fff" opacity=".14"/>
+      <circle cx="80" cy="28" r="6.5" style="filter:brightness(.7)"/>
+      <circle cx="80" cy="28" r="3" fill="#0003"/>
+      <ellipse cx="94" cy="40" rx="3.4" ry="3.8" fill="#24160d"/>
+      <circle cx="95.2" cy="38.8" r="1.1" fill="#fff"/>
+      <rect x="104" y="40" width="12" height="20" rx="6" fill="#0002"/>
+      <ellipse cx="111" cy="45" rx="2" ry="1.4" fill="#24160d"/>
+      <path d="M104 56 q5 3 10 0" stroke="#24160d" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <circle cx="98" cy="51" r="4" fill="#ff8f8f" opacity=".45"/>
+    </g>
+  </defs>
+</svg>
+
+<script>
+{
+/* ---------- DATA ---------- */
+const P=s=>s.trim().split('|').map(x=>{const[a,b,c]=x.split('=');return{p:a.trim(),w:b.trim(),en:(c||'').trim()}});
+const S=s=>s.trim().split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const[a,b,c,d]=l.split('=');return{s:a.trim(),a:b.trim(),d:c.split(',').map(x=>x.trim()),en:(d||'').trim()}});
+
+const V={
+school:P(`✏️=le crayon=pencil|🖊️=le stylo=pen|📏=la règle=ruler|📖=le livre=book|✂️=les ciseaux=scissors|📓=le cahier=notebook|🎒=le sac à dos=backpack|🖍️=les crayons de cire=crayons|svg:eraser=la gomme à effacer=eraser|svg:glue=la colle=glue|svg:sharpener=le taille-crayon=pencil sharpener|svg:lunchbox=la boîte à dîner=lunch box|svg:calculator=la calculatrice=calculator|💻=l'ordinateur=computer|🖌️=le pinceau=paintbrush|📎=le trombone=paper clip|🗂️=le cartable=binder|📄=la feuille de papier=sheet of paper|🗓️=le calendrier=calendar|🌍=le globe=globe|🗺️=la carte=map|🔔=la cloche=bell`),
+house:P(`🛏️=le lit=bed|🪑=la chaise=chair|🛋️=le sofa=couch|🚪=la porte=door|🪟=la fenêtre=window|🛁=la baignoire=bathtub|🚿=la douche=shower|🚽=la toilette=toilet|🪞=le miroir=mirror|💡=la lumière=light|🕯️=la bougie=candle|⏰=le réveil=alarm clock|📺=la télévision=television|🧹=le balai=broom|🧺=le panier=basket|🔑=la clé=key|🧸=l'ours en peluche=teddy bear|🪴=la plante=plant|📞=le téléphone=telephone|🧼=le savon=soap|🪥=la brosse à dents=toothbrush|🍽️=l'assiette=plate|🥄=la cuillère=spoon|🍴=la fourchette=fork|🔪=le couteau=knife|☕=la tasse=cup|🗑️=la poubelle=garbage can|🧻=le papier de toilette=toilet paper`),
+body:P(`👁️=l'œil=eye|👀=les yeux=eyes|👂=l'oreille=ear|👃=le nez=nose|👄=la bouche=mouth|🦷=la dent=tooth|👅=la langue=tongue|✋=la main=hand|🦶=le pied=foot|🦵=la jambe=leg|💪=le bras=arm|☝️=le doigt=finger|👍=le pouce=thumb|🙂=le visage=face|💇=les cheveux=hair|🧔=la barbe=beard|💅=les ongles=fingernails|🧠=le cerveau=brain|❤️=le cœur=heart|🦴=l'os=bone`),
+animals:P(`🐶=le chien=dog|🐱=le chat=cat|🐭=la souris=mouse|🐰=le lapin=rabbit|🐻=l'ours=bear|🐼=le panda=panda|🦁=le lion=lion|🐯=le tigre=tiger|🐮=la vache=cow|🐷=le cochon=pig|🐸=la grenouille=frog|🐵=le singe=monkey|🐔=la poule=hen|🐦=l'oiseau=bird|🐟=le poisson=fish|🐴=le cheval=horse|🐑=le mouton=sheep|🐘=l'éléphant=elephant|🦒=la girafe=giraffe|🐢=la tortue=turtle|🦆=le canard=duck|🐍=le serpent=snake|🦊=le renard=fox|🐺=le loup=wolf|🦉=le hibou=owl|🐝=l'abeille=bee|🦋=le papillon=butterfly|🐞=la coccinelle=ladybug|🐧=le pingouin=penguin|🦫=le castor=beaver|🐿️=l'écureuil=squirrel|🐳=la baleine=whale|🦈=le requin=shark|🐬=le dauphin=dolphin|🦓=le zèbre=zebra|🐹=le hamster=hamster|🕷️=l'araignée=spider|🐌=l'escargot=snail|🦄=la licorne=unicorn`),
+fruitveg:P(`🍎=la pomme=apple|🍌=la banane=banana|🍊=l'orange=orange|🍇=les raisins=grapes|🍓=la fraise=strawberry|🍒=les cerises=cherries|🍑=la pêche=peach|🍐=la poire=pear|🍍=l'ananas=pineapple|🥝=le kiwi=kiwi|🍉=le melon d'eau=watermelon|🍋=le citron=lemon|🥥=la noix de coco=coconut|🫐=les bleuets=blueberries|🥕=la carotte=carrot|🍅=la tomate=tomato|🥔=la pomme de terre=potato|🌽=le maïs=corn|🥦=le brocoli=broccoli|🥒=le concombre=cucumber|🧅=l'oignon=onion|🍄=le champignon=mushroom|🫑=le poivron=pepper|🥬=la laitue=lettuce|🧄=l'ail=garlic|🥑=l'avocat=avocado`),
+clothes:P(`👕=le t-shirt=T-shirt|👖=le jean=jeans|👗=la robe=dress|🧥=le manteau=coat|🧣=le foulard=scarf|🧤=les gants=gloves|🧦=les chaussettes=socks|👟=les espadrilles=running shoes|👢=les bottes=boots|🎩=le chapeau=hat|🧢=la casquette=cap|👓=les lunettes=glasses|🕶️=les lunettes de soleil=sunglasses|👜=le sac à main=handbag|👔=la chemise=shirt|🩳=le short=shorts|👙=le maillot de bain=bathing suit|🩴=les sandales=sandals|💍=la bague=ring|⌚=la montre=watch|👑=la couronne=crown|👞=les souliers=shoes|👚=la blouse=blouse`),
+food:P(`🍞=le pain=bread|🧀=le fromage=cheese|🥚=l'œuf=egg|🥛=le lait=milk|🍕=la pizza=pizza|🍔=le hamburger=hamburger|🍟=les frites=fries|🍦=la crème glacée=ice cream|🍰=le gâteau=cake|🍪=le biscuit=cookie|🍫=le chocolat=chocolate|🥐=le croissant=croissant|🥞=les crêpes=pancakes|🍝=les pâtes=pasta|🍚=le riz=rice|🥗=la salade=salad|🍲=la soupe=soup|🍗=le poulet=chicken|🥪=le sandwich=sandwich|🍯=le miel=honey|🧈=le beurre=butter|🍩=le beigne=doughnut|🍿=le maïs soufflé=popcorn|🌭=le hot-dog=hot dog|🧃=le jus=juice|🍬=les bonbons=candy|🥣=les céréales=cereal|🧇=la gaufre=waffle|💧=l'eau=water|🧁=le petit gâteau=cupcake`),
+nature:P(`☀️=le soleil=sun|🌙=la lune=moon|⭐=l'étoile=star|☁️=le nuage=cloud|🌧️=la pluie=rain|❄️=la neige=snow|🌈=l'arc-en-ciel=rainbow|⚡=l'éclair=lightning|🌳=l'arbre=tree|🌸=la fleur=flower|🍁=la feuille d'érable=maple leaf|🌊=la vague=wave|⛰️=la montagne=mountain|🌋=le volcan=volcano|🏝️=l'île=island|🔥=le feu=fire|🌵=le cactus=cactus|🌪️=la tornade=tornado|💨=le vent=wind|🪨=la roche=rock|🌍=la Terre=Earth|🌲=le sapin=fir tree|🌻=le tournesol=sunflower|🌹=la rose=rose`),
+transport:P(`🚗=l'auto=car|🚌=l'autobus=bus|🚲=le vélo=bike|✈️=l'avion=airplane|🚂=le train=train|🚢=le bateau=ship|🚁=l'hélicoptère=helicopter|🚀=la fusée=rocket|🚕=le taxi=taxi|🚒=le camion de pompiers=fire truck|🚑=l'ambulance=ambulance|🚓=l'auto-patrouille=police car|🛴=la trottinette=scooter|🏍️=la moto=motorcycle|🚜=le tracteur=tractor|🛶=le canot=canoe|⛵=le voilier=sailboat|🚚=le camion=truck|🚇=le métro=subway|🛹=la planche à roulettes=skateboard|🚦=le feu de circulation=traffic light`),
+play:P(`⚽=le ballon de soccer=soccer ball|🎸=la guitare=guitar|🎹=le piano=piano|🥁=le tambour=drum|🎺=la trompette=trumpet|🎻=le violon=violin|🎲=le dé=die (dice)|🧩=le casse-tête=puzzle|🪁=le cerf-volant=kite|🎈=le ballon=balloon|🎁=le cadeau=present|🎤=le micro=microphone|🎧=les écouteurs=headphones|🎮=les jeux vidéo=video games|🏒=le bâton de hockey=hockey stick|⛸️=les patins=skates|🪀=le yo-yo=yo-yo|🎳=les quilles=bowling|♟️=les échecs=chess|🃏=les cartes=cards|🤖=le robot=robot|🛝=la glissoire=slide`),
+colours:P(`#e53935=rouge=red|#1e63d6=bleu=blue|#2ea44f=vert=green|#ffd31a=jaune=yellow|#ff8c1a=orange=orange|#8e44c9=violet=purple|#ff7eb6=rose=pink|#1b1b1b=noir=black|#ffffff=blanc=white|#9a9a9a=gris=grey|#7b4a26=brun=brown|#8fd3ff=bleu clair=light blue|#14275a=bleu foncé=dark blue|#a5e37a=vert clair=light green|#14532d=vert foncé=dark green|#8b1a1a=rouge foncé=dark red|#1ec8c8=turquoise=turquoise|#e8d3a9=beige=beige|#d4a417=doré=gold|#c9ccd3=argenté=silver`),
+numbers:P(`1=un=one|2=deux=two|3=trois=three|4=quatre=four|5=cinq=five|6=six=six|7=sept=seven|8=huit=eight|9=neuf=nine|10=dix=ten|11=onze=eleven|12=douze=twelve|13=treize=thirteen|14=quatorze=fourteen|15=quinze=fifteen|16=seize=sixteen|17=dix-sept=seventeen|18=dix-huit=eighteen|19=dix-neuf=nineteen|20=vingt=twenty`),
+people:P(`👩‍🏫=l'enseignante=teacher|👨‍🍳=le cuisinier=cook|👩‍🚒=la pompière=firefighter|👨‍⚕️=le médecin=doctor|👮=le policier=police officer|👩‍🌾=la fermière=farmer|🧑‍🚀=l'astronaute=astronaut|👩‍🎨=l'artiste=artist|🧑‍🔧=le mécanicien=mechanic|👨‍💻=le programmeur=programmer|🧑‍✈️=le pilote=pilot|👩‍🔬=la scientifique=scientist|👩‍🎤=la chanteuse=singer|🕵️=le détective=detective|👷=l'ouvrier=construction worker|🧙=le magicien=wizard|👸=la princesse=princess|🤴=le prince=prince|🧑‍⚖️=le juge=judge|🦸=le superhéros=superhero|👩‍⚕️=l'infirmière=nurse|👶=le bébé=baby|👦=le garçon=boy|👧=la fille=girl|👨=l'homme=man|👩=la femme=woman|👴=le grand-père=grandfather|👵=la grand-mère=grandmother`),
+feelings:P(`😀=content=happy|😢=triste=sad|😠=fâché=angry|😲=surpris=surprised|🥱=fatigué=tired|🤒=malade=sick|😱=effrayé=scared|😍=amoureux=in love|😳=gêné=embarrassed|😴=endormi=asleep|🥶=avoir froid=to be cold|🥵=avoir chaud=to be hot|😬=nerveux=nervous|😕=confus=confused|🤐=silencieux=quiet|🤪=drôle=silly|😋=gourmand=loves treats|😵=étourdi=dizzy|😟=inquiet=worried|😌=calme=calm|🤩=enthousiaste=excited`),
+city:P(`🏫=l'école=school|🏥=l'hôpital=hospital|🏦=la banque=bank|🏪=le dépanneur=corner store|⛪=l'église=church|🏰=le château=castle|🏠=la maison=house|🏢=l'immeuble=apartment building|🏟️=le stade=stadium|🏖️=la plage=beach|🏕️=le camping=campground|🎡=la grande roue=Ferris wheel|🎢=les montagnes russes=roller coaster|🏭=l'usine=factory|🌉=le pont=bridge|⛲=la fontaine=fountain|🏛️=le musée=museum|🏨=l'hôtel=hotel|🏬=le centre commercial=shopping mall|🚉=la gare=train station|🏤=le bureau de poste=post office|🏞️=le parc=park|🎪=le cirque=circus|📚=la bibliothèque=library|⛽=la station-service=gas station|🚏=l'arrêt d'autobus=bus stop|🎭=le théâtre=theatre`),
+sports:P(`⚽=le soccer=soccer|🏒=le hockey=hockey|🏊=la natation=swimming|🚴=le vélo=biking|⛷️=le ski=skiing|🏂=la planche à neige=snowboarding|🎾=le tennis=tennis|🏀=le basketball=basketball|⚾=le baseball=baseball|🏈=le football=football|🏐=le volleyball=volleyball|🥊=la boxe=boxing|⛸️=le patinage=skating|🏓=le ping-pong=ping-pong|🤸=la gymnastique=gymnastics|🧗=l'escalade=climbing|🏄=le surf=surfing|⛳=le golf=golf|🥋=le karaté=karate|🥌=le curling=curling`),
+/* verbs */
+routine:P(`😴=dormir=to sleep|⏰=se réveiller=to wake up|🍽️=manger=to eat|🥤=boire=to drink|🚿=prendre une douche=to take a shower|🪥=se brosser les dents=to brush your teeth|👕=s'habiller=to get dressed|svg:washhands=se laver les mains=to wash your hands|🛁=prendre un bain=to take a bath|svg:brushhair=se brosser les cheveux=to brush your hair|🥱=bâiller=to yawn|🛌=se coucher=to go to bed|🤧=éternuer=to sneeze|🤗=faire un câlin=to hug|📱=texter=to text|📺=regarder la télé=to watch TV|🚌=prendre l'autobus=to take the bus|🧘=se détendre=to relax|💭=rêver=to dream|💄=se maquiller=to put on makeup`),
+move:P(`🏃=courir=to run|🚶=marcher=to walk|🦘=sauter=to jump|🤸=faire la roue=to do a cartwheel|🧗=grimper=to climb|💃=danser=to dance|🏊=nager=to swim|🚴=faire du vélo=to ride a bike|🛹=faire de la planche à roulettes=to skateboard|🏂=faire de la planche à neige=to snowboard|⛸️=patiner=to skate|🛼=faire du patin à roulettes=to roller-skate|⛷️=faire du ski=to ski|🏄=faire du surf=to surf|🛶=faire du canot=to canoe|🚣=ramer=to row|🏇=monter à cheval=to ride a horse|🧍=se lever=to stand up|🪑=s'asseoir=to sit down|🛷=glisser=to go sledding`),
+schoolv:P(`📖=lire=to read|✍️=écrire=to write|🔢=compter=to count|🖍️=dessiner=to draw|🎨=peindre=to paint|✂️=couper=to cut|🧮=calculer=to calculate|👂=écouter=to listen|🙋=lever la main=to raise your hand|🤔=réfléchir=to think|⌨️=taper à l'ordinateur=to type|📏=mesurer=to measure|🔤=épeler=to spell|🔍=chercher=to look for|❓=poser une question=to ask a question|💬=répondre=to answer|🧠=apprendre=to learn|🧑‍🏫=enseigner=to teach|🧪=faire une expérience=to do an experiment|🔬=observer=to observe|🤝=partager=to share`),
+kitchen:P(`🧑‍🍳=cuisiner=to cook|🔪=couper=to cut|🍳=faire cuire un œuf=to cook an egg|🫗=verser=to pour|🥣=mélanger=to mix|😋=goûter=to taste|🍽️=servir=to serve|🧽=laver la vaisselle=to wash the dishes|🍵=boire du thé=to drink tea|🥛=boire du lait=to drink milk|🍦=manger une crème glacée=to eat ice cream|🍎=manger une pomme=to eat an apple|🍲=manger de la soupe=to eat soup|🍞=faire des rôties=to make toast|🍕=faire une pizza=to make a pizza|🥞=faire des crêpes=to make pancakes|🥚=casser un œuf=to crack an egg|🍴=mettre la table=to set the table|🥢=manger avec des baguettes=to eat with chopsticks|🥪=faire un sandwich=to make a sandwich`),
+sportv:P(`⚾=lancer=to throw|🧤=attraper=to catch|🏏=frapper=to hit|⚽=botter=to kick|🤿=plonger=to dive|🏆=gagner=to win|🥅=marquer un but=to score a goal|🤹=jongler=to juggle|🥊=boxer=to box|🏒=jouer au hockey=to play hockey|🎳=jouer aux quilles=to go bowling|🎾=jouer au tennis=to play tennis|🏀=jouer au basketball=to play basketball|🏐=jouer au volleyball=to play volleyball|🏈=jouer au football=to play football|🥋=faire du karaté=to do karate|🏌️=jouer au golf=to play golf|🏁=finir la course=to finish the race|🥇=gagner une médaille=to win a medal|🏓=jouer au ping-pong=to play ping-pong`),
+senses:P(`👀=voir=to see|👂=entendre=to hear|👃=sentir=to smell|🤚=toucher=to touch|👅=goûter=to taste|🗣️=parler=to speak|📢=crier=to shout|🤫=chuchoter=to whisper|📞=téléphoner=to phone|✉️=envoyer une lettre=to send a letter|😂=rire=to laugh|😭=pleurer=to cry|😊=sourire=to smile|😘=faire un bisou=to give a kiss|👋=saluer=to wave hello|👉=montrer du doigt=to point|😠=se fâcher=to get angry|😱=avoir peur=to be scared|😳=rougir=to blush|👍=être d'accord=to agree`),
+chores:P(`🧽=nettoyer=to clean|🧹=balayer=to sweep|🚪=ouvrir la porte=to open the door|🔒=fermer la porte à clé=to lock the door|📦=ranger=to tidy up|🪴=arroser les plantes=to water the plants|🔧=réparer=to fix|🔨=construire=to build|🖌️=peindre le mur=to paint the wall|💡=allumer la lumière=to turn on the light|🐕=promener le chien=to walk the dog|🐈=nourrir le chat=to feed the cat|🌱=jardiner=to garden|💐=cueillir des fleurs=to pick flowers|🗑️=sortir les poubelles=to take out the garbage|🛏️=faire le lit=to make the bed|🧺=faire la lessive=to do the laundry|👕=plier les vêtements=to fold clothes|🚗=laver l'auto=to wash the car|❄️=pelleter la neige=to shovel snow|🎁=emballer un cadeau=to wrap a present`),
+fun:P(`🎤=chanter=to sing|🎸=jouer de la guitare=to play guitar|🎹=jouer du piano=to play piano|🥁=jouer du tambour=to play the drum|🎻=jouer du violon=to play violin|🎺=jouer de la trompette=to play trumpet|📷=prendre une photo=to take a photo|🎬=regarder un film=to watch a movie|🎮=jouer aux jeux vidéo=to play video games|🎣=aller à la pêche=to go fishing|🏕️=faire du camping=to go camping|🛍️=magasiner=to shop|🎧=écouter de la musique=to listen to music|🃏=jouer aux cartes=to play cards|🧩=faire un casse-tête=to do a puzzle|⛄=faire un bonhomme de neige=to build a snowman|🪁=faire voler un cerf-volant=to fly a kite|♟️=jouer aux échecs=to play chess|🧘=faire du yoga=to do yoga|🎂=souffler les bougies=to blow out the candles|🎢=aller au parc d'attractions=to go to the amusement park`),
+naturev:P(`🌧️=pleuvoir=to rain|🌨️=neiger=to snow|☀️=briller=to shine|💨=souffler=to blow|🥶=geler=to freeze|🫠=fondre=to melt|🌱=pousser=to grow (plants)|🌸=fleurir=to bloom|🍂=tomber=to fall|🐦=voler=to fly|🌻=grandir=to grow tall|🔭=regarder les étoiles=to look at the stars|🧭=explorer=to explore|🥾=faire de la randonnée=to go hiking|🐚=ramasser des coquillages=to collect seashells|🏖️=se baigner=to go swimming|🔥=faire un feu=to make a fire|🌳=planter un arbre=to plant a tree|🧺=faire un pique-nique=to have a picnic|🌈=voir un arc-en-ciel=to see a rainbow`),
+travel:P(`🚗=conduire=to drive|✈️=prendre l'avion=to take a plane|⏳=attendre=to wait|💳=payer=to pay|🛒=acheter=to buy|🏷️=vendre=to sell|🛬=arriver=to arrive|🛫=partir=to leave|🚸=traverser la rue=to cross the street|🛑=s'arrêter=to stop|🛗=prendre l'ascenseur=to take the elevator|🚆=prendre le train=to take the train|🚇=prendre le métro=to take the subway|🏛️=visiter un musée=to visit a museum|🗺️=lire une carte=to read a map|🧳=faire sa valise=to pack a suitcase|📮=poster une lettre=to mail a letter|🚕=prendre un taxi=to take a taxi|🏨=dormir à l'hôtel=to sleep at a hotel|🏖️=aller à la plage=to go to the beach`)
+};
+
+const SENT=[
+S(`Je ___ une pomme.=mange=chante,danse,nage=I eat an apple.
+Je ___ de la musique.=écoute=mange,lave,ferme=I listen to music.
+Je ___ au soccer.=joue=mange,ferme,lave=I play soccer.
+Je ___ la télévision.=regarde=nage,mange,danse=I watch TV.
+Je ___ français.=parle=mange,nage,ferme=I speak French.
+Je ___ une chanson.=chante=nage,ferme,lave=I sing a song.
+Je ___ dans la piscine.=nage=mange,ferme,dessine=I swim in the pool.
+Je ___ un chat sur ma feuille.=dessine=nage,parle,danse=I draw a cat on my paper.
+Je ___ la porte.=ferme=chante,nage,mange=I close the door.
+Je ___ mes mains.=lave=chante,parle,nage=I wash my hands.
+Je ___ un manteau.=porte=nage,chante,parle=I wear a coat.
+Je ___ mes clés.=cherche=nage,danse,chante=I'm looking for my keys.
+Je ___ un cadeau à ma mère.=donne=nage,danse,tombe=I give a present to my mother.
+Je ___ au parc.=marche=ferme,coupe,lave=I walk in the park.
+Je ___ le souper.=prépare=nage,danse,tombe=I make supper.
+Je ___ le musée.=visite=nage,chante,tombe=I visit the museum.
+Je ___ le gâteau en morceaux.=coupe=chante,nage,écoute=I cut the cake into pieces.
+Je ___ mon ami au téléphone.=appelle=mange,nage,ferme=I call my friend on the phone.
+Je ___ mon chien dans le parc.=promène=chante,mange,ferme=I walk my dog in the park.
+Je ___ un ballon.=lance=chante,nage,parle=I throw a ball.`),
+S(`Tu ___ un sandwich.=manges=chantes,nages,fermes=You eat a sandwich.
+Tu ___ la radio.=écoutes=manges,laves,nages=You listen to the radio.
+Tu ___ au hockey.=joues=manges,laves,fermes=You play hockey.
+Tu ___ un film.=regardes=nages,manges,laves=You watch a movie.
+Tu ___ anglais et français.=parles=manges,nages,laves=You speak English and French.
+Tu ___ très bien la chanson.=chantes=fermes,laves,coupes=You sing the song very well.
+Tu ___ dans le lac.=nages=manges,fermes,dessines=You swim in the lake.
+Tu ___ une maison.=dessines=nages,écoutes,danses=You draw a house.
+Tu ___ la fenêtre.=fermes=chantes,nages,manges=You close the window.
+Tu ___ la vaisselle.=laves=chantes,nages,parles=You wash the dishes.
+Tu ___ des bottes.=portes=nages,chantes,parles=You wear boots.
+Tu ___ ton sac à dos.=cherches=nages,danses,chantes=You're looking for your backpack.
+Tu ___ une fleur à ta grand-mère.=donnes=nages,danses,tombes=You give a flower to your grandmother.
+Tu ___ des crêpes.=prépares=nages,danses,tombes=You make pancakes.
+Tu ___ Paris.=visites=nages,chantes,tombes=You visit Paris.
+Tu ___ la pizza.=coupes=chantes,nages,écoutes=You cut the pizza.
+Tu ___ ta tante.=appelles=manges,nages,fermes=You call your aunt.
+Tu ___ le chien.=promènes=chantes,manges,fermes=You walk the dog.
+Tu te ___ les dents.=brosses=chantes,nages,manges=You brush your teeth.
+Tu ___ la balle à ton ami.=lances=chantes,nages,parles=You throw the ball to your friend.`),
+S(`Elle ___ une banane.=mange=chante,nage,ferme=She eats a banana.
+Il ___ de la guitare.=joue=mange,lave,ferme=He plays guitar.
+Elle ___ un dessin animé.=regarde=nage,mange,lave=She watches a cartoon.
+Il ___ au téléphone.=parle=mange,nage,ferme=He talks on the phone.
+Elle ___ dans la chorale.=chante=lave,coupe,ferme=She sings in the choir.
+Il ___ comme un poisson.=nage=mange,ferme,dessine=He swims like a fish.
+Elle ___ un arc-en-ciel.=dessine=nage,écoute,tombe=She draws a rainbow.
+Il ___ la boîte.=ferme=chante,nage,danse=He closes the box.
+Elle ___ la voiture.=lave=chante,parle,nage=She washes the car.
+Il ___ une casquette.=porte=nage,chante,parle=He wears a cap.
+Elle ___ son chat.=cherche=nage,danse,tombe=She's looking for her cat.
+Il ___ un livre à son frère.=donne=nage,danse,tombe=He gives a book to his brother.
+Elle ___ un gâteau au chocolat.=prépare=nage,danse,tombe=She makes a chocolate cake.
+Il ___ le château.=visite=nage,chante,tombe=He visits the castle.
+Elle ___ du papier.=coupe=chante,nage,danse=She cuts paper.
+Il ___ ses parents.=appelle=mange,nage,ferme=He calls his parents.
+Elle ___ son chien.=promène=chante,mange,ferme=She walks her dog.
+Il ___ un ballon.=lance=chante,nage,parle=He throws a ball.
+Elle ___ le tango.=danse=mange,lave,coupe=She dances the tango.
+Il ___ ses devoirs.=termine=nage,danse,tombe=He finishes his homework.`),
+S(`Nous ___ des pommes.=mangeons=chantons,nageons,fermons=We eat apples.
+Vous ___ de la musique.=écoutez=mangez,lavez,fermez=You listen to music.
+Nous ___ aux cartes.=jouons=mangeons,lavons,fermons=We play cards.
+Vous ___ un match de hockey.=regardez=nagez,mangez,lavez=You watch a hockey game.
+Nous ___ espagnol.=parlons=mangeons,nageons,fermons=We speak Spanish.
+Vous ___ « Bonne fête ».=chantez=fermez,lavez,coupez=You sing "Happy Birthday".
+Nous ___ dans l'océan.=nageons=mangeons,fermons,dessinons=We swim in the ocean.
+Vous ___ un dragon.=dessinez=nagez,écoutez,tombez=You draw a dragon.
+Nous ___ les rideaux.=fermons=chantons,nageons,mangeons=We close the curtains.
+Vous ___ le chien dans la baignoire.=lavez=chantez,parlez,nagez=You wash the dog in the bathtub.
+Nous ___ des tuques en hiver.=portons=nageons,chantons,parlons=We wear toques in winter.
+Vous ___ le trésor.=cherchez=nagez,dansez,tombez=You look for the treasure.
+Nous ___ des biscuits aux voisins.=donnons=nageons,dansons,tombons=We give cookies to the neighbours.
+Vous ___ une salade.=préparez=nagez,dansez,tombez=You make a salad.
+Nous ___ le Canada.=visitons=nageons,chantons,tombons=We visit Canada.
+Vous ___ le pain.=coupez=chantez,nagez,écoutez=You cut the bread.
+Nous ___ notre grand-père.=appelons=mangeons,nageons,fermons=We call our grandfather.
+Vous ___ le chien.=promenez=chantez,mangez,fermez=You walk the dog.
+Nous ___ le travail.=terminons=nageons,dansons,tombons=We finish the work.
+Vous ___ la salsa.=dansez=mangez,lavez,coupez=You dance the salsa.`),
+S(`Ils ___ des carottes.=mangent=chantent,nagent,ferment=They eat carrots.
+Elles ___ la radio.=écoutent=mangent,lavent,nagent=They listen to the radio.
+Ils ___ au basketball.=jouent=mangent,lavent,ferment=They play basketball.
+Elles ___ les étoiles.=regardent=nagent,mangent,lavent=They look at the stars.
+Ils ___ chinois.=parlent=mangent,nagent,ferment=They speak Chinese.
+Elles ___ une chanson.=chantent=ferment,lavent,coupent=They sing a song.
+Ils ___ dans la rivière.=nagent=mangent,ferment,dessinent=They swim in the river.
+Elles ___ des papillons.=dessinent=nagent,écoutent,tombent=They draw butterflies.
+Ils ___ leurs livres.=ferment=chantent,nagent,dansent=They close their books.
+Elles ___ leurs cheveux.=lavent=chantent,parlent,nagent=They wash their hair.
+Ils ___ des lunettes.=portent=nagent,chantent,parlent=They wear glasses.
+Elles ___ leur chat.=cherchent=nagent,dansent,tombent=They look for their cat.
+Ils ___ des fleurs à leur mère.=donnent=nagent,dansent,tombent=They give flowers to their mother.
+Elles ___ un pique-nique.=préparent=nagent,dansent,tombent=They get a picnic ready.
+Ils ___ le zoo.=visitent=nagent,chantent,tombent=They visit the zoo.
+Elles ___ les légumes.=coupent=chantent,nagent,écoutent=They cut the vegetables.
+Ils ___ leurs cousins.=appellent=mangent,nagent,ferment=They call their cousins.
+Elles ___ les chiens.=promènent=chantent,mangent,ferment=They walk the dogs.
+Ils ___ la balle.=lancent=chantent,nagent,parlent=They throw the ball.
+Elles ___ le hip-hop.=dansent=mangent,lavent,coupent=They dance hip-hop.`),
+S(`Je ___ mes devoirs.=finis=dors,pars,cours=I finish my homework.
+Tu ___ un dessert.=choisis=dors,pars,cours=You choose a dessert.
+Il ___ sa vieille voiture.=vend=dort,court,part=He sells his old car.
+Nous ___ nos amis devant l'école.=attendons=dormons,grandissons,rougissons=We wait for our friends in front of the school.
+Vous ___ à la question.=répondez=dormez,courez,grandissez=You answer the question.
+Elle ___ huit heures par nuit.=dort=vend,finit,choisit=She sleeps eight hours a night.
+Ils ___ vite dans la course.=courent=vendent,remplissent,dorment=They run fast in the race.
+Tu ___ ton verre d'eau.=remplis=dors,cours,pars=You fill your glass of water.
+Les enfants ___ chaque année.=grandissent=vendent,remplissent,descendent=Children grow every year.
+Nous ___ en vacances demain.=partons=finissons,vendons,remplissons=We leave on vacation tomorrow.
+Elle ___ l'escalier.=descend=dort,finit,grandit=She goes down the stairs.
+Vous ___ ce soir.=sortez=vendez,remplissez,rougissez=You go out tonight.
+Je ___ quand je suis gêné.=rougis=vends,remplis,descends=I blush when I'm embarrassed.
+Il ___ la porte à son ami.=ouvre=dort,finit,grandit=He opens the door for his friend.
+Nous ___ des cartes de Noël.=vendons=dormons,courons,partons=We sell Christmas cards.
+Ils ___ le téléphone.=entendent=dorment,grandissent,courent=They hear the phone.
+Elle ___ ses amis à la fête.=choisit=dort,court,grandit=She chooses her friends for the party.
+Vous ___ dans votre lit.=dormez=vendez,finissez,remplissez=You sleep in your bed.
+Tu ___ le train de huit heures.=attends=dors,grandis,rougis=You wait for the eight o'clock train.
+Il ___ ses clés partout.=perd=dort,grandit,court=He loses his keys everywhere.`),
+S(`___ faim.=J'ai=Je suis,Je vais,Je fais=I am hungry.
+___ fatigué.=Je suis=J'ai,Je vais,Je fais=I am tired.
+Tu ___ dix ans.=as=es,vas,fais=You are ten years old.
+Elle ___ très gentille.=est=a,va,fait=She is very kind.
+Nous ___ un chien.=avons=sommes,allons,faisons=We have a dog.
+Vous ___ en retard.=êtes=avez,allez,faites=You are late.
+Ils ___ peur du noir.=ont=sont,vont,font=They are afraid of the dark.
+Elles ___ contentes.=sont=ont,vont,font=They are happy.
+Tu ___ soif ?=as=es,vas,fais=Are you thirsty?
+Il ___ les yeux bleus.=a=est,va,fait=He has blue eyes.
+Nous ___ canadiens.=sommes=avons,allons,faisons=We are Canadian.
+___ une sœur.=J'ai=Je suis,Je vais,Je fais=I have a sister.
+Vous ___ raison.=avez=êtes,allez,faites=You are right.
+Elle ___ malade.=est=a,va,fait=She is sick.
+Ils ___ très grands.=sont=ont,vont,font=They are very tall.
+Tu ___ un nouveau vélo.=as=es,vas,dors=You have a new bike.
+___ prêt pour l'école.=Je suis=J'ai,Je vais,Je fais=I am ready for school.
+Elles ___ les cheveux longs.=ont=sont,vont,font=They have long hair.
+Nous ___ besoin d'aide.=avons=sommes,allons,faisons=We need help.
+Il ___ mon meilleur ami.=est=a,va,fait=He is my best friend.
+Vous ___ de la chance !=avez=êtes,allez,faites=You are lucky!`),
+S(`Je ___ à l'école.=vais=fais,prends,dors=I go to school.
+Tu ___ tes devoirs.=fais=vas,bois,dors=You do your homework.
+Il ___ l'autobus.=prend=va,fait,boit=He takes the bus.
+Nous ___ au cinéma.=allons=faisons,prenons,buvons=We go to the movies.
+Vous ___ du ski.=faites=allez,prenez,buvez=You go skiing.
+Elles ___ le métro.=prennent=vont,font,boivent=They take the subway.
+Je ___ une promenade.=fais=vais,bois,dors=I go for a walk.
+Tu ___ au parc avec moi ?=vas=fais,prends,bois=Are you going to the park with me?
+Il ___ beau aujourd'hui.=fait=va,prend,boit=The weather is nice today.
+Nous ___ le déjeuner.=prenons=allons,buvons,dormons=We have breakfast.
+Vous ___ en France cet été.=allez=faites,prenez,buvez=You are going to France this summer.
+Ils ___ du vélo.=font=vont,prennent,boivent=They ride bikes.
+Elle ___ une photo.=prend=va,boit,dort=She takes a photo.
+Je ___ chez mon ami.=vais=fais,prends,bois=I'm going to my friend's house.
+Tu ___ un verre de lait.=bois=vas,dors,cours=You drink a glass of milk.
+Nous ___ la vaisselle.=faisons=allons,prenons,buvons=We do the dishes.
+Ils ___ à la plage.=vont=font,prennent,boivent=They go to the beach.
+Vous ___ une douche.=prenez=allez,buvez,dormez=You take a shower.
+Elle ___ au magasin.=va=fait,prend,boit=She goes to the store.
+Il ___ du jus d'orange.=boit=va,fait,dort=He drinks orange juice.`),
+S(`Je veux ___ un film.=regarder=nager,dormir,courir=I want to watch a movie.
+Tu peux ___ la porte ?=ouvrir=manger,nager,dormir=Can you open the door?
+Il veut ___ une pizza.=manger=nager,dormir,ouvrir=He wants to eat a pizza.
+Nous voulons ___ au soccer.=jouer=manger,boire,dormir=We want to play soccer.
+Elle doit ___ ses devoirs.=finir=boire,nager,dormir=She has to finish her homework.
+Vous pouvez ___ plus fort ?=parler=manger,boire,ouvrir=Can you speak louder?
+Ils veulent ___ de l'eau.=boire=courir,lire,écrire=They want to drink some water.
+Je dois me ___ les dents.=brosser=boire,lire,courir=I have to brush my teeth.
+Tu veux ___ un livre ?=lire=boire,nager,courir=Do you want to read a book?
+On peut ___ dans la piscine.=nager=lire,écrire,ouvrir=We can swim in the pool.
+Elle veut ___ une lettre.=écrire=boire,nager,dormir=She wants to write a letter.
+Nous devons ___ le chien.=promener=boire,lire,écrire=We have to walk the dog.
+Il peut ___ très vite.=courir=lire,ouvrir,laver=He can run very fast.
+Je veux ___ de la guitare.=jouer=boire,lire,ouvrir=I want to play guitar.
+Vous devez ___ votre chambre.=ranger=boire,nager,courir=You have to tidy your room.
+Ils peuvent ___ le français.=parler=boire,nager,courir=They can speak French.
+Tu dois ___ huit heures.=dormir=boire,lire,ouvrir=You need to sleep eight hours.
+Elle veut ___ un cheval.=dessiner=boire,nager,ouvrir=She wants to draw a horse.
+Nous pouvons ___ des biscuits.=manger=nager,courir,dormir=We can eat cookies.
+Je veux ___ en Europe.=voyager=boire,ouvrir,laver=I want to travel in Europe.`),
+S(`Mon père ___ le souper.=prépare=nage,tombe,dort=My father makes supper.
+Les oiseaux ___ dans le ciel.=volent=mangent,lisent,écrivent=The birds fly in the sky.
+Le bébé ___ dans son lit.=dort=lit,écrit,conduit=The baby sleeps in his bed.
+Ma sœur ___ une voiture rouge.=conduit=dort,nage,boit=My sister drives a red car.
+Le chat ___ du lait.=boit=lit,conduit,écrit=The cat drinks milk.
+Nous ___ une lettre à grand-maman.=écrivons=buvons,nageons,dormons=We write a letter to Grandma.
+Les élèves ___ un livre.=lisent=boivent,nagent,dorment=The students read a book.
+Il ___ beaucoup en hiver.=neige=nage,boit,lit=It snows a lot in winter.
+Le soleil ___ dans le ciel.=brille=nage,lit,boit=The sun shines in the sky.
+Vous ___ la vérité.=dites=buvez,nagez,dormez=You tell the truth.
+Je ___ la réponse.=sais=bois,dors,cours=I know the answer.
+Tu ___ ce que je dis ?=comprends=bois,nages,cours=Do you understand what I'm saying?
+Le chien ___ après la balle.=court=lit,écrit,boit=The dog runs after the ball.
+Les fleurs ___ au printemps.=poussent=lisent,écrivent,conduisent=Flowers grow in spring.
+Elle ___ du piano.=joue=boit,lit,dort=She plays the piano.
+Mes amis ___ à ma fête.=viennent=boivent,lisent,écrivent=My friends come to my party.
+Nous ___ un bonhomme de neige.=construisons=buvons,lisons,dormons=We build a snowman.
+Le professeur ___ la leçon.=explique=boit,nage,dort=The teacher explains the lesson.
+Tu ___ la fenêtre parce qu'il fait chaud.=ouvres=bois,lis,dors=You open the window because it's hot.
+Ils ___ des bonbons au magasin.=achètent=boivent,dorment,nagent=They buy candy at the store.`)
+];
+
+const L=(t,e,pool)=>({t,e,pool});
+const GAMES=[
+ {short:'Image → mot',street:'Rue des Images',type:'pw',how:'Regarde l’image. Choisis le bon mot. · Look at the picture, choose the word.',
+  levels:[L('À l’école','At school',V.school),L('La maison','Around the house',V.house),L('Le corps','The body',V.body),L('Les animaux','Animals',V.animals),L('Les fruits et légumes','Fruits & vegetables',V.fruitveg),L('Les vêtements','Clothes',V.clothes),L('La nourriture','Food',V.food),L('La nature','Nature & weather',V.nature),L('Les transports','Transportation',V.transport),L('La musique et les jeux','Music & games',V.play)]},
+ {short:'Mot → image',street:'Avenue des Mots',type:'wp',how:'Lis le mot. Choisis la bonne image. · Read the word, choose the picture.',
+  levels:[L('Les couleurs','Colours',V.colours),L('Les nombres','Numbers 1–20',V.numbers),L('Les animaux','Animals',V.animals),L('Les personnes et les métiers','People & jobs',V.people),L('Les émotions','Feelings',V.feelings),L('La ville','Around town',V.city),L('La nourriture','Food',V.food),L('Les vêtements','Clothes',V.clothes),L('Les sports','Sports',V.sports),L('Les transports','Transportation',V.transport)]},
+ {short:'Action → verbe',street:'Boulevard des Actions',type:'pw',how:'Regarde l’action. Choisis le bon verbe. · Look at the action, choose the verb.',
+  levels:[L('La routine','Daily routine',V.routine),L('Bouger','Moving around',V.move),L('À l’école (actions)','At school (actions)',V.schoolv),L('Dans la cuisine','In the kitchen',V.kitchen),L('Le sport','Sports actions',V.sportv),L('Les sens et les émotions','Senses & feelings',V.senses),L('À la maison','Chores',V.chores),L('Les loisirs','Free time',V.fun),L('La nature','Nature verbs',V.naturev),L('En voyage','Travel & town',V.travel)]},
+ {short:'Phrase → verbe',street:'Place des Phrases',type:'s',how:'Lis la phrase. Choisis le verbe qui a du sens. · Read the sentence, choose the verb that makes sense.',
+  levels:[L('Je + verbes en -er','I … (-er verbs)',SENT[0]),L('Tu + verbes en -er','You … (-er verbs)',SENT[1]),L('Il / Elle','He / She',SENT[2]),L('Nous / Vous','We / You (plural)',SENT[3]),L('Ils / Elles','They',SENT[4]),L('Verbes en -ir et -re','-ir and -re verbs',SENT[5]),L('Avoir et être','To have & to be',SENT[6]),L('Aller, faire, prendre','Go, do, take',SENT[7]),L('Vouloir, pouvoir, devoir','Want / can / must + verb',SENT[8]),L('La grande révision','Big review',SENT[9])]}
+];
+
+const ICONS=[
+ ['🎒','🏠','🧍','🐾','🍎','👕','🍽️','🌳','🚗','🎵'],
+ ['🎨','🔢','🦁','👷','😊','🏙️','🍕','👗','🏅','✈️'],
+ ['⏰','🏃','🏫','🍳','⚽','👀','🧹','🎉','🍃','🧳'],
+ ['🙋','👉','👫','👨‍👩‍👧','👥','🏁','🎁','🚶','💭','🏆']
+];
+GAMES.forEach((G,g)=>G.levels.forEach((Lv,l)=>Lv.ic=ICONS[g][l]));
+
+const BUILD=[
+ ['l’école','📚'],['la maison','🏠'],['la clinique','🩺'],['l’animalerie','🐾'],['le marché','🥕'],['la boutique','👗'],['le restaurant','🍽️'],['la serre','🌱'],['la gare','🚂'],['la salle de jeux','🎲'],
+ ['l’atelier d’art','🎨'],['la banque','💰'],['le zoo','🦁'],['la caserne de pompiers','🚒'],['le théâtre','🎭'],['l’hôtel de ville','🏛️'],['la pâtisserie','🧁'],['le magasin de chapeaux','🎩'],['l’aréna','🏒'],['l’aéroport','✈️'],
+ ['l’hôtel','🛏️'],['le gymnase','🤸'],['l’université','🎓'],['la crêperie','🥞'],['la piscine','🏊'],['la poste','✉️'],['la quincaillerie','🔨'],['le cinéma','🎬'],['l’observatoire','🔭'],['l’agence de voyages','🧳'],
+ ['la boulangerie','🥖'],['la fromagerie','🧀'],['la crèmerie','🍦'],['la pharmacie','💊'],['le dépanneur','🏪'],['la fleuriste','🌷'],['le musée','🖼️'],['la tour de l’horloge','🕰️'],['le château','🏰'],['la cabane à sucre','🍁']
+];
+const WALL=['#ffd27a','#f6a28f','#9fd3f0','#bfe590','#d9bcf2','#f8e4b6','#ffb980','#93dccb','#f5b3d2','#c9d4f7'];
+const ROOF=['#c4533a','#3d6fb0','#7a4b9a','#2f7d5b','#b5652a','#a63b5a'];
+const NAMES=['Camille','Léo','Chloé','Hugo','Manon','Louis','Inès','Gabriel','Zoé','Jules','Léa','Arthur','Emma','Noah','Alice','Théo','Juliette','Félix','Rose','Nathan','Margot','Émile','Clara','Victor','Lina','Olivier','Maëlle','Antoine','Sophie','Mathis','Élodie','Rémi','Amélie','Samuel','Océane','Benoît','Gisèle','Xavier','Florence','Pierre'];
+const ACC=['🍊','🎩','👒','🧢','🎓','👑','🎀','🌸','🍋','🌻','🐤','🍓','🍄','⭐','🦋','🐸','🐢','🍩','🥐','🧁','🎈','🌺','🍁','❄️','🍉','🍒','🥕','🫐','🍎','🎃','🥨','🦆','🐞','🍀','🌙','🌈','🎧','🦜','🐌','🍰'];
+const FUR=['#a86f45','#b97c4b','#946038','#c08a5c','#8a5a35'];
+
+/* ---------- STATE ---------- */
+const KEY='capytown.v1';
+const st={s:{},all:false,snd:true};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const k=(g,l)=>g+'-'+l;
+const stars=(g,l)=>st.s[k(g,l)]||0;
+const isOpen=(g,l)=>st.all||l===0||stars(g,l-1)>0;
+const $=s=>document.querySelector(s);
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- DRAWING ---------- */
+function capy(i,cls=''){
+  return `<svg viewBox="0 0 120 96" class="${cls}" aria-hidden="true"><use href="#capy-base" fill="${FUR[i%FUR.length]}"/><text x="${i%7===3?94:90}" y="${i%7===3?44:27}" font-size="${i%7===3?20:25}" text-anchor="middle" class="ej">${ACC[i]}</text></svg>`;
+}
+function building(i){
+  const [,e]=BUILD[i],w=WALL[i%WALL.length],r=ROOF[(i*7)%ROOF.length],s=i%3;
+  const shadow='<ellipse cx="50" cy="99" rx="44" ry="3" fill="#0003"/>';
+  const win=(x,y)=>`<rect x="${x}" y="${y}" width="14" height="13" rx="3" fill="#cfefff" stroke="#0002" stroke-width="1.5"/><path d="M${x+7} ${y}v13M${x} ${y+6.5}h14" stroke="#0002" stroke-width="1.2"/>`;
+  if(s===0) return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet">${shadow}<rect x="66" y="18" width="9" height="20" fill="${r}"/><rect x="14" y="46" width="72" height="53" fill="${w}"/><polygon points="6,48 50,12 94,48" fill="${r}"/><circle cx="50" cy="34" r="10" fill="#fff9ec"/><text x="50" y="39.5" font-size="14" text-anchor="middle" class="ej">${e}</text>${win(21,56)}${win(65,56)}<rect x="42" y="72" width="16" height="27" rx="8" fill="${r}"/><circle cx="54" cy="86" r="1.5" fill="#fff"/></svg>`;
+  if(s===1){let aw='';for(let n=0;n<8;n++)aw+=`<rect x="${10+n*10}" y="44" width="10" height="11" fill="${n%2?'#fff':r}"/>`;
+    return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet">${shadow}<rect x="10" y="34" width="80" height="65" fill="${w}"/><rect x="6" y="28" width="88" height="10" rx="2" fill="${r}"/>${aw}<path d="M10 55 q5 5 10 0 q5 5 10 0 q5 5 10 0 q5 5 10 0 q5 5 10 0 q5 5 10 0 q5 5 10 0 q5 5 10 0" fill="${r}" opacity=".85"/><circle cx="50" cy="17" r="12" fill="#fff9ec" stroke="${r}" stroke-width="2.5"/><text x="50" y="23" font-size="15" text-anchor="middle" class="ej">${e}</text><rect x="16" y="64" width="22" height="20" rx="2" fill="#cfefff" stroke="#0002" stroke-width="1.5"/><rect x="62" y="64" width="22" height="20" rx="2" fill="#cfefff" stroke="#0002" stroke-width="1.5"/><rect x="42" y="70" width="16" height="29" rx="2" fill="${r}"/></svg>`;}
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet">${shadow}<rect x="26" y="34" width="48" height="65" fill="${w}"/><polygon points="20,36 50,2 80,36" fill="${r}"/><circle cx="50" cy="55" r="12" fill="#fff9ec" stroke="${r}" stroke-width="2.5"/><text x="50" y="61" font-size="15" text-anchor="middle" class="ej">${e}</text><rect x="42" y="78" width="16" height="21" rx="8" fill="${r}"/><rect x="12" y="62" width="14" height="37" fill="${w}" style="filter:brightness(.9)"/><rect x="74" y="62" width="14" height="37" fill="${w}" style="filter:brightness(.9)"/></svg>`;
+}
+const emptyLot=`<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet"><rect x="14" y="60" width="72" height="38" rx="6" fill="none" stroke="#ffffff88" stroke-width="2.5" stroke-dasharray="6 5"/><rect x="47" y="64" width="6" height="30" fill="#8a5a35"/><rect x="34" y="58" width="32" height="18" rx="4" fill="#c08a5c"/><text x="50" y="72" font-size="14" text-anchor="middle" fill="#fff" font-family="Fredoka,sans-serif" font-weight="700">?</text></svg>`;
+const speakerSVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>`;
+const muteSVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>`;
+
+/* ---------- SOUND & SPEECH ---------- */
+let AC=null;
+function tone(seq){if(!st.snd)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t0=AC.currentTime;seq.forEach(([f,d,at])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t0+at);g.gain.exponentialRampToValueAtTime(.18,t0+at+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+at+d);o.connect(g).connect(AC.destination);o.start(t0+at);o.stop(t0+at+d+.05)})}catch(e){}}
+const sfx={ok:()=>tone([[660,.15,0],[880,.22,.12]]),no:()=>tone([[220,.25,0],[180,.3,.15]]),win:()=>tone([[523,.15,0],[659,.15,.14],[784,.15,.28],[1046,.4,.42]])};
+let frVoice=null;
+function useRec(){return !st.voice||st.voice==='capy'}
+const FEM=/am[eé]lie|chantal|sylvie|caroline|audrey|aur[eé]lie|marie|julie|hortense|denise|c[eé]line|virginie|google fran[cç]ais|jos[eé]phine|brigitte|[eé]lo[iï]se|vivienne|charline|ariane|coralie|yvette|female|femme/i;
+const MAL=/thomas|nicolas|daniel|paul|jean|antoine|henri|claude|guillaume|j[eé]r[oô]me|fabrice|r[eé]my|alain|\bmale\b|homme/i;
+function vScore(v){let s=0;if(FEM.test(v.name))s+=10;if(MAL.test(v.name))s-=10;if(/fr[-_]CA/i.test(v.lang))s+=3;if(/natural|online|neural|premium|enhanced/i.test(v.name))s+=2;return s}
+function pickVoice(){try{
+  const vs=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang)).sort((a,b)=>vScore(b)-vScore(a));
+  frVoice=vs.find(v=>v.name===st.voice)||vs[0]||null;
+  const sel=document.getElementById('voiceSel');
+  sel.innerHTML=`<option value="capy"${useRec()?' selected':''}>Voix Capybara (recommandée)</option>`+vs.map(v=>`<option value="${esc(v.name)}"${!useRec()&&v===frVoice?' selected':''}>Ordi : ${esc(v.name.replace(/^(Microsoft|Google)\s+/,'').replace(/\s*\(.*\)$/,''))} · ${esc(v.lang)}</option>`).join('');
+}catch(e){}}
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+const CLIP={},PACKS={};
+function loadPack(n){if(!PACKS[n])PACKS[n]=fetch('audio/'+n+'.json').then(r=>r.ok?r.json():{}).then(o=>{Object.assign(CLIP,o)}).catch(()=>{});return PACKS[n]}
+let player=null;
+function say(t,force){if(!st.snd&&!force)return;
+  try{if(player)player.pause()}catch(e){}
+  if(useRec()&&CLIP[t]){try{speechSynthesis.cancel()}catch(e){}try{player=new Audio('data:audio/mpeg;base64,'+CLIP[t]);player.play().catch(()=>{})}catch(e){}return}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=frVoice?frVoice.lang:'fr-CA';if(frVoice)u.voice=frVoice;u.rate=.88;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
+
+/* ---------- HOME ---------- */
+let tab=0;
+function guests(){return Object.values(st.s).filter(v=>v>0).length}
+function renderTown(fresh=-1){
+  let h=`<div class="skyrow"><div class="sun"></div><div class="cloud" style="top:22%;width:90px;animation-delay:-12s"></div><div class="cloud" style="top:52%;width:60px;animation-delay:-38s;animation-duration:80s"></div></div>`;
+  GAMES.forEach((G,g)=>{
+    let lots='',walk='';
+    for(let l=0;l<10;l++){const i=g*10+l,ok=stars(g,l)>0;
+      lots+=`<div class="lot${i===fresh?' new':''}" title="${ok?esc(BUILD[i][0]):'Niveau '+(l+1)}">${ok?building(i):emptyLot}<div class="nm">${ok?esc(BUILD[i][0]):'&nbsp;'}</div></div>`;
+      if(ok){const d=(14+Math.random()*14).toFixed(1),dl=(-Math.random()*d*2).toFixed(1);
+        walk+=`<div class="walker" style="--d:${d}s;--dl:${dl}s" title="${esc(NAMES[i])}"><div class="f">${capy(i)}</div></div>`}}
+    h+=`<div class="street"><div class="lots">${lots}</div><div class="road"><span class="sign">${G.street}</span>${walk}</div></div>`;
+  });
+  $('#town').innerHTML=h;
+  $('#guestCount').textContent=guests();
+}
+function renderMenu(){
+  $('#tabs').innerHTML=GAMES.map((G,g)=>{const n=G.levels.filter((_,l)=>stars(g,l)>0).length;return `<button class="tab${g===tab?' on':''}" data-t="${g}"><b>Jeu ${g+1}</b><small>${G.short}<br>${n}/10</small></button>`}).join('');
+  const G=GAMES[tab];
+  $('#gpanel').innerHTML=`<h2>Jeu ${tab+1} · ${G.short}</h2><p class="how">${G.how}</p><div class="levels">${G.levels.map((L,l)=>{const s=stars(tab,l),op=isOpen(tab,l);
+    return `<button class="lv" data-l="${l}" ${op?'':'disabled'}><span class="ic ej">${L.ic}<span class="n">${l+1}</span></span><span class="t"><b>${esc(L.t)}</b><small>${esc(L.e)}</small></span><span class="st">${op?('★'.repeat(s)+'<i>'+'★'.repeat(3-s)+'</i>'):'<i>🔒</i>'}</span></button>`}).join('')}</div>`;
+  $('#unlockBtn').textContent=st.all?'Bloquer les niveaux':'Débloquer tous les niveaux';
+}
+function renderSnd(){const b=$('#sndBtn');b.innerHTML=(st.snd?speakerSVG:muteSVG)+`<span class="lbl">${st.snd?'Son':'Muet'}</span>`;b.setAttribute('aria-pressed',st.snd)}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){tab=+b.dataset.t;renderMenu()}});
+$('#gpanel').addEventListener('click',e=>{const b=e.target.closest('.lv');if(b&&!b.disabled)start(tab,+b.dataset.l)});
+$('#sndBtn').addEventListener('click',()=>{st.snd=!st.snd;save();renderSnd();if(st.snd)say('Bonjour ! Je m’appelle Capybara.')});
+$('#unlockBtn').addEventListener('click',()=>{st.all=!st.all;save();renderMenu()});
+let resetArm=0;
+$('#resetBtn').addEventListener('click',e=>{const b=e.currentTarget;
+  if(!resetArm){resetArm=1;b.textContent='Sûr ? Cliquer encore';b.classList.add('warn');setTimeout(()=>{resetArm=0;b.textContent='Recommencer';b.classList.remove('warn')},3500);return}
+  st.s={};save();resetArm=0;b.textContent='Recommencer';b.classList.remove('warn');renderTown();renderMenu()});
+
+/* ---------- PLAY ---------- */
+let cur=null,autoT=null;
+const DRAW={
+ eraser:`<svg viewBox="0 0 100 100"><ellipse cx="50" cy="84" rx="36" ry="5" fill="#0002"/><g transform="rotate(-18 50 52)"><rect x="14" y="36" width="72" height="32" rx="7" fill="#f48fb1"/><rect x="14" y="60" width="72" height="8" rx="4" fill="#d86d93"/><rect x="38" y="34" width="30" height="36" rx="3" fill="#3f7fd9"/><rect x="38" y="62" width="30" height="8" rx="3" fill="#2c62b0"/><rect x="20" y="40" width="12" height="4" rx="2" fill="#fff" opacity=".6"/></g><circle cx="84" cy="78" r="3" fill="#f48fb1"/><circle cx="90" cy="72" r="2.2" fill="#f48fb1"/><circle cx="78" cy="84" r="2" fill="#f48fb1"/></svg>`,
+ glue:`<svg viewBox="0 0 100 100"><ellipse cx="50" cy="92" rx="26" ry="4" fill="#0002"/><polygon points="44,30 56,30 52,10 48,10" fill="#ff8a1a"/><rect x="38" y="28" width="24" height="10" rx="3" fill="#ff8a1a"/><path d="M32 46 Q32 38 40 38 H60 Q68 38 68 46 V84 Q68 90 62 90 H38 Q32 90 32 84 Z" fill="#fbfbfb" stroke="#b9b9b9" stroke-width="2.5"/><rect x="36" y="54" width="28" height="24" rx="4" fill="#ffcc33"/><path d="M50 58 Q57 67 50 72 Q43 67 50 58 Z" fill="#fff" stroke="#c99a10" stroke-width="1.5"/><path d="M50 10 q4 6 0 10 q-4 -4 0 -10" fill="#fff" stroke="#ccc" stroke-width="1"/></svg>`,
+ sharpener:`<svg viewBox="0 0 100 100"><ellipse cx="56" cy="84" rx="30" ry="4" fill="#0002"/><rect x="34" y="38" width="50" height="42" rx="8" fill="#2e86de"/><rect x="52" y="32" width="28" height="8" rx="2" fill="#cfd8dc" stroke="#90a4ae" stroke-width="1.5"/><circle cx="48" cy="59" r="11" fill="#1b4f8a"/><circle cx="48" cy="59" r="5" fill="#0b2545"/><rect x="4" y="53" width="32" height="12" fill="#ffc107"/><rect x="4" y="53" width="32" height="4" fill="#ffd54f"/><polygon points="36,53 47,59 36,65" fill="#f3d19c"/><path d="M18 74 q4 -6 8 0 q4 6 8 0 M24 82 q3 -5 6 0 q3 5 6 0" stroke="#c8a26a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+ calculator:`<svg viewBox="0 0 100 100"><ellipse cx="50" cy="93" rx="30" ry="4" fill="#0002"/><rect x="24" y="8" width="52" height="82" rx="8" fill="#37474f"/><rect x="31" y="15" width="38" height="18" rx="3" fill="#c5e1a5"/><text x="65" y="29" font-size="12" text-anchor="end" fill="#33691e" font-family="monospace">123</text>${[0,1,2,3].map(r=>[0,1,2].map(c=>`<rect x="${31+c*13}" y="${39+r*12}" width="10" height="9" rx="2" fill="${c===2&&r>1?'#ff8a3d':'#eceff1'}"/>`).join('')).join('')}</svg>`,
+ brushhair:`<svg viewBox="0 0 100 100"><path d="M26 98 Q28 76 50 74 Q72 76 74 98 Z" fill="#5aa9e6"/><rect x="44" y="66" width="12" height="10" fill="#e8b48c"/><circle cx="50" cy="52" r="20" fill="#f2c29b"/><path d="M29 56 Q24 26 50 25 Q76 26 71 56 Q70 40 60 37 Q50 44 36 40 Q31 46 29 56 Z" fill="#7a4528"/><circle cx="43" cy="55" r="2.3" fill="#2b1d14"/><circle cx="57" cy="55" r="2.3" fill="#2b1d14"/><path d="M44 63 Q50 68 56 63" stroke="#2b1d14" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="39" cy="61" r="3" fill="#ff8f8f" opacity=".5"/><circle cx="61" cy="61" r="3" fill="#ff8f8f" opacity=".5"/><g transform="translate(-6 9) rotate(-28 66 22)"><rect x="73" y="17" width="27" height="7" rx="3.5" fill="#e84a7f"/><rect x="52" y="13" width="23" height="14" rx="5" fill="#f7b733"/><path d="M55 27v5M59 27v5M63 27v5M67 27v5M71 27v5" stroke="#5d4037" stroke-width="1.8" stroke-linecap="round"/></g><path d="M19 30 q-5 7 0 14 M14 36 q-3 4 0 8" stroke="#7a4528" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".55"/></svg>`,
+ washhands:`<svg viewBox="0 0 100 100"><rect x="16" y="8" width="50" height="10" rx="5" fill="#b0bec5"/><rect x="54" y="8" width="12" height="22" rx="4" fill="#90a4ae"/><rect x="26" y="2" width="12" height="8" rx="3" fill="#78909c"/><rect x="57" y="30" width="6" height="22" rx="3" fill="#64b5f6" opacity=".85"/><g transform="rotate(-16 50 70)"><path d="M36 98 V62 Q36 50 44 50 Q51 50 51 60 V98 Z" fill="#f2c29b" stroke="#c98e63" stroke-width="2"/><path d="M40 52 V60 M44 50 V60 M48 52 V60" stroke="#c98e63" stroke-width="1.5"/><ellipse cx="35" cy="72" rx="4.5" ry="8" fill="#f2c29b" stroke="#c98e63" stroke-width="2"/></g><g transform="rotate(16 60 70)"><path d="M54 98 V60 Q54 50 61 50 Q69 50 69 62 V98 Z" fill="#f6cfaa" stroke="#c98e63" stroke-width="2"/><path d="M58 52 V60 M62 50 V60 M66 52 V60" stroke="#c98e63" stroke-width="1.5"/><ellipse cx="70" cy="72" rx="4.5" ry="8" fill="#f6cfaa" stroke="#c98e63" stroke-width="2"/></g><g fill="#fff" stroke="#81d4fa" stroke-width="1.8"><circle cx="38" cy="54" r="5"/><circle cx="30" cy="62" r="3.5"/><circle cx="66" cy="50" r="4"/><circle cx="74" cy="60" r="5.5"/><circle cx="50" cy="48" r="3"/><circle cx="80" cy="46" r="3"/><circle cx="22" cy="50" r="2.5"/></g></svg>`,
+ lunchbox:`<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="38" ry="4" fill="#0002"/><path d="M36 40 V30 Q36 22 44 22 H56 Q64 22 64 30 V40" stroke="#5d6d7e" stroke-width="6" fill="none" stroke-linecap="round"/><rect x="14" y="38" width="72" height="48" rx="9" fill="#e74c3c"/><rect x="14" y="38" width="72" height="14" rx="9" fill="#c0392b"/><rect x="14" y="48" width="72" height="4" fill="#a93226"/><rect x="45" y="46" width="10" height="12" rx="2" fill="#f1c40f"/><circle cx="70" cy="70" r="7" fill="#fff" opacity=".85"/><path d="M70 63 q2 -4 5 -4" stroke="#2e7d32" stroke-width="2" fill="none"/><rect x="22" y="62" width="30" height="5" rx="2.5" fill="#fff" opacity=".35"/></svg>`
+};
+function pic(p){if(p.startsWith('svg:'))return `<span class="svgpic">${DRAW[p.slice(4)]||''}</span>`;if(p[0]==='#')return `<span class="sw" style="background:${p}"></span>`;if(/^\d+$/.test(p))return `<span class="num">${p}</span>`;return `<span class="emo">${p}</span>`}
+function makeQ(type,it,pool){
+  if(type==='s'){return{it,opts:shuf([it.a,...it.d.slice(0,3)]),ans:it.a}}
+  const others=shuf(pool.filter(x=>x!==it&&x.w!==it.w&&x.p!==it.p)).slice(0,3);
+  return{it,opts:shuf([it,...others]),ans:it};
+}
+async function start(g,l){
+  const G=GAMES[g],Lv=G.levels[l];
+  await Promise.race([loadPack('g'+g+'-'+l),new Promise(r=>setTimeout(r,4000))]);
+  cur={g,l,type:G.type,i:0,score:0,res:[],qs:shuf(Lv.pool).slice(0,10).map(it=>makeQ(G.type,it,Lv.pool))};
+  $('#pTitle').textContent=`Jeu ${g+1} · Niveau ${l+1}`;
+  $('#pSub').textContent=`${Lv.t} · ${Lv.e}`;
+  $('#pIc').textContent=Lv.ic;
+  const gi=g*10+l,name=NAMES[gi];
+  $('#buddy').innerHTML=`<div class="bub">${stars(g,l)>0?`${esc(name)} t’encourage !`:`Gagne ce niveau et <b>${esc(name)}</b> viendra habiter en ville !`}</div>${capy(gi)}`;
+  $('#home').classList.remove('on');$('#play').classList.add('on');
+  renderQ();
+}
+function full(q){return cur.type==='s'?q.it.s.replace('___',q.ans):q.it.w}
+function renderQ(){
+  clearTimeout(autoT);
+  const q=cur.qs[cur.i],t=cur.type;cur.answered=false;
+  $('#dots').innerHTML=cur.qs.map((_,n)=>`<span class="dot ${n<cur.i?(cur.res[n]?'ok':'no'):n===cur.i?'cur':''}"></span>`).join('');
+  let p='';
+  if(t==='pw')p=`<div class="q">${cur.g===2?'Qu’est-ce qu’on fait ? · What’s the action?':'Qu’est-ce que c’est ? · What is it?'}</div>${pic(q.it.p)}`;
+  else if(t==='wp')p=`<button class="say" id="sayBtn" aria-label="Écouter">${speakerSVG}</button><div class="q">Trouve l’image · Find the picture</div><div class="word">${esc(q.it.w)}</div>`;
+  else p=`<button class="say" id="sayBtn" aria-label="Écouter">${speakerSVG}</button><div class="q">Quel verbe a du sens ? · Which verb makes sense?</div><div class="sent">${esc(q.it.s).replace('___','<span class="blank" id="blank">&nbsp;?&nbsp;</span>')}</div>`;
+  $('#prompt').innerHTML=p;
+  $('#opts').innerHTML=q.opts.map((o,n)=>t==='wp'
+    ?`<button class="opt pic" data-n="${n}" aria-label="option ${n+1}"><span class="k">${n+1}</span>${pic(o.p)}</button>`
+    :`<div class="ow"><button class="opt" data-n="${n}"><span class="k">${n+1}</span>${esc(t==='s'?o:o.w)}</button><button class="lis" data-n="${n}" aria-label="Écouter ${esc(t==='s'?o:o.w)}" title="Écouter">${speakerSVG}</button></div>`).join('');
+  $('#msg').innerHTML=`<span style="color:var(--soft)">Choisis une réponse · Pick an answer (1–4)</span>`;
+  $('#nextBtn').classList.remove('show');
+  const sb=$('#sayBtn');if(sb)sb.onclick=()=>say(t==='wp'?q.it.w:q.it.s.replace('___','…'),true);
+  if(t==='wp')say(q.it.w);
+}
+function answer(n){
+  if(!cur||cur.answered)return;cur.answered=true;
+  const q=cur.qs[cur.i],pick=q.opts[n],ok=pick===q.ans;
+  cur.res[cur.i]=ok;if(ok)cur.score++;
+  document.querySelectorAll('.opt').forEach((b,m)=>{b.disabled=true;const o=q.opts[m];if(o===q.ans)b.classList.add('right');else if(m===n)b.classList.add('wrong');else b.classList.add('dim')});
+  if(cur.type==='s'){const bl=$('#blank');bl.textContent=q.ans}
+  const en=q.it.en,fr=full(q);
+  $('#msg').innerHTML=`<span class="${ok?'ok':'no'}">${ok?'Bravo !':'Oups !'}</span> <b>${esc(fr)}</b> — ${esc(en)}`;
+  ok?sfx.ok():sfx.no();
+  setTimeout(()=>say(fr),ok?250:450);
+  const bd=$('#buddy');bd.classList.remove('yay','sad');void bd.offsetWidth;bd.classList.add(ok?'yay':'sad');
+  $('#dots').children[cur.i].className='dot '+(ok?'ok':'no');
+  const nb=$('#nextBtn');nb.textContent=cur.i<cur.qs.length-1?'Suivant →':'Terminer →';nb.classList.add('show');nb.focus({preventScroll:true});
+  if(ok)autoT=setTimeout(next,2200);
+}
+function next(){clearTimeout(autoT);if(!cur)return;cur.i++;if(cur.i<cur.qs.length)renderQ();else finish()}
+$('#opts').addEventListener('click',e=>{const L=e.target.closest('.lis');if(L){const o=cur.qs[cur.i].opts[+L.dataset.n];say(cur.type==='s'?o:o.w,true);return}const b=e.target.closest('.opt');if(b)answer(+b.dataset.n)});
+$('#nextBtn').addEventListener('click',next);
+$('#backBtn').addEventListener('click',goHome);
+document.addEventListener('keydown',e=>{
+  if($('#ov').classList.contains('on')){if(e.key==='Enter'){const m=$('#ovBox .main');if(m){e.preventDefault();m.click()}}return}
+  if(!$('#play').classList.contains('on'))return;
+  if(/^[1-4]$/.test(e.key))answer(+e.key-1);
+  else if((e.key==='Enter'||e.key===' ')&&cur&&cur.answered){e.preventDefault();next()}
+  else if(e.key==='Escape')goHome();
+});
+function goHome(fresh=-1){clearTimeout(autoT);try{speechSynthesis.cancel()}catch(e){}cur=null;$('#ov').classList.remove('on');$('#play').classList.remove('on');$('#home').classList.add('on');renderTown(fresh);renderMenu()}
+
+/* ---------- END OF LEVEL ---------- */
+function finish(){
+  const {g,l,score}=cur,s=score>=9?3:score>=7?2:score>=6?1:0,gi=g*10+l;
+  const starHTML=n=>'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i>';
+  const hasNext=l<9;
+  if(!s){
+    sfx.no();
+    $('#ovBox').innerHTML=`<div class="scene"><div class="cap" style="left:38%;animation:none">${capy(gi)}</div></div><h2>Presque ! ${score}/10</h2><p>Il faut 6 bonnes réponses pour inviter ${esc(NAMES[gi])}. · You need 6 right to win the level.</p><div class="btns"><button class="main" data-a="retry">Réessayer</button><button data-a="home">Retour en ville</button></div>`;
+    $('#ov').classList.add('on');return;
+  }
+  const first=stars(g,l)===0;
+  st.s[k(g,l)]=Math.max(stars(g,l),s);save();
+  sfx.win();say(first?`Bienvenue, ${NAMES[gi]} !`:'Bravo !');
+  let conf='';const cols=['#ff8a3d','#ffd31a','#2ea44f','#1e63d6','#ff7eb6','#8e44c9'];
+  for(let n=0;n<44;n++)conf+=`<span class="conf" style="left:${Math.random()*100}%;background:${cols[n%6]};animation-duration:${(1.8+Math.random()*1.8).toFixed(2)}s;animation-delay:${(Math.random()*.8).toFixed(2)}s"></span>`;
+  $('#ovBox').innerHTML=`<div class="scene"><div class="bld">${building(gi)}</div><div class="cap">${capy(gi)}</div>${conf}</div>
+   <div class="stars">${starHTML(s)}</div>
+   <h2>${first?`Bienvenue, ${esc(NAMES[gi])} !`:'Bravo !'}</h2>
+   <p>${score}/10 bonnes réponses${first?' · A new guest moves into town!':''}</p>
+   ${first?`<div class="new"><span>Nouvel invité : ${esc(NAMES[gi])}</span><span>Nouveau bâtiment : ${esc(BUILD[gi][0])}</span></div>`:''}
+   <div class="btns">${hasNext?`<button class="main" data-a="next">Niveau suivant →</button>`:''}<button ${hasNext?'':'class="main"'} data-a="town">Voir la ville</button><button data-a="retry">Rejouer</button></div>`;
+  $('#ov').classList.add('on');
+  cur.fresh=first?gi:-1;
+}
+$('#ovBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!cur)return;const a=b.dataset.a,{g,l,fresh}=cur;
+  if(a==='retry'){$('#ov').classList.remove('on');start(g,l)}
+  else if(a==='next'){$('#ov').classList.remove('on');start(g,l+1)}
+  else{tab=g;goHome(a==='town'?fresh:-1)}
+});
+
+/* ---------- INIT ---------- */
+tab=Math.max(0,GAMES.findIndex((G,g)=>G.levels.some((_,l)=>stars(g,l)===0)));
+renderSnd();renderTown();renderMenu();loadPack('common');
+document.getElementById('voiceSel').addEventListener('change',e=>{st.voice=e.target.value;save();pickVoice();say('Bonjour ! Je m’appelle Capybara.',true)});
+}
+</script>
+<script src="/jrzhome.js" data-pos="left"></script>
+</body>
+</html>
