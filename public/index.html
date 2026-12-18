@@ -26,7 +26,7 @@
   nav a { text-decoration:none; padding:6px 14px; border-radius:999px; background:var(--panel); font-size:.95rem;
           border:1px solid color-mix(in srgb, var(--c) 45%, transparent); }
   nav a:hover { background:var(--panel-hi); }
-  nav a.ext { --c:var(--fg); }
+  #more, nav a[href="#more"] { --c:#4cc9f0; }
 
   section { margin:36px 0 8px; scroll-margin-top:16px; }
   h2 { display:flex; align-items:center; gap:10px; font-size:1.35rem; margin:0 0 14px; }
@@ -59,7 +59,7 @@
       <a href="#arcade">Arcade</a>
       <a href="#cards">Cards &amp; Dice</a>
       <a href="#strategy">Strategy &amp; Board</a>
-      <a class="ext" href="https://sites.google.com/ocdsb.ca/jz-classgames/home" target="_blank" rel="noopener">Class Games ↗</a>
+      <a href="#more">More Games</a>
     </nav>
   </header>
 
@@ -120,6 +120,13 @@
       <li><a href="/games/othello.html"><div class="icon">🔄</div><div><b>Othello</b><span class="d">Flip your opponent's discs</span></div></a></li>
       <li><a href="/games/connect-4.html"><div class="icon">🔴</div><div><b>Connect 4</b><span class="d">Drop discs, line up four</span></div></a></li>
       <li><a href="/games/hexhaven-island.html"><div class="icon">🏝️</div><div><b>Hexhaven Island</b><span class="d">Gather, trade and build</span></div></a></li>
+    </ul>
+  </section>
+
+  <section id="more">
+    <h2>More Games</h2>
+    <ul class="grid">
+      <li><a href="https://sites.google.com/ocdsb.ca/jz-classgames/home" target="_blank" rel="noopener"><div class="icon">🏫</div><div><b>Class Games ↗</b><span class="d">Mr. Zacour's class games site</span></div></a></li>
     </ul>
   </section>
 
