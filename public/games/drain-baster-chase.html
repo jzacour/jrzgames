@@ -266,6 +266,11 @@ const SONGS={
          73,76,80,85,_,80,76,_, 81,_,80,_,78,_,76,_, 75,_,78,_,83,_,82,_, 76,_,_,_,_,_,_,_],
     roots:[40,45,47,40,49,45,47,40],chords:[[56,59,64],[57,61,64],[54,59,63],[56,59,64],[56,61,64],[57,61,64],[54,59,63],[56,59,64]]},
   // VERY DRAMATIC: Grandma finds out she is bald (D minor, pipe organ, timpani, chromatic doom)
+  // the Drain Cleaner Potato's big moment: bouncy, triumphant, a bit unhinged
+  cSpud:{bpm:150,lead:'xylo',vol:.11,ctype:'square',cvol:.025,fifth:1,snare:1,whistle:1,
+    mel:[67,_,72,_,76,_,79,_, 76,_,79,_,84,_,_,_, 81,79,77,76,74,72,71,_, 72,_,67,_,72,_,_,_,
+         69,_,72,_,77,_,81,_, 79,_,76,_,72,_,76,_, 74,_,77,_,71,_,74,_, 72,_,79,_,84,_,_,_],
+    roots:[48,48,53,48,53,48,43,48],chords:[[60,64,67],[60,64,67],[57,60,65],[60,64,67],[57,60,65],[60,64,67],[55,59,62],[60,64,67]]},
   cDeath:{bpm:72,lead:'organ',vol:.1,ctype:'sawtooth',cvol:.05,fifth:1,kick:1,
     mel:[62,_,62,_,62,_,_,_, 58,_,_,_,57,_,_,_, 74,73,72,71,70,69,68,67, 62,_,_,_,_,_,_,_,
          65,64,62,61,62,_,_,_, 70,_,69,_,67,_,65,_, 64,_,61,_,57,_,_,_, 62,_,_,_,_,_,_,_],
@@ -325,7 +330,7 @@ function snare(at){noise(at,.13,'bandpass',1800,.13)}
 function slideWhistle(at){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(500,at);o.frequency.exponentialRampToValueAtTime(1800,at+.35);o.frequency.exponentialRampToValueAtTime(400,at+.8);g.gain.setValueAtTime(.08,at);g.gain.setValueAtTime(.08,at+.7);g.gain.exponentialRampToValueAtTime(.0001,at+.85);o.connect(g).connect(musicBus);o.start(at);o.stop(at+.9)}
 function siren(){tone(950,950,.25,'square',.035);setTimeout(()=>tone(700,700,.25,'square',.035),270)}
 function sched(){if(!AC||!music.song)return;const s=SONGS[music.song];
-  const bpm=s.bpm+(music.song==='game'?Math.max(0,Math.min(3,stage)-1)*14:0)+music.boost,st=60/bpm/2;
+  const bpm=s.bpm+(music.song==='game'&&stage!==20?Math.max(0,Math.min(3,stage)-1)*14:0)+music.boost,st=60/bpm/2;
   while(music.nextT<AC.currentTime+.15){const at=music.nextT,i=music.step%s.mel.length,bar=Math.floor(i/8),p=i%8,n=s.mel[i];
     if(n)voice(s.lead,NOTE(n),at,st*(s.mel[(i+1)%s.mel.length]===_?1.7:.9),s.vol);
     if(s.drive)voice('triangle',NOTE(s.roots[bar]+(p%2?12:0)),at,st*.9,.3);
@@ -396,7 +401,7 @@ cv.addEventListener('pointerdown',e=>{if(admPause)return;[ptr.x,ptr.y]=pos(e);pt
   if(stage===8&&!busy)laneMove(ptr.y<chase.py-10*S?-1:ptr.y>chase.py+10*S?1:0);
   if(stage===3&&!busy){for(const b of basters){const bx=b.hx,by=b.hy-14*S;if(dist(bx,by,ptr.x,ptr.y)<46*S){ptr.onBaster=true;squirt(b);break}}}});
 cv.addEventListener('pointermove',e=>{const[nx,ny]=pos(e);const dx=nx-ptr.x,dy=ny-ptr.y;ptr.x=nx;ptr.y=ny;
-  if(stage===3&&ptr.down&&!ptr.onBaster&&!busy)rub(Math.hypot(dx,dy));if(stage===19&&ptr.down)wsMoveP(Math.hypot(dx,dy))});
+  if(stage===3&&ptr.down&&!ptr.onBaster&&!busy)rub(Math.hypot(dx,dy));if(stage===19&&ptr.down)wsMoveP(Math.hypot(dx,dy));if(stage===20&&ptr.down)potMove(dx,dy)});
 const up=()=>{ptr.down=false;if(worm)worm.drag=false;if(ws)ws.drag=null;if(stage===11)miniUp()};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
@@ -545,7 +550,7 @@ function update(dt){t+=dt;if(timer>0){timer-=dt;if(timer<=0&&next){const f=next;
     for(const b of hairBits){b.vy+=-30*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt}}
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.vy+=(p.g||0)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.a!==undefined)p.a+=dt*5;if(p.life<=0)parts.splice(i,1)}}
 
-function draw(){if(stage===18)drawSoapEnd();else if(stage===16)drawBad();else if(stage===17)drawChiefDeath();else if(stage===15)drawGranBoom();else if(stage===13)drawPipes();else if(stage===14)drawGranBoss();else if(stage===12)drawFinale();else if(stage===11)drawMiniBg();else if(stage===10)drawSky();else if(stage===19)drawRoom();else if(stage>=8)drawSewer();else if(stage>=6)drawSpace();else drawRoom();
+function draw(){if(stage===18)drawSoapEnd();else if(stage===16)drawBad();else if(stage===17)drawChiefDeath();else if(stage===15)drawGranBoom();else if(stage===13)drawPipes();else if(stage===14)drawGranBoss();else if(stage===12)drawFinale();else if(stage===11)drawMiniBg();else if(stage===10||stage===20||stage===21)drawSky();else if(stage===19)drawRoom();else if(stage>=8)drawSewer();else if(stage>=6)drawSpace();else drawRoom();
   if(stage===1){if(soapy){const hx=W*.16,hy=H*.84;ctx.fillStyle='#8d6e63';ctx.beginPath();ctx.ellipse(hx,hy,52*S,22*S,0,Math.PI,0);ctx.fill();outline(3);ctx.fillStyle='#3e2723';ctx.beginPath();ctx.ellipse(hx,hy-4*S,22*S,8*S,0,0,TAU);ctx.fill();
       ctx.fillStyle='#fff3bf';rr(hx-28*S,hy-70*S,56*S,24*S,6);ctx.fill();outline(2);ctx.strokeStyle='#8b5a2b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(hx,hy-46*S);ctx.lineTo(hx,hy-20*S);ctx.stroke();ctx.fillStyle='#12324f';ctx.font='700 '+Math.round(12*S)+'px Fredoka,sans-serif';ctx.textAlign='center';ctx.fillText('HOME',hx,hy-54*S)}
     drawBottle(bottle);if(worm.shrink>.02)drawWorm(worm);
@@ -560,6 +565,7 @@ function draw(){if(stage===18)drawSoapEnd();else if(stage===16)drawBad();else if
   for(const p of parts){ctx.globalAlpha=Math.min(1,p.life*2);
     if(p.k==='bub'){ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=2;circ(p.x,p.y,p.r);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.35)';ctx.fill()}
     else if(p.k==='conf'){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.fillStyle=p.c;ctx.fillRect(-p.r,-p.r/3,p.r*2,p.r*.66);ctx.restore()}
+    else if(p.k==='fry'){}
     else{ctx.fillStyle=p.c;circ(p.x,p.y,p.r);ctx.fill()}}
   ctx.globalAlpha=1}
 
@@ -592,7 +598,7 @@ function soapPos(s){const r=earth.R+11*S,a=s.a+earth.rot;return[earth.x+Math.cos
 function stage7(){stage=7;busy=true;cut=0;stopSong();playSong('cEarth');setTip('','');
   basters.forEach((b,i)=>{b.sx=(i%2?1.2:-.2)*W;b.sy=rand(.1,.95)*H})}
 
-function updBonus(dt){shake=Math.max(0,shake-dt);if(stage===8)updChase(dt);if(stage===9)updBoss(dt);if(stage===10)updEndless(dt);if(stage===11)updMini(dt);if(stage===12)updFinale(dt);if(stage===13)updPipes(dt);if(stage===14)updGranBoss(dt);if(stage===15)updGranBoom(dt);if(stage===16)updBad(dt);if(stage===18)updSoapEnd(dt);if(stage===17)updChiefDeath(dt);if(stage===19)updWorkshop(dt);
+function updBonus(dt){shake=Math.max(0,shake-dt);if(stage===8)updChase(dt);if(stage===9)updBoss(dt);if(stage===10)updEndless(dt);if(stage===11)updMini(dt);if(stage===12)updFinale(dt);if(stage===13)updPipes(dt);if(stage===14)updGranBoss(dt);if(stage===15)updGranBoom(dt);if(stage===16)updBad(dt);if(stage===18)updSoapEnd(dt);if(stage===17)updChiefDeath(dt);if(stage===19)updWorkshop(dt);if(stage===20)updPotatoes(dt);if(stage===21)updSpud(dt);
   if(stage===5){for(const s of shampoos){if(!s.alive)continue;s.x+=s.vx*dt;if(s.x<30*S){s.x=30*S;s.vx=Math.abs(s.vx)}if(s.x>W-30*S){s.x=W-30*S;s.vx=-Math.abs(s.vx)}}
     for(let i=bombs.length-1;i>=0;i--){const b=bombs[i];b.vy+=1400*S*dt;b.y+=b.vy*dt;if(b.y>=b.ty){bombs.splice(i,1);explode(b.x,b.ty)}}}
   for(let i=booms.length-1;i>=0;i--){booms[i].life-=dt;if(booms[i].life<=0)booms.splice(i,1)}
@@ -615,7 +621,7 @@ function drawBonus(){
     for(const b of bombs)if(soapy){ctx.fillStyle='rgba(230,240,255,.6)';circ(b.x,b.y,14*S);ctx.fill();ctx.strokeStyle='#f783ac';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#fff';circ(b.x-5*S,b.y-5*S,4*S);ctx.fill()}else{ctx.fillStyle='rgba(18,50,79,.2)';ctx.beginPath();ctx.ellipse(b.x,b.ty,22*S*Math.max(.2,Math.min(1,(b.y+30)/(b.ty+30))),6*S,0,0,TAU);ctx.fill();drawBomb(b.x,b.y)}}
   for(const b of booms){const k=1-b.life/.5;ctx.globalAlpha=1-k;ctx.fillStyle='#ffd43b';circ(b.x,b.y,78*S*k);ctx.fill();ctx.strokeStyle='#e8590c';ctx.lineWidth=5;ctx.stroke();ctx.globalAlpha=1}
   if(stage===6){drawEarth(earth.x,earth.y,earth.R,earth.rot,false);for(const s of soaps)if(!s.alive&&soapy){const[x,y,a]=soapPos(s);ctx.save();ctx.translate(x,y);ctx.rotate(a+Math.PI/2);ctx.setLineDash([5,4]);ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=2;rr(-16*S,-10*S,32*S,20*S,7);ctx.stroke();ctx.setLineDash([]);ctx.restore()}else if(s.alive){const[x,y,a]=soapPos(s);drawSoap(x,y,a+Math.PI/2,s.c)}drawMiniHead(me.x,me.y,26*S,me.mouth)}
-  if(stage===7)drawCutscene();if(stage===8)drawChase();if(stage===9){if(soapy)drawKing();else drawBoss()}if(stage===10)drawEndless();if(stage===11)drawMini();if(stage===19)drawWorkshop()}
+  if(stage===7)drawCutscene();if(stage===8)drawChase();if(stage===9){if(soapy)drawKing();else drawBoss()}if(stage===10)drawEndless();if(stage===11)drawMini();if(stage===19)drawWorkshop();if(stage===20)drawPotatoes();if(stage===21)drawSpud()}
 
 function star4(x,y,r){ctx.beginPath();for(let i=0;i<8;i++){const a=i/8*TAU,q=i%2?r*.38:r;ctx.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}ctx.closePath();ctx.fill()}
 function drawShampoo(s){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(Math.sin(t*8+s.p)*.12);ctx.scale(S,S);
@@ -902,8 +908,8 @@ const ACH=[['worm','Worm Delivery','Finish Level 1'],['speedworm','Speedy Worm',
   ['earth','World Builder','Watch the turkey basters become Earth'],['busted','Busted!','Get caught by the Soap Police'],['clean','Clean Getaway','Escape the sewers without getting hit'],['secret','Secret Shortcut','Escape the sewers through a secret passage'],
   ['chief','Chief Dissolver','Beat the Soap Police Chief'],['flawless','Untouchable','Beat the Chief without losing a heart'],['e25','Collector','Score 25 in Endless Mode'],
   ['e100','Hoarder','Score 100 in Endless Mode'],['rotten','Rotten Luck','Touch something rotten'],['butter','Butterfingers','Let something good hit the ground'],
-  ['eggs','Egg-cellent','Tap 10 eggs on the title screen'],['modded','Mod Squad','Turn on 3 modifiers at once'],['stupid','Galaxy Brain','Beat all 10 Extra Stupid levels'],['speedy','Speed Demon','Finish a Speedrun in under 3 minutes'],['madness10','Shuffle Master','Clear 10 rounds of Level Shuffle'],['hardcore','Hardcore','Beat the Soap Police Chief on Hard'],['fashion','Fashionista','Wear a new skin'],['rich','Big Spender','Buy a skin from the shop'],['artist','Picasso','Save your own custom skin'],['globalbald','Global Baldness','Make everybody on Earth go bald'],['charles','CHARLES DROWNED','Find out what happens when you tap 50 eggs on the title screen…'],['opposite','OPPOSITE DAY','so do i walk backwards?'],['soapdone','Squeaky Clean Universe','Finish Soaped Days'],['designer','Game Designer','Finish a game mode you made yourself'],['pipes','Plumber Supreme','Fill every pipe network with drain cleaner'],['granny','Respect Your Elders','Beat the secret Grandma’s Revenge boss fight'],['hardflaw','Unbreakable','Beat the Chief on Hard without getting hit (no easier mods)'],['e250','Endless Legend','Score 250 in Endless Mode'],['speed120','Lightning Fast','Finish a Speedrun in under 2 minutes (not on Easy, no Slow-Mo)'],['shuffle25','Shuffle God','Clear 25 rounds of Level Shuffle'],['complete','Completionist','Earn every other achievement'],['mute','Shhh!','Press the mute button']];
-const HIDDEN_ACH=['charles','opposite'];function achVisible(a){return!HIDDEN_ACH.includes(a[0])||!!save.ach[a[0]]}
+  ['potato','Potato-proof','Survive 1:30 of Flying Potatoes'],['potato0','Not One Spud','Survive Flying Potatoes without getting hit once'],['spudsecret','Drain Cleaner Potato','Find the super-rare Drain Cleaner Potato'],['eggs','Egg-cellent','Tap 10 eggs on the title screen'],['modded','Mod Squad','Turn on 3 modifiers at once'],['stupid','Galaxy Brain','Beat all 10 Extra Stupid levels'],['speedy','Speed Demon','Finish a Speedrun in under 3 minutes'],['madness10','Shuffle Master','Clear 10 rounds of Level Shuffle'],['hardcore','Hardcore','Beat the Soap Police Chief on Hard'],['fashion','Fashionista','Wear a new skin'],['rich','Big Spender','Buy a skin from the shop'],['artist','Picasso','Save your own custom skin'],['globalbald','Global Baldness','Make everybody on Earth go bald'],['charles','CHARLES DROWNED','Find out what happens when you tap 50 eggs on the title screen…'],['opposite','OPPOSITE DAY','so do i walk backwards?'],['soapdone','Squeaky Clean Universe','Finish Soaped Days'],['designer','Game Designer','Finish a game mode you made yourself'],['pipes','Plumber Supreme','Fill every pipe network with drain cleaner'],['granny','Respect Your Elders','Beat the secret Grandma’s Revenge boss fight'],['hardflaw','Unbreakable','Beat the Chief on Hard without getting hit (no easier mods)'],['e250','Endless Legend','Score 250 in Endless Mode'],['speed120','Lightning Fast','Finish a Speedrun in under 2 minutes (not on Easy, no Slow-Mo)'],['shuffle25','Shuffle God','Clear 25 rounds of Level Shuffle'],['complete','Completionist','Earn every other achievement'],['mute','Shhh!','Press the mute button']];
+const HIDDEN_ACH=['charles','opposite','spudsecret'];function achVisible(a){return!HIDDEN_ACH.includes(a[0])||!!save.ach[a[0]]}
 const toastEl=document.getElementById('toast'),toastQ=[];let toastOn=false;
 function award(id){if(save.ach[id])return;save.ach[id]=true;persist();coins(40);if(id==='stupid')setTimeout(()=>medal('stupid'),1200);if(HARD_ACH.includes(id))setTimeout(()=>giveRevive('hard achievement'),2600);const a=ACH.find(x=>x[0]===id);if(a)toastQ.push(a[1]);showToast();refreshTitle();if(id!=='complete'&&ACH.every(x=>x[0]==='complete'||HIDDEN_ACH.includes(x[0])||save.ach[x[0]]))award('complete')}
 function showToast(){if(toastOn||!toastQ.length)return;toastOn=true;toastEl.textContent='🏆 Achievement: '+toastQ.shift();toastEl.classList.add('show');
@@ -926,7 +932,7 @@ function refreshTitle(){document.getElementById('coinTxt').textContent='🪙 '+s
 function openPanel(id){initAudio();startCard.classList.add('hidden');
   if(id==='levels'){const shown=save.mods.stupid?17:7;
     document.getElementById('lvlList').innerHTML=LEVELS.slice(0,shown).map((l,i)=>(i===7?pipesBtn()+'<b>Extra Stupid levels 🤪</b>':'')+(i<save.maxLevel?`<button class="alt lvl" data-l="${i+1}">Level ${i+1}: ${l[0]}</button>`:`<button class="alt lvl" disabled>🔒 Level ${i+1}</button>`)).join('')+(save.mods.stupid?'':pipesBtn())
-      +(save.endless?`<button class="alt lvl" data-l="99">Endless Mode ♾️ · Best ${save.best}</button>`:`<button class="alt lvl" disabled>🔒 Endless Mode</button>`)}
+      +`<button class="alt lvl" data-l="98">🥔 Flying Potatoes</button>`+(save.endless?`<button class="alt lvl" data-l="99">Endless Mode ♾️ · Best ${save.best}</button>`:`<button class="alt lvl" disabled>🔒 Endless Mode</button>`)}
   if(id==='achv')document.getElementById('achList').innerHTML=ACH.filter(achVisible).map(a=>`<div class="ach${save.ach[a[0]]?'':' off'}"><span>${save.ach[a[0]]?'🏆':'🔒'}</span><div><b>${a[1]}</b><br><small>${a[2]}</small></div></div>`).join('');
   if(id==='modes')document.getElementById('modeList').innerHTML='<small>Difficulty: <b>'+save.diff[0].toUpperCase()+save.diff.slice(1)+'</b> (change it on the title screen)</small>'+MODES.map(m=>{const ok=m[3](),ex=m[0]==='speed'&&save.bestTime?' Best: '+fmtTime(save.bestTime):m[0]==='madness'&&save.madBest?' Best: '+save.madBest+' rounds':m[0]==='endless'&&save.best?' Best: '+save.best:'';
     return ok?`<button class="alt lvl mode" data-mode="${m[0]}"><b>${m[1]}</b><br><small>${m[2]}${ex}</small></button>`:m[0]==='granny'?'<button class="alt lvl mode" disabled><b>🔒 ??? Secret mode</b><br><small>Finish the whole story to find out…</small></button>':m[0]==='soaped'?'<button class="alt lvl mode" disabled><b>🔒 ??? Secret mode</b><br><small>Watch the final ending (or replay it from 🎬 View Cutscenes) and tap the TOP RIGHT of the screen while it plays ↗️</small></button>':`<button class="alt lvl mode" disabled><b>🔒 ${m[1]}</b><br><small>Beat the final boss to unlock</small></button>`}).join('')+customModesHTML();
@@ -950,7 +956,7 @@ document.getElementById('modBtn').addEventListener('click',()=>openPanel('mods')
 document.getElementById('setBtn').addEventListener('click',()=>openPanel('sets'));
 document.getElementById('modeBtn').addEventListener('click',()=>openPanel('modes'));
 document.getElementById('skinBtn').addEventListener('click',()=>openPanel('skins'));
-document.getElementById('lvlList').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const n=+b.dataset.l;soapy=false;soapIdx=-1;if(n===99){mode='endless';stage10()}else{mode='story';startLevel(n)}});
+document.getElementById('lvlList').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const n=+b.dataset.l;soapy=false;soapIdx=-1;if(n===99){mode='endless';stage10()}else if(n===98){mode='potato';prepRun();stage20()}else{mode='story';startLevel(n)}});
 for(const b of document.querySelectorAll('.back'))b.addEventListener('click',toTitle);
 document.getElementById('retry').addEventListener('click',()=>retryMode());
 document.getElementById('home2').addEventListener('click',toTitle);
@@ -1149,12 +1155,13 @@ const MODES=[['story','Story Mode 📖','The whole adventure, from the worm to t
   ['speed','Speedrun ⏱️','Levels 1–7 against the clock.',()=>true],
   ['madness','Level Shuffle 🔀','Random levels from the main game, back to back and faster every round. 3 lives. Extra Stupid Mode adds the stupid levels too.',()=>true],
   ['endless','Endless ♾️','Catch falling stuff, dodge the rotten stuff.',()=>save.endless],
+  ['potato','Flying Potatoes 🥔','Dodge winged potatoes for 1 minute 30 seconds! Rumour has it a super-rare Drain Cleaner Potato flies by sometimes…',()=>true],
   ['stupidrun','Extra Stupid Levels 🤪','All 10 stupid levels in a row: toilet flushing, duck rodeo, egg rain, worm to the moon and more!',()=>true],
   ['granny','Grandma’s Revenge 👵','Secret boss fight: ghost Grandma and her cane want revenge! Win to unlock the Grandma skin.',()=>!!save.ach.globalbald],
   ['soaped','Soaped Days 🧼','The whole game BACKWARDS: levels in reverse, and you repair everything with soap!',()=>!!save.ach.opposite],
   ['zen','Zen Endless 🧘','Endless Mode with no hearts to lose. Rotten stuff just costs a point.',()=>save.endless]];
 function startMode(id){mode=id;soapy=false;soapIdx=-1;custom=null;customIdx=-1;lastCfg=null;if(id==='story')startLevel(1);else if(id==='speed'){runTime=0;speedDone=false;startLevel(1)}
-  else if(id==='madness'){prepRun();madRound=0;madLives=3;madLast=-1;madCleared=0;madPrev=save.madBest;nextMadness()}else if(id==='granny'){prepRun();stage14()}else if(id==='stupidrun'){prepRun();stage11(0)}else if(id==='soaped'){soapy=true;soapIdx=-1;soapAdvance()}else stage10()}
+  else if(id==='madness'){prepRun();madRound=0;madLives=3;madLast=-1;madCleared=0;madPrev=save.madBest;nextMadness()}else if(id==='granny'){prepRun();stage14()}else if(id==='potato'){prepRun();stage20()}else if(id==='stupidrun'){prepRun();stage11(0)}else if(id==='soaped'){soapy=true;soapIdx=-1;soapAdvance()}else stage10()}
 function retryMode(){if(mode==='build'&&lastCfg){startCfg(lastCfg);return}if(mode==='madness'&&custom&&lastCfg){startCfg(lastCfg);return}startMode(mode==='story'?'endless':mode)}
 function nextMadness(){let i;
   if(custom){const L=custom.levels;if(custom.order==='in'){if(custom.pos>=L.length){if(custom.loop)custom.pos=0;else{customDone();return}}i=L[custom.pos++]}
@@ -1930,7 +1937,8 @@ const CUTS=[['earth','🌍 The Turkey Basters Become Earth','After you eat every
   ['granboom','💥 Grandma Explodes into Drain Cleaner','After beating the secret Grandma boss',()=>true],
   ['chief','🫧 The Chief Dissolves','After beating the Soap Police Chief',()=>true],
   ['bad','🧼 Bad Ending: Opposite Day','???',()=>true],
-  ['soapend','🫧 The Soaped Days Ending','After finishing Soaped Days',()=>true]];
+  ['soapend','🫧 The Soaped Days Ending','After finishing Soaped Days',()=>true],
+  ['spud','🟢 The Drain Cleaner Potato','A super-rare secret in Flying Potatoes',()=>true]];
 function renderCuts(){document.getElementById('cutList').innerHTML='<small>Every cutscene in the game. Tap one to watch it!</small>'+CUTS.map(c=>c[3]()?`<button class="alt lvl mode" data-cut="${c[0]}"><b>▶ ${c[1]}</b><br><small>${c[0]==='charles'?'A secret from the title screen':c[0]==='granboom'?'From the secret Grandma’s Revenge mode':c[0]==='bad'?'The secret bad ending':c[2]}</small></button>`:`<button class="alt lvl mode" disabled><b>🔒 ${c[0]==='charles'||c[0]==='granboom'||c[0]==='bad'?'??? Secret cutscene':c[1]}</b><br><small>${c[0]==='charles'||c[0]==='granboom'||c[0]==='bad'?'Keep looking…':'Not seen yet: '+c[2]}</small></button>`).join('')}
 function endView(){viewing=false;toTitle();openPanel('cuts')}
 function playCut(id){initAudio();primeSpeech();soapy=false;soapIdx=-1;
@@ -1938,6 +1946,7 @@ function playCut(id){initAudio();primeSpeech();soapy=false;soapIdx=-1;
   prepRun();viewing=true;mode='story';
   if(id==='earth'){if(!basters.length)for(let i=0;i<5;i++)basters.push({x:W/2,y:H/2,vx:0,vy:0,a:0,va:0,sq:0,alive:true});document.body.classList.add('space');stage7()}
   if(id==='finale')stage12();
+  if(id==='spud'){pot=null;stage21()}
   if(id==='granboom')stage15();
   if(id==='bad')stage16();
   if(id==='chief')stage17();
@@ -1980,7 +1989,7 @@ function drawGranBoom(){const E=gx,T=E.t;drawStreet();const gy=H*.62;
   if(!E.done){ctx.font='700 '+Math.round(13*S)+'px Fredoka,sans-serif';ctx.textAlign='right';ctx.fillStyle='rgba(18,50,79,.6)';ctx.fillText('tap to skip',W-12,H-10)}}
 
 /* ---------- revives ---------- */
-let dieT=null;const HARD_ACH=['hardflaw','e250','speed120','shuffle25','complete','flawless','granny','soapdone'];
+let dieT=null;const HARD_ACH=['potato0','hardflaw','e250','speed120','shuffle25','complete','flawless','granny','soapdone'];
 function giveRevive(why){save.revives=Math.min(99,(save.revives||0)+1);persist();refreshTitle();toastQ.push('+1 Revive ❤️‍🩹 ('+why+')');showToast()}
 function restartWhole(){if(mode==='story'){showBanner('Back to the very beginning! 🪱',1800);startLevel(1)}else startMode(mode)}
 const ATTEMPTS=5;let attKey=null,attFails=0;
@@ -2134,12 +2143,12 @@ function renderAdmin(){const a=save.adm,L=document.getElementById('adminList');
   <label class="opt"><input type="checkbox" data-admset="god"${a.god?' checked':''}><span><b>🛡️ God mode</b><br><small>When you die you come back instantly, for free</small></span></label>
   <label class="opt"><input type="checkbox" data-admset="rainbow"${a.rainbow?' checked':''}><span><b>🌈 Rainbow world</b><br><small>Everything slowly cycles through every colour</small></span></label>
   <label class="opt col"><b>⏩ Game speed: <span id="admSpd">${a.speed}×</span></b><input type="range" min="0.5" max="3" step="0.25" data-admset="speed" value="${a.speed}"></label>
-  <b class="admSect">🚀 Warp to any level</b><div class="adm2">${LEVELS.map((l,i)=>`<button class="alt" data-warp="${i+1}">${i+1}. ${esc(l[0])}</button>`).join('')}<button class="alt" data-warp="endless">♾️ Endless</button><button class="alt" data-warp="granny">👵 Grandma fight</button></div>
+  <b class="admSect">🚀 Warp to any level</b><div class="adm2">${LEVELS.map((l,i)=>`<button class="alt" data-warp="${i+1}">${i+1}. ${esc(l[0])}</button>`).join('')}<button class="alt" data-warp="potato">🥔 Flying Potatoes</button><button class="alt" data-warp="endless">♾️ Endless</button><button class="alt" data-warp="granny">👵 Grandma fight</button></div>
   <button class="alt" data-adm="reset" style="margin-top:12px">🧹 Turn all cheats off</button>`}
 document.getElementById('adminBtn').addEventListener('click',()=>{if(!adminOn())return;document.getElementById('medals').classList.add('hidden');renderAdmin();document.getElementById('admin').classList.remove('hidden');tone(400,1600,.35,'square',.06)});
 document.getElementById('adminBack').addEventListener('click',()=>{document.getElementById('admin').classList.add('hidden');document.getElementById('medalBtn').click()});
 document.getElementById('adminList').addEventListener('click',e=>{if(!adminOn())return;const b=e.target.closest('[data-adm],[data-warp]');if(!b)return;
-  const w=b.dataset.warp;if(w){soapy=false;soapIdx=-1;custom=null;if(w==='endless'){mode='endless';prepRun();stage10()}else if(w==='granny')startMode('granny');else{mode='story';startLevel(+w)}return}
+  const w=b.dataset.warp;if(w){soapy=false;soapIdx=-1;custom=null;if(w==='potato'){startMode('potato')}else if(w==='endless'){mode='endless';prepRun();stage10()}else if(w==='granny')startMode('granny');else{mode='story';startLevel(+w)}return}
   const k=b.dataset.adm;
   if(k==='c1'||k==='c10'){save.coins=Math.min(9999999,save.coins+(k==='c1'?1000:10000));toastQ.push('🪙 Coins added!')}
   if(k==='rev'){save.revives=Math.min(99,save.revives+5);toastQ.push('❤️‍🩹 +5 revives')}
@@ -2150,6 +2159,76 @@ document.getElementById('adminList').addEventListener('click',e=>{if(!adminOn())
   persist();refreshTitle();showToast();tone(600,1300,.2,'triangle',.06);renderAdmin()});
 document.getElementById('adminList').addEventListener('input',e=>{const el=e.target.closest('[data-admset]');if(!el||!adminOn())return;const k=el.dataset.admset;
   if(k==='speed'){save.adm.speed=Math.max(.5,Math.min(3,+el.value||1));document.getElementById('admSpd').textContent=save.adm.speed+'×'}else save.adm[k]=el.checked;applyRainbow();persist()});
+
+/* ---------- Flying Potatoes: dodge for 1:30 (stage 20) + secret Drain Cleaner Potato cutscene (stage 21) ---------- */
+let pot=null;const POT_TIME=90;
+function stage20(){stage=20;busy=false;parts=[];stopSong();playSong('game');const D=DF();
+  pot={t:0,px:W/2,py:H*.7,hearts:D.endH,max:D.endH,inv:0,hits:0,list:[],next:1.2,wave:12,dcSpawned:false,spd:D.spd};
+  setTip('🥔 Flying Potatoes','Drag anywhere to move. Dodge the potatoes for 1:30!');showBanner('🥔 FLYING POTATOES! Survive 1:30',1600)}
+function potSpawn(kind){const side=Math.floor(rand(0,4)),m=40*S;let x,y;
+  if(side===0){x=rand(0,W);y=-m}else if(side===1){x=W+m;y=rand(H*.12,H)}else if(side===2){x=rand(0,W);y=H+m}else{x=-m;y=rand(H*.12,H)}
+  const giant=kind==='giant',dc=kind==='dc',r=(giant?44:dc?22:rand(16,24))*S,sp=(giant?95:dc?120:rand(150,230))*S*pot.spd*(1+pot.t/POT_TIME*.6);
+  const a=Math.atan2(pot.py-y+rand(-80,80)*S,pot.px-x+rand(-80,80)*S);
+  pot.list.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r,rot:rand(0,6),vr:rand(-4,4),ph:rand(0,6),giant,dc})}
+function potWave(){const n=8+Math.floor(pot.t/20),cx=W/2,cy=H*.5,a0=rand(0,6);for(let i=0;i<n;i++){const a=a0+i/n*TAU,R=Math.max(W,H)*.75,sp=150*S*pot.spd;
+  pot.list.push({x:cx+Math.cos(a)*R,y:cy+Math.sin(a)*R,vx:-Math.cos(a)*sp,vy:-Math.sin(a)*sp,r:18*S,rot:rand(0,6),vr:rand(-4,4),ph:rand(0,6)})}showBanner('🥔🥔 POTATO STORM! 🥔🥔',1000);siren()}
+function potMove(dx,dy){if(!pot||busy)return;pot.px=Math.max(24*S,Math.min(W-24*S,pot.px+dx));pot.py=Math.max(H*.12,Math.min(H-24*S,pot.py+dy))}
+function updPotatoes(dt){if(!pot)return;pot.inv=Math.max(0,pot.inv-dt);for(const p of pot.list){p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt}
+  pot.list=pot.list.filter(p=>p.x>-120*S&&p.x<W+120*S&&p.y>-120*S&&p.y<H+120*S);if(busy)return;
+  pot.t+=dt;if(pot.t>=POT_TIME){potWin();return}
+  pot.next-=dt;if(pot.next<=0){const k=pot.t/POT_TIME;pot.next=Math.max(.28,1.05-k*.75)/pot.spd;
+    if(!pot.dcSpawned&&pot.t>8&&Math.random()<1/5){pot.dcSpawned=true;potSpawn('dc');tone(1200,1800,.4,'triangle',.05)}
+    else potSpawn(Math.random()<.06+k*.06?'giant':'n');if(k>.5&&Math.random()<.35)potSpawn('n')}
+  pot.wave-=dt;if(pot.wave<=0){pot.wave=rand(14,18);potWave()}
+  for(const p of pot.list){if(dist(p.x,p.y,pot.px,pot.py)<p.r+16*S){
+    if(p.dc){pot.list=pot.list.filter(q=>q!==p);potSecret();return}
+    if(pot.inv<=0){pot.inv=1.3;pot.hits++;pot.hearts--;shake=.4;tone(180,70,.35,'square',.08);for(let j=0;j<10;j++)parts.push({k:'crumb',x:pot.px,y:pot.py,vx:rand(-180,180),vy:rand(-220,-40),g:500,life:.7,r:rand(2,5)*S,c:'#c69c6d'});
+      if(pot.hearts<=0){busy=true;dieWith(()=>{busy=false;pot.hearts=pot.max;pot.inv=2;pot.list=[]},()=>showOver('Mashed! 🥔','You survived '+Math.floor(pot.t)+' seconds of flying potatoes.'));return}}}}}
+function potWin(){busy=true;stopSong();tone(500,1000,.3,'triangle',.07);setTimeout(()=>tone(800,1600,.4,'triangle',.06),160);confetti(W/2,H*.4,100);award('potato');if(pot.hits===0)award('potato0');coins(20);
+  showBanner('YOU SURVIVED THE POTATOES! 🥔🏆',2000);later(2.3,()=>showOver('Potato-proof! 🥔','You dodged flying potatoes for 1:30'+(pot.hits?' (hit '+pot.hits+' time'+(pot.hits===1?'':'s')+')':' without a single hit!')+'.'))}
+function drawPotato(x,y,r,rot,ph,dc){const fl=Math.sin(t*22+ph);ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(rot)*.5);
+  // wings
+  for(const sd of[-1,1]){ctx.save();ctx.translate(sd*r*.7,-r*.35);ctx.rotate(sd*(-.5+fl*.5));ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(sd*r*.45,-r*.2,r*.55,r*.25,sd*-.4,0,TAU);ctx.fill();outline(1.5);ctx.restore()}
+  if(dc){ctx.shadowColor='#69db7c';ctx.shadowBlur=18*S+Math.sin(t*8)*6*S}
+  ctx.fillStyle=dc?'#40c057':'#c69c6d';ctx.beginPath();ctx.ellipse(0,0,r,r*.78,0,0,TAU);ctx.fill();ctx.shadowBlur=0;outline(2);
+  ctx.fillStyle=dc?'#2b8a3e':'#9c7149';for(const[a,b,c]of[[-.45,-.3,.09],[.35,.25,.07],[.1,-.45,.06],[-.2,.4,.06]]){circ(a*r,b*r,c*r);ctx.fill()}
+  if(dc){ctx.fillStyle='#fff';rr(-r*.55,r*.12,r*1.1,r*.34,3);ctx.fill();outline(1);ctx.fillStyle='#2b8a3e';ctx.font='700 '+Math.round(r*.22)+'px Fredoka,sans-serif';ctx.textAlign='center';ctx.fillText('DRAIN',0,r*.36)}
+  ctx.fillStyle='#fff';circ(-r*.3,-r*.18,r*.2);ctx.fill();circ(r*.3,-r*.18,r*.2);ctx.fill();ctx.fillStyle='#12324f';circ(-r*.27,-r*.14,r*.1);ctx.fill();circ(r*.33,-r*.14,r*.1);ctx.fill();
+  ctx.strokeStyle='#12324f';ctx.lineWidth=2;ctx.beginPath();if(dc)ctx.arc(0,r*.02,r*.22,.2,Math.PI-.2);else ctx.arc(0,r*.25,r*.18,Math.PI+.3,-.3);ctx.stroke();ctx.restore()}
+function drawPotatoes(){if(!pot)return;
+  for(let i=0;i<5;i++){const cx=((i*173+t*20)%(W+200))-100,cy=H*(.18+i%3*.12);ctx.fillStyle='rgba(255,255,255,.8)';circ(cx,cy,30*S);circ(cx+30*S,cy+6*S,24*S);circ(cx-28*S,cy+8*S,22*S);ctx.fill()}
+  for(const p of pot.list)drawPotato(p.x,p.y,p.r,p.rot,p.ph,p.dc);
+  ctx.globalAlpha=pot.inv>0&&Math.sin(t*30)>0?.35:1;drawMiniHead(pot.px,pot.py,22*S,0);ctx.globalAlpha=1;
+  const left=Math.max(0,POT_TIME-pot.t),mm=Math.floor(left/60),ss=Math.floor(left%60);ctx.font='700 '+Math.round(26*S)+'px Fredoka,sans-serif';ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#fff';ctx.fillStyle=left<10?'#e03131':'#12324f';
+  const tt='⏱ '+mm+':'+String(ss).padStart(2,'0');ctx.strokeText(tt,W/2,H-22*S);ctx.fillText(tt,W/2,H-22*S);
+  ctx.textAlign='left';ctx.font='700 '+Math.round(20*S)+'px Fredoka,sans-serif';ctx.fillStyle='#e03131';const hs='♥'.repeat(Math.max(0,pot.hearts))+'♡'.repeat(Math.max(0,pot.max-pot.hearts));ctx.strokeText(hs,14,H-22*S);ctx.fillText(hs,14,H-22*S)}
+/* secret cutscene: the Drain Cleaner Potato */
+let spud=null;
+function potSecret(){busy=true;award('spudsecret');stage21()}
+function stage21(){stage=21;busy=true;parts=[];stopSong();playSong('cSpud');spud={t:0,said:{}};if(!pot)pot={t:0,px:W/2,py:H*.7,list:[],hearts:3,max:3,inv:0,hits:0};
+  for(let i=0;i<14;i++)pot.list.push({x:rand(0,W),y:rand(H*.15,H*.8),vx:0,vy:0,r:rand(14,22)*S,rot:rand(0,6),vr:rand(-3,3),ph:rand(0,6)});setTip('','')}
+function spudSay(k,at,w,txt){if(spud.t>=at&&!spud.said[k]){spud.said[k]=1;speakLine(w,txt);return true}return false}
+function updSpud(dt){if(!spud)return;spud.t+=dt;const T=spud.t;
+  spudSay('a',.6,'n','WHOA! A DRAIN CLEANER POTATO!');
+  spudSay('b',3.2,'k','I AM THE DRAIN CLEANER POTATO! BOW BEFORE MY GREEN GLORY!');
+  if(spudSay('c',6.8,'n','Uh oh… it’s absorbing all the other potatoes!'))tone(200,900,1.2,'sawtooth',.05);
+  if(T>6.8&&T<9.5)for(const p of pot.list){p.x+=(W/2-p.x)*dt*2.2;p.y+=(H*.42-p.y)*dt*2.2;p.r*=1-dt*.6}
+  if(spudSay('d',9.5,'k','MAXIMUM… DRAINAGE!!!')){shake=1;tone(80,25,1.5,'sawtooth',.14);confetti(W/2,H*.42,40);pot.list=[]}
+  if(T>9.5&&T<14&&Math.random()<.7)parts.push({k:'fry',x:rand(0,W),y:-20,vx:rand(-30,30),vy:rand(200,420),g:200,life:4,r:rand(5,8)*S,rot:rand(0,6)});
+  spudSay('e',10.8,'n','IT’S RAINING DRAIN CLEANER FRIES!');
+  spudSay('f',13.4,'n','Best. Potato. EVER.');
+  if(T>16.5){spud=null;if(viewing){endView();return}potWinSecret()}}
+function potWinSecret(){stage=20;busy=true;stopSong();coins(30);confetti(W/2,H*.4,120);showBanner('SECRET WIN! 🟢🥔',2000);later(2.2,()=>showOver('Drain Cleaner Potato! 🟢🥔','You found the super-rare Drain Cleaner Potato and won instantly!'))}
+function drawSpud(){if(!spud)return;const T=spud.t,k=Math.min(1,T/1.2),big=T<9.5?(1+Math.min(1,Math.max(0,T-6.8)/2.7)*.8):Math.max(0,1-(T-9.5)*2);
+  for(const p of pot.list)drawPotato(p.x,p.y,p.r,p.rot,p.ph,false);
+  if(big>0){ctx.save();ctx.translate(W/2,H*.42);ctx.scale(1+Math.sin(t*10)*.04,1-Math.sin(t*10)*.04);drawPotato(0,0,70*S*k*big,0,0,true);ctx.restore()}
+  if(T>9.5&&T<10.5){ctx.globalAlpha=1-(T-9.5);ctx.fillStyle='#b2f2bb';ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
+  for(const p of parts)if(p.k==='fry'){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot+t*2);ctx.fillStyle='#ffd43b';rr(-p.r*.6,-p.r*2.2,p.r*1.2,p.r*4.4,3);ctx.fill();outline(1.5);ctx.fillStyle='#69db7c';rr(-p.r*.6,-p.r*2.2,p.r*1.2,p.r*1,3);ctx.fill();ctx.restore()}
+  const lines=[[.6,3.2,'Worm','WHOA! A DRAIN CLEANER POTATO!'],[3.2,6.8,'Drain Cleaner Potato','I AM THE DRAIN CLEANER POTATO! BOW BEFORE MY GREEN GLORY!'],[6.8,9.5,'Worm','Uh oh… it’s absorbing all the other potatoes!'],[9.5,10.8,'Drain Cleaner Potato','MAXIMUM… DRAINAGE!!!'],[10.8,13.4,'Worm','IT’S RAINING DRAIN CLEANER FRIES!'],[13.4,16.5,'Worm','Best. Potato. EVER.']];
+  const L=lines.find(l=>T>=l[0]&&T<l[1]);if(L){ctx.font='700 '+Math.round(17*S)+'px Fredoka,sans-serif';const words=L[3].split(' '),maxW=W*.8,rows=[];let cur='';for(const w2 of words){const tr=cur?cur+' '+w2:w2;if(ctx.measureText(tr).width>maxW&&cur){rows.push(cur);cur=w2}else cur=tr}rows.push(cur);
+    const bh=(rows.length*22+30)*S,by=H*.72;ctx.fillStyle='#fff';rr(W*.06,by,W*.88,bh,16);ctx.fill();outline(3);ctx.fillStyle=L[2]==='Worm'?'#d6336c':'#2b8a3e';ctx.textAlign='left';ctx.font='700 '+Math.round(13*S)+'px Fredoka,sans-serif';ctx.fillText(L[2],W*.1,by+18*S);
+    ctx.fillStyle='#12324f';ctx.font='700 '+Math.round(17*S)+'px Fredoka,sans-serif';ctx.textAlign='center';rows.forEach((r2,i)=>ctx.fillText(r2,W/2,by+(40+i*22)*S))}
+  if(L&&L[2]==='Worm')drawMiniWorm(W*.18,H*.7)}
 
 /* ---------- Workshop level engine (stage 19): plays a level built in the Mode Creator ---------- */
 let ws=null;
@@ -2243,10 +2322,10 @@ function drawWorkshop(){if(!ws)return;if(wsNeedsDrain())wsDrawDrain(W/2,H*.9,S);
   if(ws.say){ctx.font='700 '+Math.round(20*S)+'px Fredoka,sans-serif';ctx.textAlign='center';const w2=Math.min(W*.9,ctx.measureText(ws.say.txt).width+30*S),bx=W/2-w2/2,by=H*.2;ctx.fillStyle='#fff';rr(bx,by,w2,40*S,14);ctx.fill();outline(3);ctx.fillStyle='#12324f';ctx.fillText(ws.say.txt,W/2,by+27*S)}}
 
 /* ---------- in-game admin panel ---------- */
-const CUT_STAGES=[4,7,12,15,16,17,18],PLAY_STAGES=[1,2,3,5,6,8,9,10,11,13,14,19];
+const CUT_STAGES=[4,7,12,15,16,17,18,21],PLAY_STAGES=[1,2,3,5,6,8,9,10,11,13,14,19,20];
 let admShown=null;
 function admBtnSync(){const on=stage>0&&!admPause&&!viewing&&adminOn()&&(PLAY_STAGES.includes(stage)||CUT_STAGES.includes(stage))&&document.getElementById('revive').classList.contains('hidden');if(on!==admShown){admShown=on;document.getElementById('admGameBtn').classList.toggle('hidden',!on)}}
-function admRestartFn(){return{1:stage1,2:()=>{ensureBottle();stage2()},3:()=>{ensureBottle();basters=[];stage3()},5:stage5,6:stage6,8:stage8,9:stage9,10:stage10,11:()=>stage11(mini.i),13:stage13,14:stage14,19:()=>startBuild(lastCfg)}[stage]}
+function admRestartFn(){return{1:stage1,2:()=>{ensureBottle();stage2()},3:()=>{ensureBottle();basters=[];stage3()},5:stage5,6:stage6,8:stage8,9:stage9,10:stage10,11:()=>stage11(mini.i),13:stage13,14:stage14,19:()=>startBuild(lastCfg),20:()=>{prepRun();stage20()}}[stage]}
 function admSkipFn(){const bossNext=()=>{if(soapy)soapAdvance();else if(mode==='madness')madWin();else if(mode==='speed'){speedDone=true;finishSpeedrun()}else stage17()};
   return{1:nx(stage2),2:nx(stage3),3:soapy?nx(stage4):stage4,5:nx(stage6),6:nx(stage7),8:nx(stage9),9:bossNext,13:nx(stage12),14:stage15,
     4:()=>{if(mode==='madness')madWin();else stage5()},7:()=>{if(viewing)endView();else stage8()}}[stage]}
@@ -2256,7 +2335,7 @@ function renderAdminGame(){const a=save.adm,cut=CUT_STAGES.includes(stage),L=doc
   if(cut)h+=`<button data-ag="skip">⏭️ Skip this cutscene</button>`;
   else{if(stage===10)h+='<p class="earn">Endless has no end to skip to, but you can refill your hearts!</p>';else h+=`<button data-ag="skip">⏭️ Skip level (win it now)</button>`;
     if(stage===13)h+=`<button class="alt" data-ag="solve">✅ Solve this pipe network</button><label class="opt"><input type="checkbox" data-agset="infHints"${a.infHints?' checked':''}><span><b>💡 Infinite hints</b><br><small>Hints never run out</small></span></label>`;
-    if([8,9,10,14,19].includes(stage)||mode==='madness')h+=`<button class="alt" data-ag="heal">❤️ Refill hearts / lives</button>`;
+    if([8,9,10,14,19,20].includes(stage)||mode==='madness')h+=`<button class="alt" data-ag="heal">❤️ Refill hearts / lives</button>`;
     if([9,14].includes(stage))h+=`<button class="alt" data-ag="weak">💥 Boss down to 1 hit</button>`;
     if(stage===8)h+=`<button class="alt" data-ag="near">🏁 Jump to the end of the chase</button>`;
     h+=`<button class="alt" data-ag="restart">🔁 Restart this level</button>`}
@@ -2273,9 +2352,9 @@ document.getElementById('admGameList').addEventListener('click',e=>{const b=e.ta
   if(k==='c1'||k==='rev'){if(k==='c1')save.coins=Math.min(9999999,save.coins+1000);else save.revives=Math.min(99,save.revives+5);persist();refreshTitle();toastQ.push(k==='c1'?'🪙 +1,000 coins':'❤️‍🩹 +5 revives');showToast();tone(600,1300,.2,'triangle',.06);return}
   if(k==='quit'){admClose();toTitle();return}
   admClose();tone(500,1400,.25,'triangle',.07);
-  if(k==='skip'){if(CUT_END[stage]){CUT_END[stage]();return}if(stage===11){busy=false;miniWin();return}if(stage===19){busy=false;wsWin();return}const f=admSkipFn();if(!f)return;busy=true;parts=[];showBanner('⏭️ SKIPPED! (admin powers)',1000);later(.7,f);return}
+  if(k==='skip'){if(CUT_END[stage]){CUT_END[stage]();return}if(stage===11){busy=false;miniWin();return}if(stage===19){busy=false;wsWin();return}if(stage===20){busy=false;potWin();return}if(stage===21&&spud){spud.t=16.6;return}const f=admSkipFn();if(!f)return;busy=true;parts=[];showBanner('⏭️ SKIPPED! (admin powers)',1000);later(.7,f);return}
   if(k==='restart'){const f=admRestartFn();if(f){later(0,null);f();showBanner('🔁 Restarted!',900)}return}
-  if(k==='heal'){if(stage===9||stage===14){hearts=bossHearts();inv=1.5}if(stage===10&&endless)endless.hearts=maxHearts();if(stage===19&&ws&&!ws.inf)ws.hearts=Math.max(ws.hearts,ws.c.lives||3);if(stage===8&&chase)chase.caught=0;if(mode==='madness')madLives=3;showBanner('❤️ Fully healed!',900);return}
+  if(k==='heal'){if(stage===9||stage===14){hearts=bossHearts();inv=1.5}if(stage===10&&endless)endless.hearts=maxHearts();if(stage===20&&pot)pot.hearts=pot.max;if(stage===19&&ws&&!ws.inf)ws.hearts=Math.max(ws.hearts,ws.c.lives||3);if(stage===8&&chase)chase.caught=0;if(mode==='madness')madLives=3;showBanner('❤️ Fully healed!',900);return}
   if(k==='weak'){if(stage===9&&boss&&boss.hp>1)boss.hp=1;if(stage===14&&gb&&gb.hp>1)gb.hp=1;showBanner('💥 One more hit!',900);return}
   if(k==='near'){if(chase)chase.t=Math.max(chase.t,chase.goal-1.5);showBanner('🏁 Almost out!',900);return}
   if(k==='solve'){if(stage!==13||pp.flow||busy)return;for(const[x,y]of pp.path){const tl=pp.tiles[y][x];let r=0;while(rotMask(tl.base,r)!==tl.need&&r<4)r++;tl.r=r%4;tl.anim=1;tl.hint=1}showBanner('✅ Solved! Opening the valve…',1000);setTimeout(()=>{if(stage===13&&!pp.flow)openValve()},700);return}});
