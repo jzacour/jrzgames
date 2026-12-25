@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="The Fifth Bell: a turn-based role-playing game with five regions and five dungeons.">
+<meta name="theme-color" content="#10252a">
+<title>The Fifth Bell</title>
+<meta name="claude:search" content="A turn-based fantasy role-playing game in the style of classic console RPGs. Lead a party of four through five regions and five puzzle dungeons, fight tactical battles with telegraphed enemy moves, take quests, and craft gear. Illustrated in flat bronze, teal and green, and playable by touch or keyboard.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="The Fifth Bell">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23d9974f' d='M12 2a2 2 0 0 1 2 2c3 1 4 4 4 7 0 4 1 5 3 7H3c2-2 3-3 3-7 0-3 1-6 4-7a2 2 0 0 1 2-2zM9 20h6a3 3 0 0 1-6 0z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" data-mode="boot">
+  <!-- world.js mounts its canvas here -->
+  <main id="stage" aria-label="World"></main>
+  <!-- Always-on party and location readout while exploring -->
+  <div id="hud" hidden></div>
+  <!-- combat.js draws battles here -->
+  <section id="combat" aria-label="Battle" hidden></section>
+  <!-- Title screen and save slots -->
+  <section id="title" aria-label="Title" hidden></section>
+  <!-- Menus, shops, dialogue -->
+  <div id="modals"></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <div id="boot"><p id="boot-msg">Loading…</p></div>
+</div>
+
+<noscript><p class="boot-note">The Fifth Bell needs JavaScript turned on.</p></noscript>
+
+<!-- Browsers refuse to load ES modules from file:// pages, so say so instead of showing a blank page. -->
+<script>
+if (location.protocol === 'file:') {
+  document.getElementById('boot').innerHTML =
+    '<div class="boot-note"><h1>One more step</h1>' +
+    '<p>Browsers will not load this game straight from a folder. Open a terminal in the folder and run:</p>' +
+    '<pre>python -m http.server 8000</pre>' +
+    '<p>Then open <b>http://localhost:8000</b>. On an iPad, open the game from a web host instead.</p></div>';
+}
+</script>
+<script type="module" src="src/engine.js"></script>
+<script src="/jrzhome.js" data-pos="left"></script>
+</body>
+</html>

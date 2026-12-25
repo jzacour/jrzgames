@@ -173,6 +173,21 @@
    "file": "games/thrones-of-aldermoor.html",
    "slug": "122acd3b-ae4d-48be-8d51-fdbea973816f",
    "pos": "left"
+  },
+  "ironwood-tides": {
+   "file": "games/ironwood-tides.html",
+   "slug": "89ab69a3-8c24-46f5-a0a5-8b30a7db5cfe"
+  },
+  "meridian": {
+   "file": "games/meridian.html",
+   "slug": "8c48fcbf-a645-4d9e-9cf1-ca3fd71ee156",
+   "pos": "mid-left"
+  },
+  "fifth-bell": {
+   "file": "games/fifth-bell/",
+   "slug": "129cc3f3-ce1f-4608-805b-f4d7204a7004",
+   "folder": true,
+   "pos": "left"
   }
  }
 }
