@@ -168,6 +168,11 @@
   "star-dominion": {
    "file": "games/star-dominion.html",
    "slug": "951069b9-0bd3-4800-834f-65eeaacb0e65"
+  },
+  "thrones-of-aldermoor": {
+   "file": "games/thrones-of-aldermoor.html",
+   "slug": "122acd3b-ae4d-48be-8d51-fdbea973816f",
+   "pos": "left"
   }
  }
 }
