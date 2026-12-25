@@ -1776,7 +1776,7 @@ document.getElementById('cDel').addEventListener('click',e=>{if(cEdit<0)return;i
 document.getElementById('cBack').addEventListener('click',()=>openPanel('modes'));
 
 /* ---------- FINAL LEVEL: Fill the Pipes ---------- */
-const PIPE_SIZES=[[5,4],[5,5],[6,5],[6,6],[7,6],[7,7],[8,7]],PIPE_TILE_T=.3,DIRS=[[0,-1],[1,0],[0,1],[-1,0]];let pp=null;
+const PIPE_SIZES=[[3,3],[4,3],[4,4],[5,4],[5,5],[6,5],[6,6]],PIPE_TILE_T=.3,DIRS=[[0,-1],[1,0],[0,1],[-1,0]];let pp=null;
 LEVELS.push(['Fill the Pipes',()=>stage13()]);
 function pipeCount(){return soapy?3:({easy:3,normal:5,hard:7}[save.diff]||5)}
 function LIQ(){return soapy?'#f06595':'#40c057'}
@@ -1804,7 +1804,7 @@ function pipesSolvable(P){const used=new Set(),save2=P.tiles.map(row=>row.map(tl
 function stage13(){levelStart(18);stage=13;busy=false;parts=[];document.body.classList.add('space');stopSong();playSong('bonus',-12);pp={i:0,total:0,hints:3,scene:null};newPuzzle()}
 function newPuzzle(){let P;for(let k=0;k<30;k++){P=buildPuzzle(pp.i);if(pipesSolvable(P))break}Object.assign(pp,P,{flow:null,filled:[],countdown:0,pop:null});layoutPipes();pipesTip()}
 function pipesTip(){setTip('Final Level · Fill the Pipes','Network '+(pp.i+1)+' of '+pipeCount()+(soapy?': turn the pipes, then fill them with SOAP to clean them!':': tap pipes to turn them, then open the valve.')+' Hints left: '+(adminOn()&&save.adm.infHints?'∞':pp.hints))}
-function layoutPipes(){const cs=Math.min(W*.7/pp.cols,H*.5/pp.rows,74*S);pp.cs=cs;pp.ox=(W-cs*pp.cols)/2;pp.oy=Math.max(tipEl.getBoundingClientRect().bottom+50*S,H*.24)}
+function layoutPipes(){const cs=Math.min(W*.7/pp.cols,H*.5/pp.rows,92*S);pp.cs=cs;pp.ox=(W-cs*pp.cols)/2;pp.oy=Math.max(tipEl.getBoundingClientRect().bottom+50*S,H*.24)}
 function resetFlow(){pp.flow=null;pp.filled=[];pp.countdown=12;for(const row of pp.tiles)for(const tl of row)tl.lock=false;pipesTip()}
 function exitDir(tl,inD){const m=rotMask(tl.base,tl.r);if(!(m&(1<<inD)))return -1;if(tl.base===15)return(inD+2)%4;const rest=m&~(1<<inD);return[0,1,2,3].find(d=>rest&(1<<d))}
 function openValve(){if(pp.flow||busy)return;const tl=pp.tiles[pp.sr][0],o=exitDir(tl,3);tone(200,80,.5,'sawtooth',.06);if(o<0){leak(-1,pp.sr,1);return}tl.lock=true;pp.flow={x:0,y:pp.sr,inD:3,outD:o,p:0}}

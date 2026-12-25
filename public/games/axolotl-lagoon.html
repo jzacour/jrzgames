@@ -283,7 +283,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 
   <div id="lotti"><div></div></div><div id="fade"></div>
   <div id="toast"></div>
   <div id="inspect"><button class="x" id="ix" aria-label="Close">✕</button><div class="big" id="ibig"></div><div><h3 id="iname"></h3><p id="idesc"></p></div></div>
-  <button id="devBtn" title="Prototype navigation map">⚑ Dev Map</button>
   <div id="dev" class="hidden"></div>
   <div id="hud">
    <button id="diaryBtn" title="Scrapbook of clues"><svg width="40" height="38" viewBox="0 0 40 38"><rect x="5" y="3" width="30" height="32" rx="5" fill="#fff" stroke="#26305e" stroke-width="2.5"/><rect x="5" y="3" width="7" height="32" rx="3" fill="#ffd84a" stroke="#26305e" stroke-width="2.5"/><path d="M23 27 l-3 -2 q-7 -3 -5 -9 q1 -4 4 -4 q2 -3 4 -2 q2 -1 4 2 q3 0 4 4 q2 6 -5 9Z" fill="#ff8a7a"/></svg>Scrapbook<span class="badge" id="badge">0</span></button>
@@ -1411,7 +1410,7 @@ function renderDev(){const d=$('#dev');if(d.classList.contains('hidden'))return;
   q('#dall').onclick=()=>setBits(new Set(BITS.map(b=>b.k).filter(k=>!k.startsWith('used:starToy'))),S.room);
   q('#dnone').onclick=()=>setBits(new Set(),'cove')}
 }
-$('#devBtn').onclick=()=>{$('#dev').classList.toggle('hidden');renderDev()};
+/* Dev Map button removed for players; the hidden #dev panel can no longer be opened */
 /* ================= BOOT ================= */
 function fit(){const s=Math.min(innerWidth/960,innerHeight/640);SC=s;$('#game').style.transform=`scale(${s})`}
 addEventListener('resize',fit);fit();

@@ -78,6 +78,12 @@ aside .prog{font-size:14px;color:var(--soft);margin:0 0 12px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="gShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".2" stop-color="#fff" stop-opacity=".14"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+<linearGradient id="gLen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".2"/><stop offset=".18" stop-color="#000" stop-opacity="0"/><stop offset=".85" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".18"/></linearGradient>
+<linearGradient id="gGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fb4d6"/><stop offset=".45" stop-color="#2a3a50"/><stop offset="1" stop-color="#151c27"/></linearGradient>
+<radialGradient id="gLamp"><stop offset="0" stop-color="#fffef2"/><stop offset="1" stop-color="#ffd45e"/></radialGradient>
+</defs></svg>
 <header>
   <h1>Gridlock Garage</h1>
   <p>Slide the cars to clear a path and drive the red car out the exit.</p>
@@ -121,15 +127,15 @@ aside .prog{font-size:14px;color:var(--soft);margin:0 0 12px}
 </main>
 <script>
 {
-const LEVELS = [{"b":"BBC...DECFFGDECAAGHH.IJ.KLMIJ.KLM.NN","p":2},{"b":"B.CCDDBEEFFFB..AAGHH.IIGJKL.MMJKL.NN","p":3},{"b":"..B.CCDDB.EEFAA..GFHHIIGJKK.LMJNN.LM","p":4},{"b":"BCCCDDBEEFFG.HIAAG.HIJJJKKLM.N..LM.N","p":5},{"b":"BBCDDD.EC.FF.EAA.G.HHIIG.JJKLLMM.KNN","p":6},{"b":"BBC.DEF.CGDEFAAGHIJKKKHIJ..LLIJ.MMNN","p":7},{"b":"BCCDDDBEEEFFBGAAHI.GJJHI.KLM.N.KLM.N","p":8},{"b":"B.CC.DBEE..DAAF..GHIFJJGHIKKLLMMMNN.","p":9},{"b":"BCDD..BCE.FFAAE.GHIII.GHJKK.LLJ.MMNN","p":10},{"b":"B..CDEB.FCDEAAFGHIJJ.GHIKLLLHIKMM.NN","p":11},{"b":"BCD.EEBCDFFGAAD..GHIJJKKHILL.MNNN..M","p":12},{"b":".BBCCC.DEEFF.DGAAHIIGJ.H.KKJLL.MMNN.","p":13},{"b":"BCC..DBEEEFDAA..FG.H.IIGJH.KLLJMMKNN","p":14},{"b":".B..CC.BDDDEAAF..EG.FHIJGKKHIJLLMMNN","p":15},{"b":"BBCCCDEEFFGD.AAHGI.JJH.I..KLLLMMKNNN","p":16},{"b":".BBCCD..EEFDAAG.F.H.GIIIHJJKLLMM.KNN","p":17},{"b":"BCCD.EBFFD.EAAG.HIJJGKHI..LKH...L...","p":18},{"b":"BBC.DDEEC.FFGHAAIJGH..IJ.HKKKL.MMNNL","p":19},{"b":"BBBCDD.EECFFGAAC.HGIJJKH.IL.KMNNL..M","p":20},{"b":"B.C.DDB.CEEFAAGH.FIIGHJK.LMMJK.LNNNK","p":22},{"b":"BBBCDE.FFCDEAAG...HIGJJKHIL..KHIL.MM","p":23},{"b":"BCCD..BE.DFF.EAAGHIIJ.GH..J.GK..LLLK","p":24},{"b":"BBCCCDEEE..DAAF..GHHFI.GJKKILGJMM.L.","p":26},{"b":"BBBCC...D...AAD...EFFGG.EHHIJ.KKKIJ.","p":27},{"b":"BBBCC...DEEFAAD.GFHHIIG.J...KKJ..LLL","p":28},{"b":"BCCC..B.DEFFAADE...G.EHH.GIIJKLLL.JK","p":29},{"b":"BBBCCD..EFFDAAEG.....GHHI.JJKLIMMMKL","p":30},{"b":"BBBCC...DEE.AAD...F.GGHHFIIJK.LLLJK.","p":33},{"b":"BBBCC...DEFFAADE.GHIIJJGHKK.L.MMM.L.","p":35},{"b":"BBBCCD..E..DAAE...FGGHHIFJJKLIMMMKL.","p":36}];
-const TIERS=[["Beginner",0],["Intermediate",8],["Advanced",16],["Expert",23]];
-const COLORS={B:"#2f7de1",C:"#28a86b",D:"#f08a1c",E:"#8e5bd6",F:"#18a5b8",G:"#d94e9b",H:"#7a8b2e",I:"#c9a227",J:"#4b5bd1",K:"#a0522d",L:"#5aa9e6",M:"#3e8e41",N:"#b84f4f",O:"#6d6f78",P:"#c47ad8",Q:"#2bb5a0"};
+const LEVELS = [{"b":"...........BAAC..B..C..B.........DDD","p":4},{"b":"...........B..AA.B...C.B...CDD......","p":5},{"b":"..........B..AA.B...C.B...C.....C.DD","p":6},{"b":"..........B...AABC...D.C...D.C...DEE","p":7},{"b":".......B.....BAA.C...D.C...D.C...DEE","p":7},{"b":"............AAB.....B..C..B..C.DDD.C","p":8},{"b":"..........BC..AABC...D.C..ED....EDFF","p":8},{"b":"...........B..AACB..DECB..DE....DEFF","p":9},{"b":"...........B..AACBDDD.CB..EFFF..E.GG","p":10},{"b":"....BB..C.DDAAC.....C.EFGGG.EFHHH...","p":10},{"b":"..BB...CCCD.AAE.D...E.....FGHH..FG..","p":11},{"b":"....B....CB.AA.CBDE..F.DE..FGGEHHII.","p":11},{"b":"..B.....B...AABCD....CD..EFFD..E....","p":12},{"b":"....BCDDEEBC..FAAC..FG....FGHH......","p":12},{"b":"....B...C.B.AAC.B.D.EFFFD.EG.....GHH","p":13},{"b":".BBB.C..D..CAAD..E.FFF.E.G...E.GHHII","p":13},{"b":"....BC.DDDBCE.AABCE..FGGH..FIIHJJKK.","p":14},{"b":".........B.CAA.B.C.DDBE..F..E..FGGE.","p":15},{"b":".BCCDE.B.FDE.AAFGH...IGH...I.....I..","p":15},{"b":"BBB..CDDE..CAAE..C..F...G.FHIIG..H..","p":16},{"b":"BBCCD...E.DF..EAAFGGGH.F.IIHJJ...KK.","p":17},{"b":"BBB.C..DD.C..EFAAG.EFHIG.JJHIG...HKK","p":17},{"b":"...B.....BC.AADECFGGDE.F.HIIJK.H..JK","p":18},{"b":"BCC...B.DEFFAADEGHIIJKGH..JKGL.....L","p":18},{"b":"..B.....BCDDAABCEFGHIIEFGHJJJK.LLL.K","p":19},{"b":"..B.CCDDB.EEFGAAHIFG..HI.GJJJKLL.MMK","p":19},{"b":"BBBCDD.EECFFGAACHIGJKKHI.JL..MNNL..M","p":20},{"b":"B..CDDBE.C..FEGAAHFEG..H.III.J.KKLLJ","p":22},{"b":"BBBCDE.FFCDEAAG...HIGJJKHIL..KHIL.MM","p":23},{"b":"BCCD..BE.DFF.EAAGHIIJ.GH..J.GK..LLLK","p":24},{"b":"BBCCCDEEEF.DAAGF.HIIG..HJKK.LHJMM.L.","p":26},{"b":"BBBCC...D...AAD...EFFGG.EHHIJ.KKKIJ.","p":27},{"b":"BBBCC...DEE.AAD.FGHHIIFGJ...KKJ.LLL.","p":28},{"b":"BBBCC...D...AAD...EFFGGHEIIJKHLLLJK.","p":29},{"b":"BBBCC....DEEAAFD.GH.FIIGH.JJKLMMM.KL","p":30},{"b":"BBBCC...D.EEAAD...F.GGHHFIIJK.LLLJK.","p":33},{"b":"BBBCC...D.EEAAD...FGGHH.FIIJK.LLLJK.","p":33},{"b":".BBBCC..D...AAD..EFGGHHEFIIJKELLLJK.","p":35},{"b":".BBBCC..D..EAAD..EFGGHHEFIIJK.LLLJK.","p":35},{"b":"BBBCCD..E..DAAE...FGGHHIFJJKLIMMMKL.","p":36}];
+const TIERS=[["Beginner",0],["Intermediate",10],["Advanced",20],["Expert",30]];
+const COLORS={B:"#2f6fe4",C:"#1fa36b",D:"#f2a516",E:"#7b4fd1",F:"#14a3b8",G:"#e05597",H:"#f07b1e",I:"#3d4f6b",J:"#5a8de8",K:"#7fbf3a",L:"#c9ced6",M:"#126e82",N:"#a855c9",O:"#ffd12e",P:"#2e9e8f",Q:"#d9534f"};
 const $=id=>document.getElementById(id);
 const boardEl=$("board");
 let cur=0,cars=[],start="",moves=0,hist=[],won=false,sel=null;
 let save={done:{}};
-try{const s=JSON.parse(localStorage.getItem("gridlock")||"null");if(s&&s.done)save=s}catch(e){}
-const persist=()=>{try{localStorage.setItem("gridlock",JSON.stringify(save))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem("gridlock2")||"null");if(s&&s.done)save=s}catch(e){}
+const persist=()=>{try{localStorage.setItem("gridlock2",JSON.stringify(save))}catch(e){}};
 
 function tierOf(i){let t=TIERS[0][0];for(const [n,s] of TIERS)if(i>=s)t=n;return t}
 function parse(b){
@@ -146,18 +152,54 @@ function range(k){
   return[lo,hi]
 }
 function svgCar(k){
-  const L=k.len,red=k.id==="A",col=red?"#e3262f":COLORS[k.id]||"#888";
-  const W=L*100-10,H=90;
-  const truck=L===3;
-  const body=`<rect x="0" y="0" width="${W}" height="${H}" rx="${truck?14:24}" fill="${col}"/>
-   <rect x="3" y="3" width="${W-6}" height="${H*0.42}" rx="${truck?12:21}" fill="#fff" opacity=".18"/>`;
-  const glass=truck
-   ?`<rect x="${W-64}" y="12" width="54" height="${H-24}" rx="10" fill="#1d2230"/><rect x="${W-56}" y="18" width="14" height="${H-36}" rx="4" fill="#8fb6d9" opacity=".7"/><rect x="10" y="10" width="${W-86}" height="${H-20}" rx="6" fill="#000" opacity=".12"/><line x1="${W-80}" y1="8" x2="${W-80}" y2="${H-8}" stroke="#000" stroke-opacity=".25" stroke-width="3"/>`
-   :`<rect x="${W*0.62}" y="12" width="${W*0.16}" height="${H-24}" rx="8" fill="#1d2230"/><rect x="${W*0.18}" y="14" width="${W*0.13}" height="${H-28}" rx="8" fill="#1d2230"/><rect x="${W*0.31}" y="10" width="${W*0.31}" height="${H-20}" rx="10" fill="${col}"/><rect x="${W*0.33}" y="13" width="${W*0.27}" height="${H*0.3}" rx="8" fill="#fff" opacity=".2"/>`;
-  const lights=`<rect x="${W-7}" y="10" width="5" height="16" rx="2" fill="#fff6c2"/><rect x="${W-7}" y="${H-26}" width="5" height="16" rx="2" fill="#fff6c2"/><rect x="2" y="10" width="5" height="14" rx="2" fill="#ff5a3c"/><rect x="2" y="${H-24}" width="5" height="14" rx="2" fill="#ff5a3c"/>`;
-  const vb=`0 0 ${W} ${H}`;
-  const g=`<g>${body}${glass}${lights}${red?`<circle cx="${W*0.465}" cy="${H/2}" r="11" fill="#fff" opacity=".9"/><path d="M${W*0.465-5} ${H/2-6} l10 6 l-10 6z" fill="#e3262f"/>`:""}</g>`;
-  if(k.h)return`<svg viewBox="${vb}" preserveAspectRatio="none">${g}</svg>`;
+  const L=k.len,red=k.id==="A",col=red?"#e0242c":COLORS[k.id]||"#888";
+  const code=k.id.charCodeAt(0),W=L*100-10,H=90;
+  const glass='url(#gGlass)',sh=`fill="url(#gShade)"`,ln=`fill="url(#gLen)"`;
+  let g="";
+  if(L===2){
+    const style=red?0:code%3; // 0 sedan, 1 hatchback, 2 sports
+    const ws=[0.58,0.52,0.6][style],we=ws+0.15,rs=[0.17,0.07,0.36][style],re=rs+0.09;
+    g+=`<g fill="#14161a"><rect x="26" y="2" width="36" height="16" rx="6"/><rect x="26" y="72" width="36" height="16" rx="6"/><rect x="${W-66}" y="2" width="36" height="16" rx="6"/><rect x="${W-66}" y="72" width="36" height="16" rx="6"/></g>`;
+    g+=`<ellipse cx="${W*ws+4}" cy="9" rx="8" ry="5" fill="${col}"/><ellipse cx="${W*ws+4}" cy="81" rx="8" ry="5" fill="${col}"/>`;
+    g+=`<rect x="3" y="8" width="${W-6}" height="74" rx="${style===2?30:24}" fill="${col}"/><rect x="3" y="8" width="${W-6}" height="74" rx="${style===2?30:24}" ${sh}/><rect x="3" y="8" width="${W-6}" height="74" rx="${style===2?30:24}" ${ln}/>`;
+    if(red)g+=`<rect x="6" y="36" width="${W-12}" height="6" fill="#fff" opacity=".92"/><rect x="6" y="48" width="${W-12}" height="6" fill="#fff" opacity=".92"/>`;
+    if(style===2)g+=`<rect x="4" y="12" width="9" height="66" rx="3" fill="#1b1d22"/>`;
+    g+=`<path d="M${W*0.8} 22 Q${W-14} 26 ${W-8} 34 M${W*0.8} 68 Q${W-14} 64 ${W-8} 56" stroke="#000" stroke-opacity=".16" stroke-width="2" fill="none"/>`;
+    g+=`<path d="M${W*ws} 15 Q${W*we-6} 13 ${W*we} 24 L${W*we} 66 Q${W*we-6} 77 ${W*ws} 75 Z" fill="${glass}"/>`;
+    g+=`<path d="M${W*rs} 19 Q${W*rs+6} 15 ${W*re} 17 L${W*re} 73 Q${W*rs+6} 75 ${W*rs} 71 Z" fill="${glass}"/>`;
+    g+=`<rect x="${W*re-2}" y="12" width="${W*(ws-re)+4}" height="6" rx="3" fill="${glass}"/><rect x="${W*re-2}" y="72" width="${W*(ws-re)+4}" height="6" rx="3" fill="${glass}"/>`;
+    g+=`<rect x="${W*re}" y="17" width="${W*(ws-re)}" height="56" rx="10" fill="${col}"/><rect x="${W*re}" y="17" width="${W*(ws-re)}" height="56" rx="10" ${sh} opacity=".9"/>`;
+    if(red)g+=`<rect x="${W*re}" y="36" width="${W*(ws-re)}" height="6" fill="#fff" opacity=".92"/><rect x="${W*re}" y="48" width="${W*(ws-re)}" height="6" fill="#fff" opacity=".92"/>`;
+    g+=`<rect x="${W*re+4}" y="21" width="${W*(ws-re)-8}" height="9" rx="4.5" fill="#fff" opacity=".28"/>`;
+    g+=`<rect x="${W-13}" y="14" width="9" height="17" rx="4.5" fill="url(#gLamp)"/><rect x="${W-13}" y="59" width="9" height="17" rx="4.5" fill="url(#gLamp)"/>`;
+    g+=`<rect x="4" y="15" width="6" height="15" rx="3" fill="#ff3b30"/><rect x="4" y="60" width="6" height="15" rx="3" fill="#ff3b30"/>`;
+    g+=`<rect x="3" y="8" width="${W-6}" height="74" rx="${style===2?30:24}" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.5"/>`;
+  } else if(code%2===0){ // box truck
+    const box=W-96;
+    g+=`<g fill="#14161a"><rect x="24" y="1" width="34" height="14" rx="5"/><rect x="24" y="75" width="34" height="14" rx="5"/><rect x="64" y="1" width="34" height="14" rx="5"/><rect x="64" y="75" width="34" height="14" rx="5"/><rect x="${W-66}" y="3" width="34" height="14" rx="5"/><rect x="${W-66}" y="73" width="34" height="14" rx="5"/></g>`;
+    g+=`<rect x="${W-52}" y="2" width="9" height="10" rx="3" fill="#2a2d33"/><rect x="${W-52}" y="78" width="9" height="10" rx="3" fill="#2a2d33"/>`;
+    g+=`<rect x="3" y="6" width="${box}" height="78" rx="6" fill="#eef0f2"/><rect x="3" y="6" width="${box}" height="78" rx="6" fill="${col}" opacity=".28"/>`;
+    for(let x=20;x<box;x+=20)g+=`<line x1="${x}" y1="9" x2="${x}" y2="81" stroke="#000" stroke-opacity=".09" stroke-width="2"/>`;
+    g+=`<rect x="3" y="6" width="${box}" height="78" rx="6" ${sh}/><rect x="10" y="38" width="${box-14}" height="14" rx="3" fill="${col}" opacity=".85"/>`;
+    g+=`<rect x="${box+3}" y="22" width="8" height="46" fill="#2a2d33"/>`;
+    g+=`<rect x="${W-90}" y="10" width="87" height="70" rx="18" fill="${col}"/><rect x="${W-90}" y="10" width="87" height="70" rx="18" ${sh}/><rect x="${W-90}" y="10" width="87" height="70" rx="18" ${ln}/>`;
+    g+=`<path d="M${W-36} 16 Q${W-24} 16 ${W-20} 26 L${W-20} 64 Q${W-24} 74 ${W-36} 74 Z" fill="${glass}"/><rect x="${W-80}" y="18" width="40" height="10" rx="5" fill="#fff" opacity=".25"/>`;
+    g+=`<rect x="${W-12}" y="15" width="8" height="15" rx="4" fill="url(#gLamp)"/><rect x="${W-12}" y="60" width="8" height="15" rx="4" fill="url(#gLamp)"/>`;
+    g+=`<rect x="4" y="12" width="5" height="14" rx="2" fill="#ff3b30"/><rect x="4" y="64" width="5" height="14" rx="2" fill="#ff3b30"/>`;
+    g+=`<rect x="3" y="6" width="${box}" height="78" rx="6" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.5"/><rect x="${W-90}" y="10" width="87" height="70" rx="18" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.5"/>`;
+  } else { // bus
+    g+=`<g fill="#14161a"><rect x="30" y="1" width="36" height="14" rx="5"/><rect x="30" y="75" width="36" height="14" rx="5"/><rect x="${W-70}" y="1" width="36" height="14" rx="5"/><rect x="${W-70}" y="75" width="36" height="14" rx="5"/></g>`;
+    g+=`<rect x="3" y="6" width="${W-6}" height="78" rx="16" fill="${col}"/><rect x="3" y="6" width="${W-6}" height="78" rx="16" ${sh}/><rect x="3" y="6" width="${W-6}" height="78" rx="16" ${ln}/>`;
+    for(let x=18;x<W-50;x+=34)g+=`<rect x="${x}" y="9" width="28" height="7" rx="2.5" fill="${glass}"/><rect x="${x}" y="74" width="28" height="7" rx="2.5" fill="${glass}"/>`;
+    g+=`<rect x="14" y="22" width="${W-62}" height="46" rx="8" fill="#fff" opacity=".22"/><rect x="40" y="32" width="40" height="26" rx="5" fill="#d7dbe0"/><rect x="100" y="34" width="28" height="22" rx="5" fill="#d7dbe0"/><rect x="40" y="32" width="40" height="26" rx="5" ${sh}/>`;
+    g+=`<path d="M${W-30} 12 Q${W-14} 14 ${W-9} 26 L${W-9} 64 Q${W-14} 76 ${W-30} 78 Z" fill="${glass}"/>`;
+    g+=`<rect x="${W-8}" y="12" width="5" height="12" rx="2.5" fill="url(#gLamp)"/><rect x="${W-8}" y="66" width="5" height="12" rx="2.5" fill="url(#gLamp)"/>`;
+    g+=`<rect x="4" y="12" width="5" height="14" rx="2" fill="#ff3b30"/><rect x="4" y="64" width="5" height="14" rx="2" fill="#ff3b30"/>`;
+    g+=`<rect x="3" y="6" width="${W-6}" height="78" rx="16" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.5"/>`;
+  }
+  const flip=!red&&(code*7+k.r+k.c)%2===1; // some vehicles face the other way
+  if(flip)g=`<g transform="translate(${W} 0) scale(-1 1)">${g}</g>`;
+  if(k.h)return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg>`;
   return`<svg viewBox="0 0 ${H} ${W}" preserveAspectRatio="none"><g transform="translate(${H} 0) rotate(90)">${g}</g></svg>`;
 }
 function render(){

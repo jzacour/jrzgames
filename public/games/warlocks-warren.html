@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Warlock's Warren</title>
+<title>Warlock&#39;s Warren</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: early-80s arcade cabinet, playful and a little spooky
-   IDEA: a coin-op cabinet: marquee, glowing maze screen, radar strip, control deck
+   IDEA: a glowing maze screen that fills the window, with a slim radar strip and controls
    PICTURE: the live game itself, top of page
    COLOUR and TYPE: deep teal stone, glowing cyan walls, ember-orange fire button, gold marquee; Silkscreen + Chakra Petch
    LAYOUT: modest marquee, cabinet with HUD / screen / radar / touch controls, bestiary below */
@@ -15,26 +15,26 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:radial-gradient(120% 70% at 50% 0,#19494a 0,var(--bg) 50%,var(--deep) 100%) var(--deep);color:var(--ink);font:16px/1.55 "Chakra Petch",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-.top{max-width:800px;margin:0 auto;padding:20px 16px 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
-h1{font:700 clamp(28px,6vw,44px)/1.05 Silkscreen,monospace;margin:0;color:var(--gold);text-shadow:0 3px 0 #7a3b12,0 0 24px rgba(255,122,61,.35)}
+.top{margin:0 auto;padding:6px 16px 4px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 18px}
+h1{font:700 clamp(20px,2.6vw,28px)/1.05 Silkscreen,monospace;margin:0;color:var(--gold);text-shadow:0 3px 0 #7a3b12,0 0 24px rgba(255,122,61,.35)}
 .top p{margin:0;color:var(--dim);font-size:15px}
-.cab{max-width:800px;margin:0 8px 8px;padding:12px;background:linear-gradient(180deg,#1c4a4b,#10302f 60%,#0c2626);border:1px solid #2f6766;border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -6px 0 rgba(0,0,0,.25),0 24px 60px rgba(0,0,0,.55)}
-@media(min-width:816px){.cab{margin:0 auto 8px}}
-.hud{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:8px;margin-bottom:10px}
+.cab{width:min(100% - 16px,calc((100dvh - 200px)*1.8));margin:0 auto 8px}
+@media (hover:none),(pointer:coarse){.cab{width:min(100% - 16px,calc((100dvh - 300px)*1.8))}}
+.hud{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:8px;margin-bottom:6px}
 .hud div{background:#07191a;border:1px solid #24504f;border-radius:10px;padding:6px 10px}
 .hud span{display:block;font-size:13px;color:var(--dim)}
 .hud b{font:700 20px/1.2 Silkscreen,monospace;white-space:nowrap}
 #sc{color:var(--lime)}#hs{color:var(--gold)}
-.screen{position:relative;background:#040b0c;border-radius:12px;padding:4px;box-shadow:inset 0 0 0 2px #0a1e1f,0 0 0 3px #0d2b2b,0 0 40px rgba(79,209,197,.12)}
+.screen{position:relative;background:#040b0c;border-radius:6px;padding:0}
 #game{display:block;width:100%;aspect-ratio:540/300;border-radius:8px;touch-action:none}
-.ov{position:absolute;inset:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:rgba(3,10,11,.74);border-radius:8px;padding:16px}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:rgba(3,10,11,.74);border-radius:8px;padding:16px}
 .ov[hidden]{display:none}
 .ov h2{font:700 clamp(22px,5vw,34px)/1.05 Silkscreen,monospace;margin:0;color:var(--gold);text-wrap:balance}
 .ov p{margin:0;color:var(--dim);max-width:40ch}
 button{font:600 16px "Chakra Petch",sans-serif;color:var(--ink);background:#163c3d;border:1px solid #2f6766;border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .go{background:var(--acc);color:#1a0b02;border-color:#ffb08a;font:700 18px Silkscreen,monospace;padding:0 26px;box-shadow:0 4px 0 #8a3a12}
-.deck{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
+.deck{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;flex-wrap:wrap}
 .rad{display:flex;align-items:center;gap:10px}
 .rad span{font:700 13px Silkscreen,monospace;color:var(--wall)}
 #radar{width:min(200px,44vw);aspect-ratio:136/76;border-radius:6px;border:1px solid #24504f;display:block}
@@ -331,5 +331,5 @@ requestAnimationFrame(loop);
 if(document.fonts)document.fonts.load('700 20px Silkscreen').catch(()=>{});
 }
 </script>
-<script src="/jrzhome.js"></script>
+<script src="/jrzhome.js" data-pos="left"></script>
 </body></html>

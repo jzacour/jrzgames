@@ -185,7 +185,8 @@ kbd{font:500 12px Rubik,sans-serif;background:rgba(255,255,255,.18);padding:2px 
     rootEl.classList.remove('flow');
     const W = Math.round(Math.max(1600, Math.min(2200, 900 * vw / vh)));
     // own tab / full screen: also grow taller to fill the screen; embedded: keep 16:9 so it fits on screen
-    const H = embedded ? 900 : Math.round(Math.max(900, Math.min(1200, W * vh / vw)));
+    const fsNow = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const H = (embedded && !fsNow) ? 900 : Math.round(Math.max(900, Math.min(1200, W * vh / vw)));
     const k = Math.min(vw / W, vh / H);
     wrapEl.style.width = W + 'px'; wrapEl.style.height = H + 'px';
     wrapEl.style.transform = `translateX(${(vw - W * k) / 2}px) scale(${k})`;
@@ -390,8 +391,8 @@ kbd{font:500 12px Rubik,sans-serif;background:rgba(255,255,255,.18);padding:2px 
     roll(reveal);
   }
 
-  // Full screen. Inside an embed that blocks it (Google Sites), open the game in its own tab instead.
-  const canFs = !embedded && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  // Full screen. Try it everywhere, embeds included (Google Sites allows it); only if the browser refuses, open the game in its own tab.
+  const canFs = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   function fsOn() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
   function syncFs() {
     const on = fsOn();

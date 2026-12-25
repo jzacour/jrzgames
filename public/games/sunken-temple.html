@@ -705,17 +705,18 @@ echoes:{name:'Hall of Echoes',zone:2,draw(){const f=S.f,lit=f.hallLit;
  hs('toGallery',sdoor(650,180,130,220,{open:1,inner:lit?`<path d="M680 400 L705 300 H725 L750 400Z" fill="#3a2a14" opacity=".5"/>`:''}),'Tribute Gallery')+label(715,170,'Gallery',V('gallery')&&lit)+
  hs('brazier',`${shadow(480,470,70,10)}${brazier(480,400,lit,1.1)}`,'Great Brazier')+
  (f.got_torch?emptySconce(380,200):hs('torch',sconceT(380,200,false),'Unlit Torch in a Sconce'))+
- sconceT(580,200,lit)+
+ hs('wallSconce',sconceT(580,200,!!lit),'Wall Sconce')+
  `<path d="M0 0 L120 0 L260 540 L60 540Z" fill="url(#shaft)" opacity=".25" class="nopt"/>`+
- (lit?'':darkness([[140,300,260],[380,220,140]],.88))+
+ (lit?'':darkness([[140,300,260],[380,220,140],[480,370,150],[580,200,90]],.8))+
  hs('toCourtyard',arrow(80,490,'down','Outer Temple Courtyard'))+
  fx(lit?[[480,300,260],[580,180,110]]:[],[[120,200,200]]);},
  hs:{toCourtyard:EX('courtyard'),
-  toAlcove:{nav:1,isOpen:()=>S.f.hallLit,look(){if(!S.f.hallLit)return tooDark();go('alcove')}},
-  toGallery:{nav:1,isOpen:()=>S.f.hallLit,look(){if(!S.f.hallLit)return tooDark();go('gallery')}},
+  toAlcove:{nav:1,isOpen:()=>S.f.hallLit,look(){if(!S.f.hallLit)return tooDark();go('alcove')},use:{litTorch(){SFX.err();toast('Your torch only lights a few steps into the blackness. Light the great brazier in the middle of the hall to light the whole place.')}}},
+  toGallery:{nav:1,isOpen:()=>S.f.hallLit,look(){if(!S.f.hallLit)return tooDark();go('gallery')},use:{litTorch(){SFX.err();toast('Your torch only lights a few steps into the blackness. Light the great brazier in the middle of the hall to light the whole place.')}}},
+  wallSconce:{look(){if(S.f.hallLit){SFX.click();toast('The wall torch burns brightly.');return}SFX.err();toast('A wall sconce holding an old, unlit torch. The great brazier in the middle of the hall would light far more.')},use:{litTorch(){ROOMS.echoes.hs.brazier.use.litTorch()},torch(){refuse('The torch isn\'t lit. You need a spark first.')}}},
   torch:pick('torch','You pull the resin-soaked torch from its sconce. It\'s unlit.'),
   brazier:{look(){if(S.f.hallLit){SFX.click();toast('The great brazier roars, its light echoing off every wall.');return}SFX.err();toast('A huge bronze brazier, cold and full of old coals. A flame would light the whole hall.')},
-   use:{litTorch(){S.f.hallLit=1;opened('brazier');SFX.whoosh();setTimeout(()=>SFX.hiss(),200);toast('You touch the torch to the coals. With a roar, the brazier blazes up and light floods the hall. Your torch is still burning.');render()},torch(){refuse('The torch isn\'t lit. You need a spark first.')}}},
+   use:{litTorch(){S.f.hallLit=1;opened('brazier');SFX.whoosh();setTimeout(()=>SFX.hiss(),200);toast('You touch the torch to the great brazier. With a roar it blazes up, the wall torch catches too, and light floods the hall. Your torch is still burning.');render()},torch(){refuse('The torch isn\'t lit. You need a spark first.')}}},
  }},
 /* ---------- 8 AQUEDUCT CHAMBER ---------- */
 aqueduct:{name:'Aqueduct Chamber',zone:2,draw(){const f=S.f,w=f.waterOn;
@@ -1499,6 +1500,6 @@ function renderDev(){const d=$('#dev');if(d.classList.contains('hidden'))return;
 window.GAME={ROUTE,reachable,dsCode,dsLoad,dsJump,dsBits,dsPerform,dsNext:()=>hintPick(ROUTE.filter(h=>!h.done()&&h.avail()&&(!h.room||reachable(h.room)))),hintPick,set S(v){S=v},openSaves,readSlot,get S(){return S},handle,go,ROOMS,combine,openDial,DIALS,victory,openMap,hintText,openDiary,save,loadSave,clearSave,ROUTE,reachable,MIR,traceBeam};
 }
 </script>
-<script src="/jrzhome.js"></script>
+<script src="/jrzhome.js" data-pos="mid-left"></script>
 </body>
 </html>

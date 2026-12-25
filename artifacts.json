@@ -144,7 +144,8 @@
   },
   "sunken-temple": {
    "file": "games/sunken-temple.html",
-   "slug": "d90019a9-6357-4803-bf66-dacbc09ae917"
+   "slug": "d90019a9-6357-4803-bf66-dacbc09ae917",
+   "pos": "mid-left"
   },
   "trio": {
    "file": "games/trio.html",
@@ -152,7 +153,8 @@
   },
   "warlocks-warren": {
    "file": "games/warlocks-warren.html",
-   "slug": "90ff07a2-2b3e-482f-b8ff-b7034d25b3ad"
+   "slug": "90ff07a2-2b3e-482f-b8ff-b7034d25b3ad",
+   "pos": "left"
   },
   "yahtzee": {
    "file": "games/yahtzee.html",

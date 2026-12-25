@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 1982 home-console adventure, warm and a little spooky
-   IDEA: the game lives inside a woodgrain-and-gold console with a disc controller
+   IDEA: the playfield fills the window, with a slim gold title strip and status bar
    PICTURE: the playfield itself, top of page, edge to edge of the housing
    COLOUR and TYPE: walnut, brushed gold, CRT black; Press Start 2P + VT323
    LAYOUT: title strip, screen, status bar, controller (disc + action keys) */
@@ -16,15 +16,17 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:#1a0f08;color:var(--ink);font:20px/1.2 "VT323",ui-monospace,monospace;overflow-x:clip;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{min-height:100vh;background:radial-gradient(120% 80% at 50% 0%,#2b1a0e,#120a05)}
-.console{max-width:640px;margin:0 auto;padding:12px 12px 24px;background:repeating-linear-gradient(92deg,var(--wood) 0 7px,var(--wood2) 7px 9px,#553219 9px 15px);border-left:6px solid #2a170a;border-right:6px solid #2a170a;box-shadow:0 0 60px #000 inset}
-.badge{display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(#e8c26a,#b07d22);color:#2a170a;border-radius:4px;padding:8px 12px;box-shadow:0 2px 0 #6b4a10,0 0 0 2px #3a2208}
+.console{--sw:min(100%,calc((100dvh - 190px)*4/3));margin:0 auto;padding:6px 10px 24px}
+.console>*{width:var(--sw);margin-inline:auto}
+@media (hover:hover) and (pointer:fine){.pad{display:none!important}}
+.badge{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--gold2);padding:2px 2px}
 .badge h1{margin:0;font:12px/1.3 "Press Start 2P",monospace;letter-spacing:.5px}
-.badge button{font:10px "Press Start 2P",monospace;background:#2a170a;color:var(--gold2);border:0;border-radius:3px;padding:8px 10px;min-height:36px;cursor:pointer}
-.bezel{margin-top:12px;background:#111;border-radius:10px;padding:10px;box-shadow:0 0 0 3px #2a170a,0 6px 0 #1a0d05}
+.badge button{font:10px "Press Start 2P",monospace;background:#3a2208;color:var(--gold2);border:0;border-radius:3px;padding:8px 10px;min-height:36px;cursor:pointer}
+.bezel{margin-top:4px}
 .screen{position:relative;border-radius:6px;overflow:hidden;background:var(--crt)}
 canvas#game{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
 .screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
-.status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;margin-top:10px;background:#0c0806;border:2px solid #3a2208;border-radius:6px;padding:8px 10px}
+.status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;margin-top:6px;background:#0c0806;border:2px solid #3a2208;border-radius:6px;padding:8px 10px}
 .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 .hearts{color:var(--red);letter-spacing:2px;font-size:24px}
 .hearts i{color:#3a2a2a;font-style:normal}

@@ -6,20 +6,21 @@
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: playful arcade, under the sea
-   IDEA: a coral-red arcade cabinet you dive into
+   IDEA: a deep-sea maze that fills the window
    PICTURE: the maze itself, large: coral-tube walls in a deep-sea well
    COLOUR and TYPE: abyss teal ground, coral housing, torpedo yellow accent; Bungee + Nunito
    LAYOUT: title, HUD strip, board, power bar, touch controls below on phones */
 :root{color-scheme:dark;--bg:#03202a;--coral:#ff7a5c;--sun:#ffc43d;--ink:#e9fbff;--mute:#8fc3cf}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100vh;background:radial-gradient(120% 70% at 50% 0%,#0b5163 0%,var(--bg) 62%);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-.wrap{max-width:600px;margin:0 auto;padding:14px 12px 24px;display:flex;flex-direction:column;gap:10px}
-h1{font:400 clamp(28px,7vw,44px)/1.05 Bungee,sans-serif;margin:0;color:var(--sun);text-align:center;text-shadow:0 3px 0 #b5521f}
+.wrap{width:min(100% - 16px,calc((100dvh - 200px)*19/21));margin:0 auto;padding:6px 0 20px;display:flex;flex-direction:column;gap:6px}
+@media (hover:none),(pointer:coarse){.wrap{width:min(100% - 16px,calc((100dvh - 380px)*19/21))}}
+h1{font:400 clamp(20px,2.6vw,28px)/1.05 Bungee,sans-serif;margin:0;color:var(--sun);text-align:center;text-shadow:0 3px 0 #b5521f}
 .hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .hud div{background:rgba(0,0,0,.28);border-radius:10px;padding:5px 6px;text-align:center;font-size:13px;color:var(--mute);font-weight:800}
 .hud b{display:block;font:400 18px/1.2 Bungee,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
-.cab{border-radius:20px;padding:10px;background:linear-gradient(#ff9070,#d4503a);box-shadow:0 12px 30px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.35)}
-.screen{position:relative;border-radius:12px;overflow:hidden;background:#021a22;aspect-ratio:19/21;box-shadow:inset 0 0 0 3px #7a2a1c}
+.cab{}
+.screen{position:relative;border-radius:6px;overflow:hidden;background:#021a22;aspect-ratio:19/21}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:rgba(2,26,34,.8)}
 .ov[hidden]{display:none}
