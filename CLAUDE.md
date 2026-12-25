@@ -36,7 +36,7 @@ James builds the games in four claude.ai projects: Games – Puzzles & Words, Ga
 
 - Most are published artifacts: save with the Artifact tool (`action: read`, `path: "index.html"`).
 - Yahtzee, Go, Gomoku, Othello and Connect 4 are files inside their chats, not artifacts. They were downloaded from the chats in the browser.
-- Each game file gets `<script src="/jrzhome.js"></script>` just before `</body>`. Use `data-pos="left"` if bottom-right covers controls (Backgammon uses this).
+- Each game file gets `<script src="/jrzhome.js"></script>` just before `</body>`. Use `data-pos="left"` if bottom-right covers controls (Backgammon uses this), or `data-pos="mid-left"` if both bottom corners are taken (Meridian; set `"pos"` in `artifacts.json`).
 - Check for `window.claude` before adding a game. Sudoku uses it only for optional download buttons, which hide themselves outside Claude.
 - Site copies don't update when the artifact changes. To update one, re-download it and re-add the `jrzhome.js` line.
 - Not added on purpose: both Petal Power games (James chose Flower Power instead), Chess Embed Code (a helper).
