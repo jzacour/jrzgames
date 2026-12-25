@@ -188,6 +188,27 @@
    "slug": "129cc3f3-ce1f-4608-805b-f4d7204a7004",
    "folder": true,
    "pos": "left"
+  },
+  "surprise-party": {
+   "file": "games/surprise-party.html",
+   "slug": "96ab6644-6307-4194-903e-02a8ccb1a436",
+   "pos": "mid-left"
+  },
+  "junipers-christmas": {
+   "file": "games/junipers-christmas.html",
+   "slug": "9837f82d-85f8-4801-876f-8634359a9723",
+   "pos": "mid-left"
+  },
+  "axolotl-lagoon": {
+   "file": "games/axolotl-lagoon.html",
+   "slug": "1484e9c3-5fa1-477a-b95d-8632699590cf",
+   "pos": "mid-left"
+  },
+  "hearth-and-undertow": {
+   "file": "games/hearth-and-undertow/",
+   "slug": "afc49c20-39ee-4a8c-87a5-fd27b53f4040",
+   "pos": "mid-left",
+   "folder": true
   }
  }
 }

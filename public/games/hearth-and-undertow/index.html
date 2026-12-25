@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hearth and Undertow</title>
+<meta name="claude:search" content="Hearth and Undertow is a fantasy strategy game on a 9 by 9 board. Two courts of strange creatures, one of fire and one of sea, take turns moving; landing on an enemy opens a real-time 2D arena duel. Play against the computer or a second person on the same keyboard, or spar with any two creatures. Persimmon and teal enamel-style art. Genre: turn-based tactics with action battles, chess-like duel game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--night:#2a1126;--deep:#1c0a1a;--cream:#fff0d6;--ember:#b93c24;--tide:#0e5f68;--gold:#ffc94d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--cream);font:16px/1.4 "Alegreya Sans","Trebuchet MS",sans-serif}
+h1,h2,h3{font-family:"Grenze Gotisch",Georgia,serif;font-weight:700;line-height:1;margin:0}
+button{font:700 16px/1.15 "Alegreya Sans","Trebuchet MS",sans-serif;color:#2a1126;background:var(--cream);border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){background:var(--gold)}
+button:focus-visible,canvas:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.42;cursor:default}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#game{height:100%;display:grid;grid-template-columns:clamp(168px,17vw,290px) minmax(0,1fr) clamp(168px,17vw,290px)}
+.side{padding:18px 16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+#p0{background:var(--ember)}#p1{background:var(--tide)}
+.side h2{font-size:clamp(26px,2.5vw,40px)}
+.side .tot{margin:4px 0 0}
+.card canvas{display:block;width:min(100%,24vh);aspect-ratio:1;margin:0 auto}
+.card h3{font-size:26px}
+.card p{margin:4px 0 0;font-size:15px;line-height:1.3}
+.hp{height:10px;background:#0005;border-radius:5px;margin:6px 0;overflow:hidden}.hp i{display:block;height:100%;background:var(--cream)}
+.rites{margin-top:auto;display:grid;gap:6px}
+.rites button{text-align:left;padding:6px 12px}.rites span{display:block;font-weight:500;font-size:13px}
+.rites button.on{background:var(--gold)}
+#mid{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#bar{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:56px}
+#msg{flex:1;font-size:18px;font-weight:500;line-height:1.2}
+#bar button{padding:6px 12px;background:#ffffff1c;color:var(--cream)}#bar button:hover{background:#ffffff38}
+#wrap{position:relative}#board:focus-visible{outline-offset:-3px}#board{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+#arena{position:fixed;inset:0;width:100%;height:100%;touch-action:none;z-index:5}
+#pause{position:fixed;z-index:6;top:8px;left:50%;transform:translateX(-50%)}
+.veil{position:fixed;inset:0;z-index:10;overflow:auto;display:grid}
+#title{background:var(--night)}
+#scene{position:absolute;inset:0;width:100%;height:100%}
+#menu{position:relative;align-self:end;justify-self:center;width:min(920px,100%);padding:20px 20px max(24px,4vh);text-align:center}
+#menu h1{font-size:clamp(46px,8vw,104px);text-shadow:0 4px 0 #2a1126}
+#menu>p{margin:8px auto 16px;max-width:52ch;font-size:18px;text-shadow:0 1px 3px #2a1126}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin-top:10px}
+.row button{font-size:18px;padding:10px 20px}.quiet button,button.quiet{background:#4a2744;color:var(--cream)}
+.quiet button[aria-pressed=true]{background:var(--gold);color:#2a1126}
+select{font:500 16px "Alegreya Sans",sans-serif;min-height:44px;border-radius:8px;border:0;padding:0 10px;background:#4a2744;color:var(--cream)}
+#help,#over{background:#1c0a1aee;place-items:center;padding:20px}
+.sheet{width:min(860px,100%);background:var(--cream);color:#2a1126;border-radius:16px;padding:clamp(18px,3vw,36px)}
+.sheet h2{font-size:40px}.sheet h3{font-size:25px;margin-top:16px}.sheet p{margin:5px 0 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));column-gap:32px}
+.sheet button{background:#2a1126;color:var(--cream);margin-top:20px}.sheet button:hover{background:var(--ember)}
+kbd{font:700 14px "Alegreya Sans",sans-serif;background:#2a1126;color:var(--cream);border-radius:4px;padding:1px 6px;white-space:nowrap}
+#over .sheet{text-align:center;max-width:560px}
+@media (max-aspect-ratio:11/10){
+#game{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+#p1{order:0}#mid{order:1}#p0{order:2}
+.side{padding:8px 12px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:6px 12px}
+.side h2{font-size:24px}.side .tot{font-size:14px;margin:0}
+.card{grid-row:1/3;grid-column:2;display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:8px}.card canvas{width:56px;grid-row:1/4}.card h3{font-size:20px}.card p{font-size:13px;margin:0}.card .x{display:none}
+.rites{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}.rites span{display:none}.rites button{text-align:center;padding:4px 2px;font-size:14px}
+#msg{font-size:16px}}
+@media (max-height:760px) and (min-aspect-ratio:11/10){.card canvas{width:20vh}.rites span{display:none}.side{gap:8px;padding:12px}.card p{font-size:14px}}
+</style></head><body>
+<main id="game">
+<section class="side" id="p0" aria-label="Hearth court"></section>
+<section id="mid"><div id="bar"><div id="msg" role="status"></div><button id="bSnd">Sound on</button><button id="bHelp">Rules</button><button id="bMenu">Menu</button></div><div id="wrap"><canvas id="board" tabindex="0" aria-label="9 by 9 game board. Arrow keys move the cursor, Enter selects."></canvas></div></section>
+<section class="side" id="p1" aria-label="Undertow court"></section>
+</main>
+<canvas id="arena" hidden></canvas><button id="pause" hidden>Pause</button>
+<div class="veil" id="title"><canvas id="scene"></canvas><div id="menu">
+<h1>Hearth and Undertow</h1>
+<p>Two courts, one turning board. Land on an enemy and the square becomes an arena, where you fight for it yourself.</p>
+<div class="row"><button id="mE">Play as Hearth</button><button id="mT">Play as Undertow</button><button id="m2">Two players</button><button id="mC" hidden>Continue</button></div>
+<div class="row quiet" id="lvl" role="group" aria-label="Computer skill"><button data-l="0">Gentle</button><button data-l="1">Steady</button><button data-l="2">Fierce</button></div>
+<div class="row quiet"><label for="sA">Spar</label><select id="sA"></select><label for="sB">against</label><select id="sB"></select><button id="mS">Duel</button><button id="mH">Rules</button></div>
+</div></div>
+<div class="veil" id="help" hidden><div class="sheet"><h2>How to play</h2><div class="cols">
+<div><h3>Winning</h3><p>Defeat the enemy sovereign, or hold all three waystones (the standing stones across the middle row) at the start of three of your turns in a row. If 40 turns pass with no duel, the healthier court wins.</p>
+<h3>Moving</h3><p>Move one creature each turn. Walkers step up, down, left and right, and are blocked by others. Fliers go any direction, over anything. Move onto an enemy to start a duel; the winner keeps the square and its wounds.</p>
+<h3>The dial</h3><p>Half the board always favours Hearth and half favours Undertow. The flame and moon on the rim creep round each turn, so safe ground goes bad. Favoured fighters get a shield and hit harder. Creatures resting on favoured ground heal a little, and those on waystones heal more.</p></div>
+<div><h3>Rites</h3><p>Each rite works once per game, one per turn, and doesn't use up your move.</p><p><b>Ward</b>: a creature gains a 30-point shield for its next duel.</p><p><b>Haste</b>: move twice this turn.</p><p><b>Wrench the dial</b>: swing it halfway round.</p>
+<h3>Duel controls</h3><p><b>One player:</b> <kbd>WASD</kbd> or arrows to move, <kbd>Space</kbd> or click to attack, <kbd>E</kbd>, <kbd>Shift</kbd> or right-click for the special. The mouse aims while you use it.</p>
+<p><b>Two players:</b> Hearth uses <kbd>WASD</kbd>, <kbd>Space</kbd>, <kbd>E</kbd>. Undertow uses arrows, <kbd>Enter</kbd>, <kbd>/</kbd>.</p><p>Hold attack to lock your aim while you back away. On a touch screen, sticks and buttons appear. Crystals block shots and break. Gold motes heal. After 40 seconds the arena itself starts to hurt.</p></div>
+</div><button id="hX">Back to the game</button></div></div>
+<div class="veil" id="over" hidden><div class="sheet"><h2 id="oT"></h2><p id="oP"></p><button id="oB">Back to the menu</button></div></div>
+<script src="core.js"></script><script src="art.js"></script><script src="ui.js"></script>
+<script src="/jrzhome.js" data-pos="mid-left"></script>
+</body></html>
