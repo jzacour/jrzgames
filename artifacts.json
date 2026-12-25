@@ -164,6 +164,10 @@
    "slug": "0834811d-b3c4-4c55-a7f5-b0ab6faf72a9",
    "pos": "left",
    "folder": true
+  },
+  "star-dominion": {
+   "file": "games/star-dominion.html",
+   "slug": "951069b9-0bd3-4800-834f-65eeaacb0e65"
   }
  }
 }

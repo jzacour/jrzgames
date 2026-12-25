@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://jrzgames.com/</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://jrzgames.com/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jrzgames.com/games/2048</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jrzgames.com/games/axolotl-party</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://jrzgames.com/games/backgammon</loc><lastmod>2026-12-01</lastmod></url>
@@ -9,7 +9,7 @@
   <url><loc>https://jrzgames.com/games/connect-4</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jrzgames.com/games/cribbage</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jrzgames.com/games/crown-of-cloud-peak</loc><lastmod>2026-12-01</lastmod></url>
-  <url><loc>https://jrzgames.com/games/drain-baster-chase</loc><lastmod>2026-12-03</lastmod></url>
+  <url><loc>https://jrzgames.com/games/drain-baster-chase</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jrzgames.com/games/five-letters</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jrzgames.com/games/flower-power</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jrzgames.com/games/freecell</loc><lastmod>2026-12-01</lastmod></url>
@@ -37,4 +37,5 @@
   <url><loc>https://jrzgames.com/games/warlocks-warren</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jrzgames.com/games/yahtzee</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jrzgames.com/games/capybara-town/</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://jrzgames.com/games/star-dominion</loc><lastmod>2026-12-25</lastmod></url>
 </urlset>
